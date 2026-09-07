@@ -443,6 +443,42 @@ describe("runClustering", () => {
     expect((await articles.findOneByOrFail({ id: liveButWeak.id })).storyId).toBeNull();
   });
 
+  // The one-constant change this chapter made: 168 hours, not 72. At 72 a Story
+  // last seen five days ago was invisible to clustering no matter how similar the
+  // candidate, which is what froze 21 of the 30 live Stories. Five days is inside
+  // the new window and outside the old one, so this test fails on the old value.
+  it("still matches a Story last seen five days ago, inside the one-week window", async () => {
+    const publisher = await createPublisher("one.example");
+    const other = await createPublisher("two.example");
+    const dormant = await createStory({ title: "Week-old event", lastSeenAt: hoursAgo(5 * 24) });
+    await createArticle({
+      publisherId: publisher.id,
+      title: "member one",
+      storyId: dormant.id,
+      vector: axisVector(0),
+      publishedAt: hoursAgo(5 * 24),
+    });
+    await createArticle({
+      publisherId: other.id,
+      title: "member two",
+      storyId: dormant.id,
+      vector: axisVector(0),
+      publishedAt: hoursAgo(5 * 24),
+    });
+    const candidate = await createArticle({
+      publisherId: other.id,
+      title: "fifth-day follow-up",
+      vector: axisVector(0),
+    });
+
+    const run = await cluster(new StubEmbedder({}));
+
+    expect(run.assigned).toBe(1);
+    expect((await AppDataSource.getRepository(Article).findOneByOrFail({ id: candidate.id })).storyId).toBe(
+      dormant.id,
+    );
+  });
+
   it("will not seed a Story from one Publisher repeating itself", async () => {
     const publisher = await createPublisher("one.example");
     await createArticle({ publisherId: publisher.id, title: "first edition", vector: axisVector(0) });
@@ -779,9 +815,11 @@ describe("runClustering", () => {
 
     // And the Story is exactly as it was. Its span is what the recency gate reads,
     // so a guess must not be able to keep a Story alive; its centroid is what scores
-    // every later candidate, so a guess must not be able to move the target.
+    // every later candidate, so a guess must not be able to move the target. Its
+    // update clock likewise: only an accepted transition is an update.
     const unmoved = await AppDataSource.getRepository(Story).findOneByOrFail({ id: story.id });
     expect(unmoved.lastSeenAt.getTime()).toBe(seenAt.getTime());
+    expect(unmoved.lastUpdatedAt.getTime()).toBe(story.lastUpdatedAt.getTime());
     expect(await storyCentroid(story.id)).toEqual(axisVector(0));
   });
 
@@ -1293,6 +1331,11 @@ describe("the Admin review queue", () => {
     const { story, article } = await seedProposal();
     const token = await createAdminToken("review-accepter@example.com");
     expect(await storyCentroid(story.id)).toBeNull();
+    // Backdate the update clock so the accept has a distance to move it by.
+    await AppDataSource.query(`UPDATE "stories" SET "lastUpdatedAt" = now() - interval '1 hour' WHERE "id" = $1`, [
+      story.id,
+    ]);
+    const clockBefore = (await AppDataSource.getRepository(Story).findOneByOrFail({ id: story.id })).lastUpdatedAt;
 
     const res = await request(app())
       .patch(`/api/v1/clustering/pending/${article.id}`)
@@ -1316,6 +1359,8 @@ describe("the Admin review queue", () => {
     expect(centroid![0]).toBeCloseTo((1 + Math.cos(inReviewBand(0.5))) / 2, 4);
     const grown = await AppDataSource.getRepository(Story).findOneByOrFail({ id: story.id });
     expect(grown.lastSeenAt.getTime()).toBe(accepted.publishedAt.getTime());
+    // An accepted transition is an update, by the one definition there is.
+    expect(grown.lastUpdatedAt.getTime()).toBeGreaterThan(clockBefore.getTime());
 
     // And the Article is a public record now, where it was a 404 a moment ago.
     const reader = await registerAndLogin("review-after-accept@example.com", "student");
@@ -1478,6 +1523,8 @@ describe("merging two Stories", () => {
     const grown = await AppDataSource.getRepository(Story).findOneByOrFail({ id: survivor.id });
     expect(grown.firstSeenAt.getTime()).toBe(kept[0].publishedAt.getTime());
     expect(grown.lastSeenAt.getTime()).toBe(moved[1].publishedAt.getTime());
+    // The merge survivor's membership changed by hand, so its update clock moved.
+    expect(grown.lastUpdatedAt.getTime()).toBeGreaterThan(survivor.createdAt.getTime());
 
     // Deleted, not tombstoned — and it took no Articles with it, though
     // articles."storyId" cascades on delete.

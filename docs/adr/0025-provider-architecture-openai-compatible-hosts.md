@@ -5,15 +5,21 @@ Status: Accepted
 Depends on: ADR-0003 (env-configured providers, Mock required), ADR-0017 (vector(1024))
 Supersedes: ADR-0023's hosted-default clause only.
 
+> 2026-09-08 — the trust-boundary paragraph below no longer decides anything and is kept as
+> history: synthesis never had a no-training contract, paid or not (ADR-0033 rewrote that claim).
+> The hosts this architecture now carries: NVIDIA's integrate API for embeddings, DeepSeek for
+> synthesis. The transport, the origin check and the Mocks are unchanged.
+
 ## Context
 
 Phase 3 needs hosted embeddings and, later, synthesis. Retrieval models require explicit
 query/document marking, and hosted rate limits count requests, so batching is correctness
 rather than a micro-optimisation. Model IDs must remain deployment configuration.
 
-Synthesis has a stricter trust boundary than embeddings: frozen evidence text may only go to
-the paid provider whose contract states it is not used for training. Protocol compatibility
-alone does not authorize a destination.
+Synthesis was written here as having a stricter trust boundary than embeddings: frozen evidence
+text "may only go to the paid provider whose contract states it is not used for training". No such
+contract existed then and none exists now — ADR-0033 says so and records what is actually accepted
+instead. What *is* enforced at the code boundary remains below: the configured origin.
 
 ## Decision
 

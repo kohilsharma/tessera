@@ -41,6 +41,14 @@ export class Story {
   @Column({ type: "timestamptz" })
   lastSeenAt!: Date;
 
+  // When the Story's membership last changed: set where an assignment transitions
+  // to accepted (clustering's accepted branch, review's accept, the merge
+  // survivor), never by a pending assignment, a rejection, or a generation.
+  // lastSeenAt is a max over member *publish* dates, so a backfilled older
+  // article moves it not at all — this is the column "what is new" reads.
+  @Column({ type: "timestamptz", default: () => "now()" })
+  lastUpdatedAt!: Date;
+
   @OneToMany(() => Article, (article) => article.story)
   articles!: Article[];
 

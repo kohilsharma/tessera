@@ -36,6 +36,9 @@ function toPublicStory(story: Story, articleCount: number, coverageSpectrum: Cov
     category: story.category,
     firstSeenAt: story.firstSeenAt,
     lastSeenAt: story.lastSeenAt,
+    // When membership last changed, beside firstSeenAt (when coverage began):
+    // two clocks that mean different things, so a reader can find what is new.
+    lastUpdatedAt: story.lastUpdatedAt,
     articleCount,
     coverageSpectrum,
   };
@@ -46,8 +49,10 @@ storiesRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const parsed = parseListQuery(req.query as Record<string, unknown>, {
-      allowedSortBy: ["firstSeenAt", "title"],
-      defaultSortBy: "firstSeenAt",
+      // lastUpdatedAt is the default: a reader opening the list wants what is new,
+      // and "new" is a membership change, not the newest article's publish date.
+      allowedSortBy: ["lastUpdatedAt", "firstSeenAt", "title"],
+      defaultSortBy: "lastUpdatedAt",
       allowedCategories: STORY_CATEGORIES,
     });
     if (!parsed.ok) {

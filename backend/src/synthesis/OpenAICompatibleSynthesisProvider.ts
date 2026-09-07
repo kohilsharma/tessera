@@ -9,6 +9,13 @@ export class OpenAICompatibleSynthesisProvider implements SynthesisProvider {
     private readonly model: string,
     apiBase: string,
     allowedOrigin: string,
+    // Reasoning models (DeepSeek's v4 family) bill their working against the
+    // same completion budget as the answer, and on this codebase's short,
+    // validated JSON prompts the working can spend the whole budget before any
+    // JSON appears. Every prompt here is a contract the backend validates
+    // anyway, so the thinking buys nothing — but the parameter is not part of
+    // the OpenAI-compatible surface, so it is only sent when configured.
+    private readonly disableThinking = false,
   ) {
     const endpoint = new URL(apiBase);
     const approved = new URL(allowedOrigin);
@@ -30,6 +37,7 @@ export class OpenAICompatibleSynthesisProvider implements SynthesisProvider {
       max_tokens: request.maxTokens ?? 2000,
     };
     if (request.json) body.response_format = { type: "json_object" };
+    if (this.disableThinking) body.thinking = { type: "disabled" };
 
     const parsed = (await postJsonWithRetry(
       `${this.apiBase}/chat/completions`,

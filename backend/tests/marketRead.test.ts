@@ -68,4 +68,43 @@ describe("market read", () => {
     expect(outcome).toEqual({ refused: "unparseable_output" });
     expect([...redis.values.keys()]).toHaveLength(0);
   });
+
+  it("serves a read across a small price move, and regenerates on a bucket-crossing one", async () => {
+    const redis = fakeRedis();
+    setCacheClientForTests(redis);
+    let calls = 0;
+    const prompts: string[] = [];
+    const provider: SynthesisProvider = {
+      complete: async (request) => {
+        calls += 1;
+        prompts.push(request.prompt);
+        return JSON.stringify({ read: "The reporting describes the licence change while NWD trades above its 50-day average.", citations: ["A1", "A2"] });
+      },
+    };
+
+    const first = await generateMarketRead(provider, input, "mock", "mock");
+    // A 0.1 percent nudge: same buckets (1.16 -> 1.0, 61 -> 60, 24.4 -> 24), so
+    // the cached read answers and the provider is not asked again.
+    const nudged: MarketReadInput = {
+      ...input,
+      markets: [{ ...input.markets[0], price: 104.51, change: 1.31, changePercent: 1.17 }],
+    };
+    const second = await generateMarketRead(provider, nudged, "mock", "mock");
+
+    expect(calls).toBe(1);
+    expect(second).toEqual(first);
+
+    // A move that crosses a bucket boundary (1.16 -> 1.6, bucket 1.0 -> 1.5) is
+    // a move worth a fresh read.
+    const crossed: MarketReadInput = {
+      ...input,
+      markets: [{ ...input.markets[0], price: 106.1, change: 2.9, changePercent: 1.6 }],
+    };
+    await generateMarketRead(provider, crossed, "mock", "mock");
+    expect(calls).toBe(2);
+    // Bucketing is for the hash only: each prompt the provider did see describes
+    // that call's real numbers, to the cent.
+    expect(prompts[0]).toContain("price 104.40");
+    expect(prompts[1]).toContain("price 106.10");
+  });
 });

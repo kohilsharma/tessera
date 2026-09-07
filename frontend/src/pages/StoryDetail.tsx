@@ -248,6 +248,14 @@ export default function StoryDetail() {
             term: "Last seen",
             value: <time dateTime={story.lastSeenAt}>{new Date(story.lastSeenAt).toLocaleDateString()}</time>,
           },
+          {
+            // A third clock, and the one "what is new" reads: when the Story's
+            // membership last changed, which the publish dates above do not say.
+            term: "Updated",
+            value: (
+              <time dateTime={story.lastUpdatedAt}>{new Date(story.lastUpdatedAt).toLocaleDateString()}</time>
+            ),
+          },
         ]}
       />
 

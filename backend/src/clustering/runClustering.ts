@@ -215,7 +215,8 @@ async function assignToStory(
       `UPDATE "stories" s
        SET "firstSeenAt" = LEAST(s."firstSeenAt", $2),
            "lastSeenAt" = GREATEST(s."lastSeenAt", $2),
-           "embedding" = ${acceptedCentroid("s")}
+           "embedding" = ${acceptedCentroid("s")},
+           "lastUpdatedAt" = now()
        WHERE s."id" = $1`,
       [storyId, candidate.publishedAt],
     );

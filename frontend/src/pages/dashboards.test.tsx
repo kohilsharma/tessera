@@ -239,6 +239,7 @@ describe("Admin dashboard", () => {
     category: "business",
     firstSeenAt: "2026-08-30T09:00:00.000Z",
     lastSeenAt: "2026-08-31T09:00:00.000Z",
+    lastUpdatedAt: "2026-08-31T09:00:00.000Z",
     articleCount: 3,
   });
 

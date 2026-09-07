@@ -62,6 +62,23 @@ const SEED_RSS_FEEDS: { name: string; endpoint: string; feedProvidesFullText: bo
     feedProvidesFullText: false,
   },
   { name: "TechCrunch (RSS)", endpoint: "https://techcrunch.com/feed/", feedProvidesFullText: false },
+  // Chapter 03 of docs/plans/: clustering needs two distinct publishers on the same
+  // event, and chapter 06's coverage-balance ranking needs a leaning spread — the
+  // ten feeds above cover left, lean-left and centre only, so the additions are big
+  // outlets across the spectrum, several of them deliberately right-wing to balance
+  // it. Every one resolves to a domain AllSides rates (publisherLeaning.ts).
+  // feedProvidesFullText checked per feed 2026-09-08 by reading one item's
+  // content:encoded/description: Fox ships the whole article, the rest excerpts.
+  // Probed and rejected on the same date: Washington Post, The Hill and Washington
+  // Times feeds answer but their article pages 403 the extractor; CNN's
+  // edition_world feed serves years-old placeholder items; Newsmax and the Daily
+  // Wire feeds do not answer as RSS at all.
+  { name: "NBC News Top Stories (RSS)", endpoint: "https://feeds.nbcnews.com/nbcnews/public/news", feedProvidesFullText: false },
+  { name: "CBS News World (RSS)", endpoint: "https://www.cbsnews.com/latest/rss/world", feedProvidesFullText: false },
+  { name: "New York Post World News (RSS)", endpoint: "https://nypost.com/world-news/feed/", feedProvidesFullText: false },
+  { name: "Fox News World (RSS)", endpoint: "https://feeds.foxnews.com/foxnews/world", feedProvidesFullText: true },
+  { name: "Breitbart News (RSS)", endpoint: "https://www.breitbart.com/feed/", feedProvidesFullText: false },
+  { name: "Daily Caller (RSS)", endpoint: "https://dailycaller.com/feed/", feedProvidesFullText: false },
 ];
 
 export const SEED_CONNECTORS: SeedConnector[] = [

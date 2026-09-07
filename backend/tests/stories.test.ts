@@ -328,6 +328,11 @@ beforeAll(async () => {
     startedAt: new Date("2026-02-05T08:00:00Z"),
     completedAt: new Date("2026-02-05T08:00:01Z"),
   });
+
+  // The fixtures predate lastUpdatedAt (its insert default is now(), which would
+  // order them by insertion). Dated like their firstSeenAt so the sort fixtures
+  // below mean what they say — and so the five tied Stories genuinely tie.
+  await AppDataSource.query(`UPDATE "stories" SET "lastUpdatedAt" = "firstSeenAt"`);
 });
 
 describe("GET /api/v1/stories", () => {
@@ -388,13 +393,15 @@ describe("GET /api/v1/stories", () => {
     ]);
   });
 
-  it("sorts by firstSeenAt descending by default", async () => {
+  it("sorts by lastUpdatedAt descending by default", async () => {
     const res = await request(app())
       .get("/api/v1/stories")
       .query({ pageSize: 50 })
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
+    // The fixtures above date lastUpdatedAt to firstSeenAt, so the order the old
+    // default produced is the order the new one does — what changed is the column.
     expect(res.body.items.slice(0, 6).map((s: { title: string }) => s.title)).toEqual([
       "Story Timeline",
       "Story Delta",
@@ -403,6 +410,25 @@ describe("GET /api/v1/stories", () => {
       "Story Gamma",
       "Story Alpha",
     ]);
+    // And the column is served, beside the dates it ranks by.
+    for (const item of res.body.items) {
+      expect(item.lastUpdatedAt).not.toBeNull();
+    }
+  });
+
+  it("ranks a Story whose membership changed above an older first-seen one", async () => {
+    // The real point of the column: a backfilled older report moves lastSeenAt
+    // not at all, but an accepted membership change is an update. Story Alpha is
+    // the oldest fixture; give it the newest clock and it leads.
+    await AppDataSource.query(`UPDATE "stories" SET "lastUpdatedAt" = now() WHERE slug = 'story-alpha'`);
+
+    const res = await request(app())
+      .get("/api/v1/stories")
+      .query({ pageSize: 50 })
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items[0].title).toBe("Story Alpha");
   });
 
   it("paginates with page/pageSize and reports total/totalPages", async () => {

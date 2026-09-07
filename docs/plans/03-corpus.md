@@ -16,7 +16,7 @@ Rewrites: ADR-0033, ADR-0025, ADR-0026's recency clause.
 
 ## 1. Widen the recency window to one week
 
-- [ ] A Story stays open to new reporting for seven days, not three.
+- [x] A Story stays open to new reporting for seven days, not three.
 
 `CLUSTERING_RECENCY_WINDOW_HOURS` defaults to 72 in `backend/src/clustering/config.ts`.
 `nearestStory` in `runClustering.ts` filters candidate Stories on
@@ -47,7 +47,7 @@ whose effect is invisible without it.
 
 ## 2. Add `Story.lastUpdatedAt`
 
-- [ ] Stories carry a real update clock, and `/stories` sorts by it.
+- [x] Stories carry a real update clock, and `/stories` sorts by it.
 
 `Story` in `backend/src/entities/Story.ts` has `firstSeenAt`, `lastSeenAt` and
 `createdAt`, and no update column. `lastSeenAt` is maintained as
@@ -85,7 +85,7 @@ plus one asserting a pending assignment did not move it.
 
 ## 3. Move synthesis to DeepSeek
 
-- [ ] Generation runs against a paid DeepSeek key.
+- [x] Generation runs against a paid DeepSeek key.
 
 There is no Gemini-specific code in the synthesis path. `synthesis/index.ts` infers the
 provider from the presence of a key, `OpenAICompatibleSynthesisProvider` enforces HTTPS
@@ -135,7 +135,7 @@ the only thing that proves the switch works, since `vitest.config.ts` pins the
 
 ## 4. Cache query embeddings
 
-- [ ] A repeated search does not spend an embedding request.
+- [x] A repeated search does not spend an embedding request.
 
 This is the real rate-limit exposure and it is not the one that was suspected.
 
@@ -164,7 +164,7 @@ and asserts the embedder was called once.
 
 ## 5. Fix the market read cache key
 
-- [ ] A market read is served from cache instead of regenerating every minute.
+- [x] A market read is served from cache instead of regenerating every minute.
 
 The market read *is* cached, in Redis, at `tessera:market-read:v1:<hash>` with a one hour
 TTL. It just almost never hits, and the reason is in `hashInput` in
@@ -205,7 +205,7 @@ generates again, and asserts the synthesis provider was called once.
 
 ## 6. Add more RSS connectors
 
-- [ ] The clusterable corpus grows.
+- [x] The clusterable corpus grows.
 
 This is the only lever that produces more Stories. `SEED_RSS_FEEDS` in
 `backend/src/seedData/corpus.ts` currently carries eleven feeds: NPR World, Ars Technica,

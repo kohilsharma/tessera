@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { AppDataSource } from "../data-source";
 import { toVectorLiteral } from "../embeddings/pgvector";
 import type { EmbeddingProvider } from "../embeddings/EmbeddingProvider";
+import { cacheGet, cacheSet, ttlFromEnv } from "./cache";
 import type { ParsedListQuery } from "./listQuery";
 import { acceptedMembership } from "./storyMembership";
 
@@ -59,10 +61,26 @@ async function embedQueryOrNull(
   queryText: string,
   embedder: EmbeddingProvider,
 ): Promise<string | null> {
+  // A repeated query must not spend another embedding request: search fires one
+  // live call per query into the same rate-limit bucket the hourly clustering
+  // run drains, and readers repeat queries far more often than the worker runs.
+  // Cached as the vector *literal* so a hit skips the JSON round-trip too. The
+  // model id is in the key — a provider change must not serve vectors from the
+  // wrong space — and query-to-vector is a pure function, so the TTL is only
+  // there to bound Redis. "mock" is the unset-model answer, matching
+  // createEmbeddingProvider()'s no-key branch.
+  const model = process.env.EMBEDDING_MODEL?.trim() || "mock";
+  const key = `tessera:query-embedding:v1:${createHash("sha256").update(`${model}\n${queryText}`).digest("hex")}`;
+  const cached = await cacheGet<string>(key);
+  if (cached !== null) return cached;
   try {
-    return toVectorLiteral(await embedder.embed(queryText, "query"));
+    const literal = toVectorLiteral(await embedder.embed(queryText, "query"));
+    await cacheSet(key, literal, ttlFromEnv("SEARCH_EMBEDDING_CACHE_TTL_SECONDS", 86_400));
+    return literal;
   } catch (err) {
     console.warn("[search] embedding failed, falling back to lexical-only results:", err);
+    // A failure is not cached: the next query retries the provider rather than
+    // being served a lexical-only degradation it never agreed to.
     return null;
   }
 }

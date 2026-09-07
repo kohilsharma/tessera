@@ -64,6 +64,13 @@ export const ALLSIDES_RATED_DOMAINS: Record<string, PublisherLeaning> = {
   "dailywire.com": "right",
   "foxnews.com": "right",
   "newsmax.com": "right",
+  // The three rows below were read off their AllSides pages on 2026-09-08 (chapter
+  // 03 of docs/plans/ added their feeds; the same rule applied — a page read, not
+  // an inference). Bias-meter values at the time: Breitbart 5.00, Daily Caller
+  // 3.80, CBS News (Online) -1.50.
+  "breitbart.com": "right",
+  "dailycaller.com": "right",
+  "cbsnews.com": "lean_left",
 };
 
 // The three-way axis DESIGN.md paints with `--left --centre --right`, which

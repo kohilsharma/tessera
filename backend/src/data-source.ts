@@ -63,6 +63,7 @@ import { AddStoryRolePanels1755771000000 } from "./migrations/1755771000000-AddS
 import { CreateWatchlistItems1755772000000 } from "./migrations/1755772000000-CreateWatchlistItems";
 import { AddUserActive1755773000000 } from "./migrations/1755773000000-AddUserActive";
 import { PreserveIngestionRunsOnConnectorDelete1755774000000 } from "./migrations/1755774000000-PreserveIngestionRunsOnConnectorDelete";
+import { AddStoryLastUpdatedAt1755776000000 } from "./migrations/1755776000000-AddStoryLastUpdatedAt";
 
 const url = process.env.DATABASE_URL;
 
@@ -145,6 +146,7 @@ export const AppDataSource = new DataSource({
     CreateWatchlistItems1755772000000,
     AddUserActive1755773000000,
     PreserveIngestionRunsOnConnectorDelete1755774000000,
+    AddStoryLastUpdatedAt1755776000000,
   ],
   synchronize: false,
   logging: false,

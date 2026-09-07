@@ -26,7 +26,15 @@ function configuredProvider(): OpenAICompatibleSynthesisProvider {
   if (!apiBase || !apiKey || !model) {
     throw new Error("SYNTHESIS_LIVE_SMOKE needs SYNTHESIS_API_BASE, SYNTHESIS_API_KEY and SYNTHESIS_MODEL in .env");
   }
-  return new OpenAICompatibleSynthesisProvider(apiKey, model, apiBase, new URL(apiBase).origin);
+  // The same fifth argument createSynthesisProvider() reads SYNTHESIS_THINKING
+  // for, so the smoke tests the provider exactly as generation builds it.
+  return new OpenAICompatibleSynthesisProvider(
+    apiKey,
+    model,
+    apiBase,
+    new URL(apiBase).origin,
+    env.SYNTHESIS_THINKING?.trim() === "disabled",
+  );
 }
 
 // Two rows of the shape freezeEvidence stores, so the live model is asked exactly what

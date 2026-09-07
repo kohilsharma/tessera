@@ -19,8 +19,12 @@ export const SIMILARITY_THRESHOLD = envNumber("CLUSTERING_SIMILARITY_THRESHOLD",
 // proposals for an Admin, not another operator-tuned clustering decision.
 export const REVIEW_THRESHOLD = Math.max(0, SIMILARITY_THRESHOLD - 0.1);
 
-// Time is a hard gate rather than a weighted score component.
-export const RECENCY_WINDOW_HOURS = envNumber("CLUSTERING_RECENCY_WINDOW_HOURS", 72, { min: 1, max: 24 * 365 });
+// Time is a hard gate rather than a weighted score component. One week, not three
+// days: the window is what decides whether an existing Story can still grow, not
+// just a performance bound — at 72h a Story that had not received newer-published
+// reporting in three days was invisible to clustering and could never grow again,
+// which froze 21 of the 30 Stories on the live database.
+export const RECENCY_WINDOW_HOURS = envNumber("CLUSTERING_RECENCY_WINDOW_HOURS", 168, { min: 1, max: 24 * 365 });
 
 // Request payload bound only, and not ADR-0026's third tunable: it bounds one request
 // to the embedding provider (ADR-0025 counts requests, so a run batches), a run drains

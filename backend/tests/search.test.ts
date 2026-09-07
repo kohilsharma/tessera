@@ -8,9 +8,11 @@ import { Story } from "../src/entities/Story";
 import { Article } from "../src/entities/Article";
 import { MockEmbeddingProvider } from "../src/embeddings/MockEmbeddingProvider";
 import { toVectorLiteral } from "../src/embeddings/pgvector";
+import { setCacheClientForTests } from "../src/lib/cache";
 import { hybridSearchArticleIds } from "../src/lib/hybridSearch";
 import { buildTimeline, toLanes } from "../src/timeline/buildTimeline";
 import { setupTestDb } from "./setupTestDb";
+import { fakeRedis } from "./fakeCache";
 
 setupTestDb();
 
@@ -439,6 +441,45 @@ describe("GET /api/v1/search", () => {
     }
 
     expect(result.hits.map((hit) => hit.id)).toContain(target.id);
+  });
+
+  // The rate-limit exposure search itself owns: one live embedding request per
+  // query, uncached, into the same bucket the clustering worker drains. A repeat
+  // of the same query must spend nothing.
+  it("caches a query's embedding, so a repeated query embeds once", async () => {
+    setCacheClientForTests(fakeRedis());
+    try {
+      let embeds = 0;
+      const counting = {
+        embed: async (text: string) => {
+          embeds += 1;
+          return embedder.embed(text);
+        },
+        embedBatch: async () => {
+          throw new Error("search never embeds in batch");
+        },
+      };
+      const filters = {
+        page: 1,
+        pageSize: 20,
+        sortBy: "relevance" as const,
+        sortDir: "desc" as const,
+        category: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+      };
+
+      const first = await hybridSearchArticleIds("quantum computing", filters, counting);
+      const second = await hybridSearchArticleIds("quantum computing", filters, counting);
+
+      expect(embeds).toBe(1);
+      expect(second.hits).toEqual(first.hits);
+      // A different query is a different embedding, not a cache hit.
+      await hybridSearchArticleIds("nebula imagery", filters, counting);
+      expect(embeds).toBe(2);
+    } finally {
+      setCacheClientForTests(undefined);
+    }
   });
 
   // ADR-0023: the hosted provider is a network dependency, so an outage or a 429

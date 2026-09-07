@@ -43,6 +43,9 @@ export function createSynthesisProvider(): SynthesisProvider {
     required("SYNTHESIS_MODEL"),
     required("SYNTHESIS_API_BASE"),
     required("SYNTHESIS_ALLOWED_ORIGIN"),
+    // SYNTHESIS_THINKING=disabled, for hosts whose reasoning models spend the
+    // completion budget before the answer (see the provider).
+    process.env.SYNTHESIS_THINKING?.trim() === "disabled",
   );
 }
 

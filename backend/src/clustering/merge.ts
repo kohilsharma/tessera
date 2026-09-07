@@ -106,7 +106,8 @@ export async function mergeStories(survivorStoryId: string, mergedStoryId: strin
     // stating a mean or a span no member supports. Accepted members only, so a
     // proposal that moved with the rest still moves nothing (#50). COALESCE because
     // both span columns are NOT NULL and a Story can, in principle, hold no
-    // accepted member — leave the old span rather than fail the merge.
+    // accepted member — leave the old span rather than fail the merge. The merge is
+    // also an accepted-membership change by hand, so the update clock moves.
     const acceptedSpan = (aggregate: "min" | "max") =>
       `(SELECT ${aggregate}(a."publishedAt") FROM "articles" a
         WHERE a."storyId" = s."id" AND ${acceptedMembership("a")})`;
@@ -114,7 +115,8 @@ export async function mergeStories(survivorStoryId: string, mergedStoryId: strin
       `UPDATE "stories" s
        SET "firstSeenAt" = COALESCE(${acceptedSpan("min")}, s."firstSeenAt"),
            "lastSeenAt" = COALESCE(${acceptedSpan("max")}, s."lastSeenAt"),
-           "embedding" = ${acceptedCentroid("s")}
+           "embedding" = ${acceptedCentroid("s")},
+           "lastUpdatedAt" = now()
        WHERE s."id" = $1`,
       [survivorStoryId],
     );

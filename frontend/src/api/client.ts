@@ -444,6 +444,9 @@ export type StorySummary = {
   category: StoryCategory;
   firstSeenAt: string;
   lastSeenAt: string;
+  // When the Story's membership last changed — distinct from lastSeenAt, which is
+  // the newest member publish date. The two clocks mean different things.
+  lastUpdatedAt: string;
   articleCount: number;
   coverageSpectrum: CoverageSpectrum;
 };
@@ -542,7 +545,7 @@ export type ArticleDetail = {
   story: { id: string; slug: string; title: string };
 };
 
-export type StorySortField = "firstSeenAt" | "title";
+export type StorySortField = "lastUpdatedAt" | "firstSeenAt" | "title";
 
 export type StoryListParams = {
   page?: number;

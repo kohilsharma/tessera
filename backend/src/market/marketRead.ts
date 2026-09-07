@@ -97,8 +97,36 @@ function promptFor(input: MarketReadInput): string {
   ].join("\n");
 }
 
+// The cache key's numeric buckets. Bucketed before *hashing* only — the prompt
+// still describes the real numbers, and the read served from cache was written
+// from numbers within one bucket of the current ones.
+function bucketedMarket(market: MarketReadInput["markets"][number]) {
+  return {
+    ticker: market.ticker,
+    canonicalName: market.canonicalName,
+    changePercent: Math.round(market.changePercent / 0.5) * 0.5,
+    rsi14: market.rsi14 === null ? null : Math.round(market.rsi14 / 5) * 5,
+    volatility: market.volatility === null ? null : Number(market.volatility.toPrecision(2)),
+  };
+}
+
+// Quotes refresh every 60 seconds (MARKET_QUOTE_CACHE_TTL_SECONDS), so hashing
+// the raw figures changed the key about once a minute and every reader opening
+// the page paid for a fresh model call. A market read is a paragraph about what
+// the reporting and the indicators each show; a price moving 0.2 percent does
+// not change that paragraph, so price and day change are dropped from the hash
+// entirely (change moves with price, so keeping it would reintroduce the miss),
+// and the indicators are bucketed to the resolution a paragraph can tell apart.
+// A move that crosses a bucket boundary is a move worth a fresh read. The
+// reporting half stays unbucketed: new reporting genuinely invalidates a read.
 function hashInput(input: MarketReadInput, provider: string, model: string): string {
-  return createHash("sha256").update(JSON.stringify({ input, provider, model })).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify({
+      input: { storyId: input.storyId, reporting: input.reporting, markets: input.markets.map(bucketedMarket) },
+      provider,
+      model,
+    }))
+    .digest("hex");
 }
 
 type CachedMarketRead = Omit<MarketRead, "contentHash">;

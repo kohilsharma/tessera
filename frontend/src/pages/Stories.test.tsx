@@ -12,6 +12,7 @@ const story = {
   category: "technology" as const,
   firstSeenAt: "2026-01-02T00:00:00Z",
   lastSeenAt: "2026-01-09T00:00:00Z",
+  lastUpdatedAt: "2026-01-08T00:00:00Z",
   articleCount: 4,
   coverageSpectrum: { left: 1, centre: 2, right: 1, unrated: 0, total: 4, blindspot: null },
 };
@@ -34,6 +35,10 @@ describe("Stories index — the entry register", () => {
     expect(within(entry).getByText("technology")).toBeInTheDocument();
     expect(within(entry).getByText("4 articles")).toBeInTheDocument();
     expect(within(entry).getByText(new Date(story.firstSeenAt).toLocaleDateString())).toBeInTheDocument();
+    // The update clock is a second date with its own label, not a restyled
+    // first-seen: two clocks that mean different things.
+    expect(within(entry).getByText("Updated")).toBeInTheDocument();
+    expect(within(entry).getByText(new Date(story.lastUpdatedAt).toLocaleDateString())).toBeInTheDocument();
   });
 
   it("states the reader's position in the result set", async () => {

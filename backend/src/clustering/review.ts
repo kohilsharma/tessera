@@ -69,12 +69,14 @@ export async function decidePendingAssignment(
     ]);
     // Now that it counts as a member it belongs in both of the Story's derived
     // facts: the centroid the next run scores candidates against, and the span the
-    // recency gate and browse both read.
+    // recency gate and browse both read. And this is an accepted transition, so
+    // the update clock moves with it — the definition of lastUpdatedAt.
     await manager.query(
       `UPDATE "stories" s
        SET "firstSeenAt" = LEAST(s."firstSeenAt", a."publishedAt"),
            "lastSeenAt" = GREATEST(s."lastSeenAt", a."publishedAt"),
-           "embedding" = ${acceptedCentroid("s")}
+           "embedding" = ${acceptedCentroid("s")},
+           "lastUpdatedAt" = now()
        FROM "articles" a
        WHERE s."id" = $1 AND a."id" = $2`,
       [storyId, articleId],

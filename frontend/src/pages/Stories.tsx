@@ -16,7 +16,10 @@ import { CoverageSpectrum } from "../components/primitives";
 // pagination. Everything shaped here is shared — see components/indexArchetype.
 export default function Stories() {
   const list = useListQueryParams();
-  const sortField: StorySortField = list.sortField === "title" ? "title" : "firstSeenAt";
+  // lastUpdatedAt is the default: "new" on this list is a membership change, not
+  // the newest member's publish date.
+  const sortField: StorySortField =
+    list.sortField === "title" || list.sortField === "firstSeenAt" ? list.sortField : "lastUpdatedAt";
 
   const query = useQuery({
     queryKey: ["stories", { ...list, sortField }],
@@ -45,6 +48,7 @@ export default function Stories() {
             <SortFieldFilter
               value={sortField}
               options={[
+                { value: "lastUpdatedAt", label: "Last updated" },
                 { value: "firstSeenAt", label: "Date first seen" },
                 { value: "title", label: "Title" },
               ]}
@@ -110,6 +114,14 @@ export default function Stories() {
                   term: "First seen",
                   value: (
                     <time dateTime={story.firstSeenAt}>{new Date(story.firstSeenAt).toLocaleDateString()}</time>
+                  ),
+                },
+                // Two clocks, two labels: when coverage began, and when the
+                // Story's membership last changed.
+                {
+                  term: "Updated",
+                  value: (
+                    <time dateTime={story.lastUpdatedAt}>{new Date(story.lastUpdatedAt).toLocaleDateString()}</time>
                   ),
                 },
                 { term: "Spectrum", value: <CoverageSpectrum spectrum={story.coverageSpectrum} /> },
