@@ -506,7 +506,29 @@ describe("evidence selection", () => {
     const res = await requestAnalysis(story.id, await tokenFor("student"));
 
     expect(res.status).toBe(422);
-    expect(res.body.error).toMatch(/no reporting/i);
+    // Chapter 04 item 10: the Story has admitted reporting and none of it carries
+    // text, which is a different refusal from an unreviewed one.
+    expect(res.body.error).toMatch(/admitted reporting carries no text/i);
+    expect(synth.requests).toHaveLength(0);
+  });
+
+  // The refusal that reads as a contradiction until it is worded: a freshly
+  // clustered Story lists articles that are all still pending review, so the reader
+  // can see reporting the analysis cannot touch yet (chapter 04 item 10).
+  it("says a Story whose reporting is all still pending review", async () => {
+    const story = await createStory();
+    const publisher = await createPublisher("pending.example");
+    await createArticle({
+      storyId: story.id,
+      publisherId: publisher.id,
+      title: "awaiting a decision",
+      assignmentStatus: "pending_review",
+    });
+
+    const res = await requestAnalysis(story.id, await tokenFor("student"));
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/awaiting review/i);
     expect(synth.requests).toHaveLength(0);
   });
 });
@@ -1301,6 +1323,9 @@ describe("wire copy", () => {
     const res = await requestAnalysis(story.id, await tokenFor("student"));
 
     expect(res.status).toBe(422);
+    // The sibling refusal says which one it is, and how many publishers there are
+    // (chapter 04 item 10).
+    expect(res.body.error).toMatch(/at least two publishers; this Story has 1/);
     expect(synth.requests).toHaveLength(0);
   });
 });
@@ -1322,12 +1347,16 @@ describe("the mixed-rung wording rule", () => {
       publishedAt: new Date("2026-01-06T00:00:00Z"),
     });
 
-    await requestAnalysis(story.id, await tokenFor("student"));
+    const res = await requestAnalysis(story.id, await tokenFor("student"));
 
     const sets: { dataMode: string }[] = await AppDataSource.query(`SELECT "dataMode" FROM "evidence_sets"`);
     expect(sets).toEqual([{ dataMode: "feed_excerpt" }]);
     expect(synth.requests[0].prompt).toContain("excerpt of each report");
     expect(synth.requests[0].prompt).toContain("not found in the available excerpt");
+    // The constrained alternatives are the one place the prompt used to put evidence
+    // ids into claim text (chapter 04 item 2): an id may be *cited*, never *said*.
+    expect(synth.requests[0].prompt).not.toContain("reported by A1");
+    expect(res.body.claims.every((claim: { text: string }) => !/\bA\d+\b/.test(claim.text))).toBe(true);
   });
 
   it("says nothing about excerpts when the whole permitted report was analysed", async () => {
@@ -1798,9 +1827,13 @@ describe("saving an analysis into a Brief", () => {
     expect(record.status).toBe(200);
     expect(record.body.analysis.id).toBe(run.body.id);
     expect(record.body.analysis.claims).toEqual(run.body.claims);
-    expect(record.body.articles.map((article: { id: string }) => article.id).sort()).toEqual(
+    // The Brief's evidence is the frozen generation's, so what it rests on is the
+    // two Articles that run selected — read from the run, not the Story's current
+    // membership, which is the whole point of freezing.
+    expect(record.body.analysis.evidence.map((row: { articleId: string }) => row.articleId).sort()).toEqual(
       [first.id, second.id].sort(),
     );
+    expect(record.body.story.id).toBe(story.id);
   });
 
   it("keeps its claims after the Story is analysed again", async () => {
@@ -1852,16 +1885,14 @@ describe("saving an analysis into a Brief", () => {
     const refused = await saveAnalysis(token, { generationRunId: run.body.id, articleCapacityLimit: 1 });
 
     expect(refused.status).toBe(422);
-    expect(refused.body.error).toMatch(/cannot be below the 2 Article/);
+    expect(refused.body.error).toMatch(/cannot be below the 2 evidence row/);
   });
 
   it("attaches, replaces, and removes an analysis on an owned Brief", async () => {
-    const firstStory = await twoPublisherStory();
-    const secondStory = await twoPublisherStory();
+    const { story, first } = await twoPublisherStory();
     const token = await tokenFor("student");
-    const firstRun = await requestAnalysis(firstStory.story.id, token);
-    const secondRun = await requestAnalysis(secondStory.story.id, token);
-    const brief = await saveAnalysis(token, { title: "My desk", category: "technology" });
+    const firstRun = await requestAnalysis(story.id, token);
+    const brief = await saveAnalysis(token, { title: "My desk", category: "technology", storyId: story.id });
 
     const attached = await request(app())
       .patch(`/api/v1/briefs/${brief.body.id}`)
@@ -1871,21 +1902,46 @@ describe("saving an analysis into a Brief", () => {
     expect(attached.body.generationRunId).toBe(firstRun.body.id);
     expect(attached.body.articleCount).toBe(2);
 
+    // Replacing means another run of this Brief's own Story. Enrichment rewriting
+    // an Article's text is what forces a second run rather than a reuse: the
+    // evidence hash changes, so the model is asked again.
+    await AppDataSource.getRepository(Article).update({ id: first.id }, { analysisText: "Rewritten body text." });
+    const rerun = await requestAnalysis(story.id, token);
+    expect(rerun.body.id).not.toBe(firstRun.body.id);
+
     const replaced = await request(app())
       .patch(`/api/v1/briefs/${brief.body.id}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ generationRunId: secondRun.body.id });
+      .send({ generationRunId: rerun.body.id });
     expect(replaced.status).toBe(200);
-    expect(replaced.body.generationRunId).toBe(secondRun.body.id);
-    expect(replaced.body.articleCount).toBe(4);
+    expect(replaced.body.generationRunId).toBe(rerun.body.id);
+    expect(replaced.body.articleCount).toBe(2);
 
+    // A Brief kept without its analysis (#55): the Story stays, the freeze does not.
     const removed = await request(app())
       .patch(`/api/v1/briefs/${brief.body.id}`)
       .set("Authorization", `Bearer ${token}`)
       .send({ generationRunId: null });
     expect(removed.status).toBe(200);
     expect(removed.body.generationRunId).toBeNull();
-    expect(removed.body.articleCount).toBe(4);
+    expect(removed.body.articleCount).toBe(0);
+  });
+
+  it("refuses to attach an analysis of a Story the Brief is not on", async () => {
+    const firstStory = await twoPublisherStory();
+    const secondStory = await twoPublisherStory();
+    const token = await tokenFor("student");
+    const run = await requestAnalysis(secondStory.story.id, token);
+    const brief = await saveAnalysis(token, { title: "My desk", category: "technology", storyId: firstStory.story.id });
+
+    // A Brief freezing another Story's analysis would cite evidence its own Story
+    // never carried, so the composition rule is enforced on PATCH too.
+    const refused = await request(app())
+      .patch(`/api/v1/briefs/${brief.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ generationRunId: run.body.id });
+    expect(refused.status).toBe(422);
+    expect(refused.body.error).toMatch(/own Story/);
   });
 
   it("applies the existing Brief capacity and Lens rules when attaching", async () => {
@@ -1896,6 +1952,7 @@ describe("saving an analysis into a Brief", () => {
       title: "Small desk",
       category: "technology",
       articleCapacityLimit: 1,
+      storyId: story.id,
     });
 
     const tooSmall = await request(app())
@@ -1911,7 +1968,7 @@ describe("saving an analysis into a Brief", () => {
       .set("Authorization", `Bearer ${studentToken}`)
       .send({ generationRunId: studentRun.body.id });
     expect(refused.status).toBe(422);
-    expect(refused.body.error).toMatch(/cannot attach analysis|capacity|below the 2 Article/);
+    expect(refused.body.error).toMatch(/cannot be below the 2 evidence row/);
   });
 
   it("refuses a failed analysis and an analysis that does not exist", async () => {

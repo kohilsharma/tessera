@@ -53,8 +53,14 @@ export function TextAreaField({ label, ...props }: ComponentPropsWithoutRef<"tex
   return <label className={styles.field}><span>{label}</span><textarea {...props} className={styles.textarea} /></label>;
 }
 
-export function CitationChip({ evidenceId, publisher, href }: { evidenceId: string; publisher: string; href: string }) {
-  return <a className={styles.citation} href={href}>{evidenceId} · {publisher}</a>;
+// DESIGN.md §8: the label is `Publisher · 4 Sep`, never the evidence id — the id
+// rides in data-evidence-id so the anchor still resolves (chapter 04 item 1).
+export function citationLabel(publisherName: string, publishedAt: string): string {
+  return `${publisherName} · ${new Date(publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+}
+
+export function CitationChip({ evidenceId, publisher, publishedAt, href }: { evidenceId: string; publisher: string; publishedAt: string; href: string }) {
+  return <a className={styles.citation} href={href} data-evidence-id={evidenceId}>{citationLabel(publisher, publishedAt)}</a>;
 }
 
 // CONTEXT.md "Publisher Leaning" · DESIGN.md §8. A rating is somebody else's
@@ -147,17 +153,28 @@ export function CoverageSpectrum({ spectrum }: { spectrum: CoverageSpectrum }) {
       </div>
       {spectrum.blindspot && <p className={styles.blindspot} role="alert">Blindspot: overwhelmingly {spectrum.blindspot}-leaning coverage among rated Articles.</p>}
       {spectrum.unrated > 0 && <p className={styles.coverageNote}>{spectrum.unrated} Article{spectrum.unrated === 1 ? " has" : "s have"} no published leaning.</p>}
-      <p className={styles.coverageAttribution}>
-        Leanings reproduced from{" "}
-        <a href="https://www.allsides.com/media-bias/media-bias-ratings" target="_blank" rel="noreferrer">
-          AllSides Media Bias Ratings™
-        </a>{" "}
-        under{" "}
-        <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">
-          CC BY-NC 4.0
-        </a>.
-      </p>
     </div>
+  );
+}
+
+// The credit the spectrum's ratings travel with, lifted out of CoverageSpectrum
+// so it prints once per page rather than once per row — an index that says it on
+// every row says it twenty times to a reader who needed to read it once (chapter
+// 04 item 7). Stated in full even where a page's spectra are all-unrated: the
+// filter that narrows on leaning is on the same page, and the empty state is the
+// rater's absence rather than the licence's.
+export function CoverageAttribution() {
+  return (
+    <p className={styles.coverageAttribution}>
+      Leanings reproduced from{" "}
+      <a href="https://www.allsides.com/media-bias/media-bias-ratings" target="_blank" rel="noreferrer">
+        AllSides Media Bias Ratings™
+      </a>{" "}
+      under{" "}
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">
+        CC BY-NC 4.0
+      </a>.
+    </p>
   );
 }
 

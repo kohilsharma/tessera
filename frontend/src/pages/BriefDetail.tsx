@@ -1,21 +1,12 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  attachArticleToBrief,
-  deleteBrief,
-  detachArticleFromBrief,
-  getBrief,
-  search,
-  uploadBriefCoverImage,
-  COVER_IMAGE_ACCEPT,
-  type BriefSummary,
-} from "../api/client";
+import { deleteBrief, getBrief, uploadBriefCoverImage, COVER_IMAGE_ACCEPT, type BriefSummary } from "../api/client";
 import { useBriefCoverImage } from "../components/coverImage";
 import { AnalysisRegister } from "../components/analysisRegister";
-import { ArticleEntry } from "../components/indexArchetype";
+import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
-import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "../components/uiStates";
+import { CoverageAttribution, CoverageSpectrum } from "../components/primitives";
+import { ErrorState, PendingState, RetryableError } from "../components/uiStates";
 
 // The Brief's cover: the plate beside its identity, and the control that puts an
 // image on it. The plate is always drawn, at a fixed ratio, so the mast holds the
@@ -61,37 +52,21 @@ function BriefCover({
   );
 }
 
-// The Record archetype's owned registration (#34): same masthead, ledger, and
-// sections as a Story or an Article, on the bench stock rather than the corpus'
-// ink sheet — because a Brief is yours and they are not. Ownership is stated in
-// words too (the ledger's Owner cell), so the distinction survives greyscale.
+// The Record archetype's owned registration (#34): same masthead and sections as
+// a Story or an Article, on the bench stock rather than the corpus' ink sheet —
+// because a Brief is yours and they are not. Ownership is stated in words too
+// (the ledger's Owner cell), so the distinction survives greyscale.
+//
+// Since chapter 04 item 5 the record is one Story plus the generation it froze:
+// the Story opens as its own record, the frozen analysis renders through the
+// same register a live one does, and the rail carries the coverage spectrum and
+// the ledger facts the way the plan's rail list says a record's facts travel.
 export default function BriefDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [articleSearch, setArticleSearch] = useState("");
-  const [attachError, setAttachError] = useState<string | null>(null);
 
   const query = useQuery({ queryKey: ["brief", id], queryFn: () => getBrief(id!), enabled: !!id });
-  const articleMatches = useQuery({
-    queryKey: ["brief-article-search", articleSearch.trim()],
-    queryFn: () => search({ q: articleSearch.trim(), page: 1, pageSize: 10, sort: "relevance:desc" }),
-    enabled: articleSearch.trim().length > 0,
-  });
-
-  const attach = useMutation({
-    mutationFn: (newArticleId: string) => attachArticleToBrief(id!, newArticleId),
-    onSuccess: () => {
-      setArticleSearch("");
-      queryClient.invalidateQueries({ queryKey: ["brief", id] });
-    },
-    onError: (err: Error) => setAttachError(err.message),
-  });
-
-  const detach = useMutation({
-    mutationFn: (targetArticleId: string) => detachArticleFromBrief(id!, targetArticleId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["brief", id] }),
-  });
 
   const remove = useMutation({
     mutationFn: () => deleteBrief(id!),
@@ -102,11 +77,6 @@ export default function BriefDetail() {
     mutationFn: (file: File) => uploadBriefCoverImage(id!, file),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["brief", id] }),
   });
-
-  function onAttach(articleId: string) {
-    setAttachError(null);
-    attach.mutate(articleId);
-  }
 
   if (query.isPending) return <PendingState>Loading Brief…</PendingState>;
   // A Brief that does not exist — or one that is not yours — arrives here as the
@@ -134,25 +104,6 @@ export default function BriefDetail() {
         title={brief.title}
         dek={brief.note}
         plate={<BriefCover url={brief.coverImageUrl} cacheKey={brief.coverImageKey} upload={uploadCover} />}
-        ledger={[
-          // The endpoint is owner-only (403 otherwise), so a Brief on screen is
-          // the reader's own — which is exactly what the mast's stock says, said
-          // in words as well.
-          { term: "Owner", value: "You" },
-          { term: "Category", value: brief.category },
-          {
-            term: "Capacity",
-            value: `${brief.articleCount}/${brief.articleCapacityLimit} articles${atCapacity ? " · full" : ""}`,
-          },
-          {
-            term: "Created",
-            value: <time dateTime={brief.createdAt}>{new Date(brief.createdAt).toLocaleDateString()}</time>,
-          },
-          {
-            term: "Updated",
-            value: <time dateTime={brief.updatedAt}>{new Date(brief.updatedAt).toLocaleDateString()}</time>,
-          },
-        ]}
       />
 
       {/* What can be done to the artefact itself, on the artefact: the edit is the
@@ -171,130 +122,94 @@ export default function BriefDetail() {
         <ErrorState>Could not delete this Brief: {(remove.error as Error).message}</ErrorState>
       )}
 
-      {/* The saved analysis, above the Articles for the same reason Story detail puts
-          it there: it is what the reader kept, and the Articles are what it cites.
-          Frozen — this is the run the Brief pinned, not the Story's current one, which
-          is what saving an analysis means (#55, ADR-0027). */}
-      {brief.analysis && (
-        <RecordSection heading="Saved analysis">
-          <AnalysisRegister analysis={brief.analysis} />
+      <Rail
+        aside={
+          <>
+            {/* The ledger facts, in the rail per chapter 02's content list: the
+                mast carries the Brief's identity and its cover, and the facts
+                about it travel beside the reading. The endpoint is owner-only
+                (403 otherwise), so a Brief on screen is the reader's own — which
+                is what the mast's stock says, said in words here as well. */}
+            <RecordSection heading="Ledger">
+              <dl className="record-note">
+                <div>
+                  <dt>Owner</dt>
+                  <dd>You</dd>
+                </div>
+                <div>
+                  <dt>Category</dt>
+                  <dd>{brief.category}</dd>
+                </div>
+                <div>
+                  <dt>Capacity</dt>
+                  <dd>
+                    {brief.articleCount}/{brief.articleCapacityLimit} evidence row
+                    {brief.articleCapacityLimit === 1 ? "" : "s"}
+                    {atCapacity ? " · full" : ""}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Created</dt>
+                  <dd>
+                    <time dateTime={brief.createdAt}>{new Date(brief.createdAt).toLocaleDateString()}</time>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Updated</dt>
+                  <dd>
+                    <time dateTime={brief.updatedAt}>{new Date(brief.updatedAt).toLocaleDateString()}</time>
+                  </dd>
+                </div>
+              </dl>
+            </RecordSection>
+            <RecordSection heading="Coverage spectrum">
+              <CoverageSpectrum spectrum={brief.story.coverageSpectrum} />
+              {/* The credit the rating travels with, stated once for the one
+                  spectrum this record draws. */}
+              <CoverageAttribution />
+            </RecordSection>
+          </>
+        }
+      >
+        {/* The half of the composition the join table used to bury: which Story
+            this Brief is. Opened as its own record, because the Story is where
+            the live coverage and the current analysis live — this Brief holds
+            what was frozen, the Story holds what has happened since. */}
+        <RecordSection heading="Story">
           <p className="record-prose">
-            Saved from its Story on{" "}
-            <time dateTime={brief.analysis.completedAt}>
-              {new Date(brief.analysis.completedAt).toLocaleDateString()}
-            </time>
-            . These claims stay as they are while the reporting develops — the Story goes on being analysed
-            again, and this Brief keeps what it froze.
+            <Link to={`/stories/${brief.story.id}`}>{brief.story.title}</Link> ·{" "}
+            {brief.story.articleCount} article{brief.story.articleCount === 1 ? "" : "s"} ·{" "}
+            <Link to={`/stories/${brief.story.id}`}>read its record</Link>.
           </p>
+          {brief.story.summary && <p className="record-prose">{brief.story.summary}</p>}
         </RecordSection>
-      )}
 
-      <RecordSection heading="Attached Articles">
-        {/* The line the whole owned/corpus distinction rests on: the Brief is
-            yours, the Articles in it are not — they are the global corpus records
-            it is built on, and each one opens as a corpus record with its Story
-            above it. (A Brief cites Articles, not a Story: the Story is reached
-            through an Article, which is the only path the API gives us —
-            briefs/:id serves no Story, and #28 changes no endpoint.) */}
-        <p className="record-prose">
-          These are corpus Articles, held globally and owned by nobody. Open one to reach the
-          Story it belongs to, or find more in <Link to="/stories">Browse Stories</Link>.
-        </p>
-        {brief.articles.length === 0 ? (
-          <EmptyState>No Articles attached yet.</EmptyState>
-        ) : (
-          // The index's entry, as on a Story's Articles (#33) — one list
-          // vocabulary for a corpus record wherever it is listed. The Remove
-          // button is this list's own action: it detaches the Article from the
-          // Brief and leaves the corpus record alone.
-          <EntryList>
-            {brief.articles.map((article) => (
-              <ArticleEntry
-                key={article.id}
-                article={article}
-                action={
-                  <button
-                    type="button"
-                    onClick={() => detach.mutate(article.id)}
-                    disabled={detach.isPending}
-                  >
-                    Remove
-                  </button>
-                }
-              />
-            ))}
-          </EntryList>
-        )}
-        {detach.isError && (
-          <ErrorState>Could not remove this Article: {(detach.error as Error).message}</ErrorState>
-        )}
-      </RecordSection>
-
-      <RecordSection heading="Attach an Article">
-        {atCapacity ? (
-          <p className="record-prose">
-            This Brief is at its article capacity ({brief.articleCapacityLimit}). Remove one, or
-            raise the limit from <Link to={`/briefs/${brief.id}/edit`}>Edit Brief</Link>.
-          </p>
-        ) : (
-          <p className="record-prose">
-            Search the corpus by headline or topic, then attach one of the matching Articles.
-          </p>
-        )}
-        <div className="record-attach">
-          <label>
-            Find an Article
-            <input
-              type="search"
-              placeholder="Search headlines or topics"
-              autoComplete="off"
-              value={articleSearch}
-              onChange={(e) => {
-                setArticleSearch(e.target.value);
-                setAttachError(null);
-              }}
-              disabled={atCapacity}
-              aria-invalid={Boolean(attachError)}
-            />
-          </label>
-        </div>
-        {articleMatches.isPending && articleSearch.trim() && <PendingState>Searching Articles…</PendingState>}
-        {articleMatches.isError && (
-          <RetryableError
-            message={`Could not search Articles: ${(articleMatches.error as Error).message}`}
-            onRetry={() => articleMatches.refetch()}
-            retrying={articleMatches.isFetching}
-          />
-        )}
-        {articleMatches.isSuccess && articleSearch.trim() && (
-          (() => {
-            const attached = new Set(brief.articles.map((article) => article.id));
-            const matches = articleMatches.data.items.filter((article) => !attached.has(article.id));
-            return matches.length > 0 ? (
-              <EntryList total={articleMatches.data.total}>
-                {matches.map((article) => (
-                  <ArticleEntry
-                    key={article.id}
-                    article={article}
-                    action={
-                      <button
-                        type="button"
-                        onClick={() => onAttach(article.id)}
-                        disabled={atCapacity || attach.isPending}
-                      >
-                        {attach.isPending ? "Attaching…" : "Attach"}
-                      </button>
-                    }
-                  />
-                ))}
-              </EntryList>
-            ) : (
-              <EmptyState>No unattached Articles match &ldquo;{articleSearch.trim()}&rdquo;.</EmptyState>
-            );
-          })()
-        )}
-        {attachError && <ErrorState>{attachError}</ErrorState>}
-      </RecordSection>
+        {/* The other half: the frozen generation and its citations, read by the
+            same loader Story detail serves a fresh run through (#53), so a saved
+            analysis renders identically to the one that was saved — and keeps
+            rendering that way after its Story has been analysed again. */}
+        <RecordSection heading="Saved analysis">
+          {brief.analysis ? (
+            <>
+              <AnalysisRegister analysis={brief.analysis} />
+              <p className="record-prose">
+                Saved from its Story on{" "}
+                <time dateTime={brief.analysis.completedAt}>
+                  {new Date(brief.analysis.completedAt).toLocaleDateString()}
+                </time>
+                . These claims stay as they are while the reporting develops — the Story goes on being analysed
+                again, and this Brief keeps what it froze.
+              </p>
+            </>
+          ) : (
+            <p className="record-prose">
+              This Brief holds no saved analysis. Open its{" "}
+              <Link to={`/stories/${brief.story.id}`}>Story</Link> and request one; saving it there can freeze it
+              into this Brief.
+            </p>
+          )}
+        </RecordSection>
+      </Rail>
     </main>
   );
 }

@@ -2,7 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BriefForm from "./BriefForm";
-import { jsonResponse, renderWithProviders } from "../test/renderWithProviders";
+import { jsonResponse, listEnvelope, renderWithProviders } from "../test/renderWithProviders";
+
+const story = {
+  id: "s1",
+  slug: "semiconductor-alliance",
+  title: "Semiconductor alliance moves to fabrication",
+  summary: null,
+  category: "technology" as const,
+  firstSeenAt: "2026-01-02T00:00:00Z",
+  lastSeenAt: "2026-01-09T00:00:00Z",
+  lastUpdatedAt: "2026-01-08T00:00:00Z",
+  articleCount: 2,
+  coverageSpectrum: { left: 1, centre: 1, right: 0, unrated: 0, total: 2, blindspot: null },
+};
 
 const existingBrief = {
   id: "b1",
@@ -13,35 +26,35 @@ const existingBrief = {
   coverImageKey: null,
   coverImageUrl: null,
   ownerId: "u1",
+  story,
   articleCount: 0,
   createdAt: "2026-01-02T00:00:00Z",
   updatedAt: "2026-01-02T00:00:00Z",
-  articles: [],
 };
 
 // Create is /briefs/new (no :id); edit is /briefs/:id/edit.
 const editRoute = { route: "/briefs/b1/edit", path: "/briefs/:id/edit" };
 
 describe("BriefForm — validation", () => {
-  it("blocks submission and names the empty required field, without calling the API", async () => {
+  it("blocks submission and names the empty required fields, without calling the API", async () => {
     renderWithProviders(<BriefForm />);
 
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Title is required");
-    expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText("Title is required")).toBeInTheDocument();
+    expect(screen.getByText("A Story is required")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("rejects a non-positive article capacity", async () => {
+  it("rejects a non-positive evidence capacity", async () => {
     renderWithProviders(<BriefForm />);
 
     await userEvent.type(screen.getByLabelText("Title"), "A Brief");
-    await userEvent.clear(screen.getByLabelText("Article capacity"));
-    await userEvent.type(screen.getByLabelText("Article capacity"), "0");
+    await userEvent.clear(screen.getByLabelText("Evidence capacity"));
+    await userEvent.type(screen.getByLabelText("Evidence capacity"), "0");
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Must be a positive integer");
+    expect(await screen.findByText("Must be a positive integer")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -49,21 +62,60 @@ describe("BriefForm — validation", () => {
     renderWithProviders(<BriefForm />);
 
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Title is required");
+    expect(await screen.findByText("Title is required")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Title"), "A");
 
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // The Story is still empty, so its error stays; the edited field's clears.
+    expect(screen.queryByText("Title is required")).not.toBeInTheDocument();
+    expect(screen.getByText("A Story is required")).toBeInTheDocument();
+  });
+});
+
+describe("BriefForm — the Story picker (chapter 04 item 5)", () => {
+  it("searches Stories by title as you type and states the one you pick", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/stories?") ? jsonResponse(listEnvelope([story])) : jsonResponse(existingBrief, 201),
+    );
+
+    renderWithProviders(<BriefForm />);
+    await userEvent.type(screen.getByLabelText("Story"), "semiconductor");
+
+    // Debounced, so the suggestion list arrives a beat after the last keystroke.
+    const option = await screen.findByRole("option", { name: /Semiconductor alliance moves to fabrication/ });
+    await userEvent.click(option);
+
+    expect(await screen.findByDisplayValue("Semiconductor alliance moves to fabrication")).toBeInTheDocument();
+    // A picked Story can be put back, because nothing is saved yet.
+    expect(screen.getByRole("button", { name: "— choose another" })).toBeInTheDocument();
+  });
+
+  it("keeps the Story editable until the Brief exists, and then never", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(existingBrief));
+
+    renderWithProviders(<BriefForm />, editRoute);
+
+    // Edit mode: the Story is part of what the Brief is — stated, linked, and
+    // fixed, because PATCH refuses a storyId.
+    expect(await screen.findByDisplayValue("Semiconductor alliance moves to fabrication")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "— choose another" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "view" })).toHaveAttribute("href", "/stories/s1");
   });
 });
 
 describe("BriefForm — submission", () => {
   it("disables the submit button and shows progress while the request is in flight", async () => {
     let resolve: (res: Response) => void = () => {};
-    vi.mocked(fetch).mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/stories?")
+        ? jsonResponse(listEnvelope([story]))
+        : new Promise<Response>((r) => (resolve = r)),
+    );
 
     renderWithProviders(<BriefForm />);
     await userEvent.type(screen.getByLabelText("Title"), "A Brief");
+    await userEvent.type(screen.getByLabelText("Story"), "semiconductor");
+    await userEvent.click(await screen.findByRole("option", { name: /Semiconductor alliance/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
 
     const button = await screen.findByRole("button", { name: "Saving…" });
@@ -73,23 +125,28 @@ describe("BriefForm — submission", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Saving…" })).not.toBeInTheDocument());
   });
 
-  it("posts every field and re-enables the button after a failure", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Brief violates a database constraint" }, 422));
+  it("posts every field, the picked Story included, and re-enables after a failure", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/stories?") ? jsonResponse(listEnvelope([story])) : jsonResponse({ error: "Brief violates a database constraint" }, 422),
+    );
 
     renderWithProviders(<BriefForm />);
     await userEvent.type(screen.getByLabelText("Title"), "A Brief");
     await userEvent.type(screen.getByLabelText("Note"), "Some context");
     await userEvent.selectOptions(screen.getByLabelText("Category"), "science");
+    await userEvent.type(screen.getByLabelText("Story"), "semiconductor");
+    await userEvent.click(await screen.findByRole("option", { name: /Semiconductor alliance/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Brief violates a database constraint");
     expect(screen.getByRole("button", { name: "Create Brief" })).toBeEnabled();
 
-    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    const [, init] = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/briefs")! as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toEqual({
       title: "A Brief",
       note: "Some context",
       category: "science",
+      storyId: "s1",
       articleCapacityLimit: 20,
     });
   });
@@ -118,7 +175,7 @@ describe("BriefForm — edit mode UI states", () => {
     expect(await screen.findByLabelText("Title")).toHaveValue("Supply chain watch");
   });
 
-  it("populates every field from the loaded Brief and PATCHes the change", async () => {
+  it("populates every field from the loaded Brief and PATCHes the change without a storyId", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(existingBrief));
 
     renderWithProviders(<BriefForm />, editRoute);
@@ -126,7 +183,7 @@ describe("BriefForm — edit mode UI states", () => {
     expect(await screen.findByLabelText("Title")).toHaveValue("Supply chain watch");
     expect(screen.getByLabelText("Note")).toHaveValue("Tracking packaging capacity.");
     expect(screen.getByLabelText("Category")).toHaveValue("technology");
-    expect(screen.getByLabelText("Article capacity")).toHaveValue(12);
+    expect(screen.getByLabelText("Evidence capacity")).toHaveValue(12);
 
     await userEvent.clear(screen.getByLabelText("Title"));
     await userEvent.type(screen.getByLabelText("Title"), "Renamed Brief");
@@ -136,7 +193,10 @@ describe("BriefForm — edit mode UI states", () => {
       const [url, init] = vi.mocked(fetch).mock.calls.at(-1)! as [string, RequestInit];
       expect(url).toBe("/api/v1/briefs/b1");
       expect(init.method).toBe("PATCH");
-      expect(JSON.parse(init.body as string).title).toBe("Renamed Brief");
+      const body = JSON.parse(init.body as string);
+      expect(body.title).toBe("Renamed Brief");
+      // The Story is fixed when the Brief is made; the edit never re-sends it.
+      expect(body).not.toHaveProperty("storyId");
     });
   });
 });
@@ -157,10 +217,14 @@ describe("BriefForm — the cover image control", () => {
 
   it("shows the file the owner picked, and uploads it once the Brief is saved", async () => {
     stubObjectUrls("blob:selected");
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(existingBrief, 201));
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/stories?") ? jsonResponse(listEnvelope([story])) : jsonResponse(existingBrief, 201),
+    );
 
     renderWithProviders(<BriefForm />);
     await userEvent.type(screen.getByLabelText("Title"), "A Brief");
+    await userEvent.type(screen.getByLabelText("Story"), "semiconductor");
+    await userEvent.click(await screen.findByRole("option", { name: /Semiconductor alliance/ }));
     await userEvent.upload(screen.getByLabelText("Cover image"), file());
 
     // The image itself is decorative (alt=""), so the note beside it is what
@@ -199,13 +263,22 @@ describe("BriefForm — the cover image control", () => {
 
   it("reports a failed upload without creating a second Brief on retry", async () => {
     stubObjectUrls("blob:selected");
-    vi.mocked(fetch)
-      .mockResolvedValueOnce(jsonResponse(existingBrief, 201))
-      .mockResolvedValueOnce(jsonResponse({ error: "Cover image must be an image" }, 415))
-      .mockResolvedValue(jsonResponse(existingBrief));
+    let coverUploads = 0;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/stories?")) return jsonResponse(listEnvelope([story]));
+      if (url === "/api/v1/briefs/b1/cover-image") {
+        coverUploads += 1;
+        if (coverUploads === 1) return jsonResponse({ error: "Cover image must be an image" }, 415);
+        return jsonResponse(existingBrief);
+      }
+      return jsonResponse(existingBrief, 201);
+    });
 
     renderWithProviders(<BriefForm />);
     await userEvent.type(screen.getByLabelText("Title"), "A Brief");
+    await userEvent.type(screen.getByLabelText("Story"), "semiconductor");
+    await userEvent.click(await screen.findByRole("option", { name: /Semiconductor alliance/ }));
     await userEvent.upload(screen.getByLabelText("Cover image"), file());
     await userEvent.click(screen.getByRole("button", { name: "Create Brief" }));
 

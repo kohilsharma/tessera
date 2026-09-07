@@ -30,7 +30,9 @@ export class MockSynthesisProvider implements SynthesisProvider {
     }
     if (request.task === "flashcard_cards") {
       const ids = [...request.prompt.matchAll(/\[(A\d+)\]/g)].map((m) => m[1]);
-      return JSON.stringify({ cards: ids.map((id) => ({ question: `[mock] recall ${id}`, answer: `Facts from ${id}`, citations: [id] })) });
+      // No evidence id in the question or answer: both are reader-facing, and the
+      // chip labels a citation by publisher and date (chapter 04 item 1).
+      return JSON.stringify({ cards: ids.map((id) => ({ question: "[mock] recall the reporting", answer: "[mock] facts from the selected reporting", citations: [id] })) });
     }
     if (request.task === "market_read") {
       const ids = [...request.prompt.matchAll(/\[(A\d+)\]/g)].map((m) => m[1]);

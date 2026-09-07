@@ -536,6 +536,52 @@ describe("search-generated cards and card management", () => {
     expect(set.articleCount).toBeGreaterThan(0);
   });
 
+  // Chapter 04 item 3: a rate limit answering `{}` is a provider failure, not a
+  // partial result — a deck of "What does source A1 report?" filler is worse than
+  // the error, because a Student would study it.
+  it("states a failure rather than dealing filler when the provider answers nothing", async () => {
+    const student = await tokenFor("student");
+    await twoPublisherStory();
+    synth.provider = { complete: async () => "{}" };
+
+    const made = await request(app())
+      .post("/api/v1/flashcards/search")
+      .set("Authorization", `Bearer ${student.token}`)
+      .send({ q: "Semiconductor alliance", count: 5, answerLength: "full" });
+
+    expect(made.status).toBe(502);
+    expect(made.body.error).toContain("nothing usable");
+    const [{ n }] = await AppDataSource.query(`SELECT COUNT(*)::int AS n FROM "flashcards"`);
+    expect(n).toBe(0);
+    // And the empty answer did not cache itself, or the failure would replay forever.
+    const [{ cached }] = await AppDataSource.query(`SELECT COUNT(*)::int AS cached FROM "flashcard_generation_cache"`);
+    expect(cached).toBe(0);
+  });
+
+  it("keeps a deck with one model-skipped row, asked in the publisher's name", async () => {
+    const student = await tokenFor("student");
+    await twoPublisherStory();
+    synth.provider = {
+      complete: async (req: SynthesisRequest) => {
+        const id = req.prompt.match(/\[(A\d+)\]/)![1];
+        return JSON.stringify({ cards: [{ question: "Which pilot line target was set?", answer: "2027 output", citations: [id] }] });
+      },
+    };
+
+    const made = await request(app())
+      .post("/api/v1/flashcards/search")
+      .set("Authorization", `Bearer ${student.token}`)
+      .send({ q: "Semiconductor alliance", count: 5, answerLength: "one_line" });
+
+    expect(made.status).toBe(201);
+    expect(made.body.cards).toHaveLength(2);
+    const fallback = made.body.cards.find((card: { question: string }) => card.question.startsWith("What did "));
+    expect(fallback).toBeDefined();
+    expect(fallback.question).toMatch(/^What did Outlet \d+ report on \d+ [A-Z][a-z]+\?$/);
+    // No card names an evidence id — the chip labels a citation by publisher and date.
+    expect(made.body.cards.every((card: { question: string; answer: string }) => !/\bA\d+\b/.test(`${card.question} ${card.answer}`))).toBe(true);
+  });
+
   it("supports private open, edit, history, list, and delete operations", async () => {
     const student = await tokenFor("student");
     const { runId } = await analysisFor(student.token);

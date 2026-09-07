@@ -50,6 +50,39 @@ describe("Stories index — the entry register", () => {
 
     expect(await screen.findByText("Entries 11–20 of 24 · Page 2 of 3")).toBeInTheDocument();
   });
+
+  it("states the AllSides attribution once for a multi-row page, not once per row", async () => {
+    const rows = ["s1", "s2", "s3"].map((id, index) => ({ ...story, id, title: `Story ${id}`, articleCount: index + 1 }));
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope(rows, { total: 3, totalPages: 1 })));
+
+    renderWithProviders(<Stories />);
+
+    await screen.findAllByRole("listitem");
+    // Every row paints a spectrum from the same ratings, so the credit those
+    // ratings carry is said one time for the page (chapter 04 item 7).
+    expect(screen.getAllByText(/AllSides Media Bias Ratings/)).toHaveLength(1);
+  });
+
+  it("filters by leaning and has-analysis through the API's own vocabulary", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([story])));
+
+    renderWithProviders(<Stories />);
+    const user = userEvent.setup();
+    await screen.findByRole("listitem");
+
+    await user.selectOptions(screen.getByLabelText(/Leaning/), "right");
+    await user.click(screen.getByLabelText(/Has analysis/));
+
+    await waitFor(() => {
+      const filtered = vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => String(input))
+        .filter((url) => url.includes("leaning=right"))
+        .at(-1);
+      expect(filtered).toBeDefined();
+      expect(filtered).toContain("hasAnalysis=true");
+    });
+  });
 });
 
 describe("Stories index — the two empty states", () => {

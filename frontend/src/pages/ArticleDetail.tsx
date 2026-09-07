@@ -1,59 +1,51 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { attachArticleToBrief, getArticle, getBriefs, getMe, type AnalysisTextMode, type BriefSummary } from "../api/client";
+import { ANALYSIS_TEXT_MODES, getArticle, type AnalysisTextMode, type TermsClass } from "../api/client";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { Rail } from "../components/rail";
-import { EmptyState, ErrorState, PendingState, RetryableError } from "../components/uiStates";
-import { Leaning, LeaningAttribution, SelectField } from "../components/primitives";
+import { EmptyState, PendingState, RetryableError } from "../components/uiStates";
+import { Leaning, LeaningAttribution } from "../components/primitives";
 import leaningStyles from "../components/primitives.module.css";
-
-// CONTEXT.md's Analysis Text Mode, said in words. The raw enum member is the
-// backend's vocabulary, not a statement a reader can act on: `held` completes
-// "Tessera holds …" so the mode says what text actually exists here, which is
-// the point of stating it at all.
-const ANALYSIS_TEXT_MODES: Record<AnalysisTextMode, { label: string; held: string }> = {
-  metadata_only: { label: "Metadata only", held: "the title and source metadata, with no analysable article text" },
-  feed_excerpt: { label: "Feed excerpt", held: "the headline and excerpt from this Publisher's feed" },
-  // Not "API content", whatever the rung is called in the ladder: since #47 this
-  // text comes from Extraction reading the Publisher's own page, and no API ever
-  // served it. The rung keeps its name in CONTEXT.md; the reader gets the truth.
-  api_content: {
-    label: "Extracted text",
-    held: "the article body read from this Publisher's own page, where the feed carried only an excerpt",
-  },
-  licensed_full_text: { label: "Licensed full text", held: "the full article text, under a partner licence" },
-  manual_fixture: { label: "Manual fixture", held: "seeded demonstration text, not live coverage" },
-};
 
 // A mode the backend has and this page has not is a fact about the record, so it
 // is shown, not swallowed: a page that throws states nothing at all.
 function describeMode(mode: string) {
-  return (
-    ANALYSIS_TEXT_MODES[mode as AnalysisTextMode] ?? { label: mode, held: "text under a mode this page does not yet describe" }
-  );
+  return ANALYSIS_TEXT_MODES[mode as AnalysisTextMode] ?? { label: mode };
 }
+
+// Chapter 04 item 9: what Tessera holds, said per rung with the Publisher named
+// and the origin of the text stated — supplied by the feed, read off the page by
+// Extraction, or not held at all. A static sentence per branch is what read as a
+// placeholder; these say what the record actually says.
+function heldSentence(mode: string, publisherName: string) {
+  switch (mode as AnalysisTextMode) {
+    case "feed_excerpt":
+      return `Tessera holds the headline and excerpt ${publisherName}'s feed supplied.`;
+    case "api_content":
+      return `Tessera holds the article body its extraction read from ${publisherName}'s own page, because the feed carried only an excerpt.`;
+    case "licensed_full_text":
+      return `Tessera holds the full article text ${publisherName} supplied under licence.`;
+    case "manual_fixture":
+      return `Tessera holds seeded demonstration text, not live coverage of this Story.`;
+    case "metadata_only":
+      return `Tessera holds no article text for this — only the title, Publisher, date, and link.`;
+    default:
+      return `Tessera holds text under a mode this page does not yet describe (${describeMode(mode).label}).`;
+  }
+}
+
+// CONTEXT.md "Terms Class": the class in reader's words, so the rights copy can
+// name the rule that governed what this page serves.
+const TERMS_CLASS_LABELS: Record<TermsClass, string> = {
+  licensed: "licensed",
+  syndicated_excerpt: "syndicated excerpt",
+  internal_only: "internal only",
+  open_metadata: "open metadata",
+};
 
 export default function ArticleDetail() {
   const { id } = useParams();
-  const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["article", id], queryFn: () => getArticle(id!), enabled: !!id });
-  const me = useQuery({ queryKey: ["me"], queryFn: getMe });
-  const canAttach = me.data?.role === "student" || me.data?.role === "investor";
-  const briefs = useQuery({
-    queryKey: ["briefs", "article-attach-picker"],
-    // ponytail: cap this picker at 50 Briefs; add Brief search/pagination if that ceiling becomes real.
-    queryFn: () => getBriefs({ page: 1, pageSize: 50, sort: "updatedAt:desc" }).then((page) => page.items),
-    enabled: canAttach,
-  });
-  const [targetBriefId, setTargetBriefId] = useState("");
-  const attach = useMutation({
-    mutationFn: () => attachArticleToBrief(targetBriefId, id!),
-    onSuccess: () => {
-      setTargetBriefId("");
-      queryClient.invalidateQueries({ queryKey: ["briefs"] });
-    },
-  });
 
   if (query.isPending) return <PendingState>Loading Article…</PendingState>;
   // As on Story detail, a missing Article arrives as the 404's own message in
@@ -69,6 +61,7 @@ export default function ArticleDetail() {
 
   const article = query.data;
   const mode = describeMode(article.analysisTextMode);
+  const termsLabel = TERMS_CLASS_LABELS[article.publisher.termsClass] ?? article.publisher.termsClass;
 
   return (
     <main>
@@ -91,59 +84,34 @@ export default function ArticleDetail() {
         ]}
       />
 
-      {/* The rail (chapter 02): rights and provenance beside the reading,
-          where the plan's content list puts them — a register of facts about
-          the source, not a part of the article itself. The publisher card and
-          related stories join it in chapter 04. */}
+      {/* The rail (chapter 02's content list): rights and provenance, the
+          publisher card with its leaning and attribution, and related stories —
+          a register of facts about the source, not a part of the article
+          itself. */}
       <Rail
         aside={
           <>
             {/* ADR-0032, as a part of the record rather than a footnote under it: what
-                Tessera holds, whether this Publisher's terms let the reader read it,
-                and where the original is. The body being shown or withheld is the one
-                fact a reader cannot work out for themselves, so it is stated. */}
+                Tessera holds, whether this Publisher's Terms Class lets the reader read
+                it, and where the original is. Item 9's rule: every branch names the
+                actual values — the rung, the Publisher, the class, the origin — so the
+                copy cannot read as boilerplate whatever the record says. */}
             <RecordSection heading="Rights and provenance">
               <dl className="record-note">
                 <div>
                   <dt>Text held</dt>
-                  <dd>
-                    Tessera holds {mode.held} ({mode.label}).
-                  </dd>
+                  <dd>{heldSentence(article.analysisTextMode, article.publisher.name)}</dd>
                 </div>
                 <div>
                   <dt>Terms Class</dt>
                   <dd>
-                    {/* The same three cases the section beside it reads, said as the rule
-                        behind them: `analysisText` is absent exactly where this
-                        Publisher's Terms Class refuses to serve it (ADR-0032).
-                        Attributed to Tessera, not to the Publisher — the class is our
-                        classification over a default, and putting a licence claim in a
-                        publisher's mouth is a verdict this product cannot support. */}
-                    {article.analysisTextMode === "metadata_only"
-                      ? "No article body is held; Publisher, title, date, and link are open metadata."
-                      : article.analysisText
-                        ? "Tessera classifies this Publisher's text as cleared to show, so the body beside it is the reporting as Tessera holds it. Publisher, title, date, and link are open metadata."
-                        : "Tessera does not classify this Publisher's text as cleared to show, so the body stays inside Tessera for analysis and appears on no page. Publisher, title, date, and link are open metadata."}
-                  </dd>
-                </div>
-                {/* CONTEXT.md "Publisher Leaning" (#85). It belongs in this register and
-                    nowhere else on the page: like the Terms Class above it, it is a
-                    statement about the *source* rather than about this article, and the
-                    register is where the reader already comes to ask who is speaking.
-                    The rating is reproduced, never computed — which is what lets a
-                    product built on "no claim without a citation" show one at all. */}
-                <div>
-                  <dt>Publisher leaning</dt>
-                  <dd>
-                    <Leaning leaning={article.publisherLeaning} />
-                    <p className={leaningStyles.leaningNote}>
-                      {article.publisherLeaning
-                        ? `Published by ${article.publisherLeaning.source.name} and shown in their words. Tessera reproduces third-party ratings and rates no publisher itself.`
-                        : `No third-party rating has been published for ${article.publisher.name}. Tessera reproduces ratings rather than making them, so it states none here instead of inferring one.`}
-                    </p>
-                    <LeaningAttribution
-                      sources={article.publisherLeaning ? [article.publisherLeaning.source] : []}
-                    />
+                    {/* The class is Tessera's classification over a default, said as
+                        that — never a licence claim in the Publisher's mouth. */}
+                    {article.analysisText
+                      ? `${article.publisher.name} is classed ${termsLabel} in Tessera's records, which clears this text to show: the body beside it is the reporting as Tessera holds it.`
+                      : article.analysisTextMode === "metadata_only"
+                        ? `${article.publisher.name} is classed ${termsLabel} in Tessera's records. No article body is held to show either way; Publisher, title, date, and link are open metadata.`
+                        : `${article.publisher.name} is classed ${termsLabel} in Tessera's records, which does not clear this text to show. The body stays inside Tessera for analysis and appears on no page; Publisher, title, date, and link are open metadata.`}
                   </dd>
                 </div>
                 <div>
@@ -156,67 +124,71 @@ export default function ArticleDetail() {
                 </div>
               </dl>
             </RecordSection>
+
+            {/* The publisher card: who is speaking, with the leaning a third party
+                published about them. CONTEXT.md "Publisher Leaning" (#85): the rating
+                is reproduced, never computed — which is what lets a product built on
+                "no claim without a citation" show one at all. */}
+            <RecordSection heading="Publisher">
+              <p className="record-prose">
+                {article.publisher.name} · {article.publisher.domain}
+              </p>
+              <Leaning leaning={article.publisherLeaning} />
+              <p className={leaningStyles.leaningNote}>
+                {article.publisherLeaning
+                  ? `Published by ${article.publisherLeaning.source.name} and shown in their words. Tessera reproduces third-party ratings and rates no publisher itself.`
+                  : `No third-party rating has been published for ${article.publisher.name}. Tessera reproduces ratings rather than making them, so it states none here instead of inferring one.`}
+              </p>
+              <LeaningAttribution
+                sources={article.publisherLeaning ? [article.publisherLeaning.source] : []}
+              />
+            </RecordSection>
+
+            {/* Item 9: "related" is a real relationship — the other accepted
+                Stories this Publisher also covers, most recently reported first. */}
+            <RecordSection heading="Related stories">
+              {article.relatedStories.length > 0 ? (
+                <ul>
+                  {article.relatedStories.map((related) => (
+                    <li key={related.id}>
+                      <Link to={`/stories/${related.id}`}>{related.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="record-prose">
+                  No other Story carries this Publisher's accepted reporting yet.
+                </p>
+              )}
+            </RecordSection>
           </>
         }
       >
       <RecordSection heading="Analysis text">
         {article.analysisText ? (
-          <p className="record-prose">{article.analysisText}</p>
+          <>
+            <p className="record-prose">{article.analysisText}</p>
+            {/* Item 9: the one fact a reader cannot check for themselves — an
+                "analysis text" on a page full of generated analysis reads as
+                generated, and it never is. */}
+            <p className="record-prose">
+              This is {article.publisher.name}'s own reporting as Tessera holds it ({mode.label}). Tessera
+              generates the analysis that cites it, never the article text itself.
+            </p>
+          </>
         ) : article.analysisTextMode === "metadata_only" ? (
           <p className="record-prose">
-            No analysable article text is available. Read the reporting at the original source beside this.
+            No article text exists here to read. Tessera holds the title, Publisher, date, and link;
+            the reporting itself is at the original source beside this.
           </p>
         ) : (
           <p className="record-prose">
-            This Article&rsquo;s text is held for analysis only and is not shown here. Read it at the
-            original source beside this.
+            Tessera holds this Article's text, but {article.publisher.name}'s terms class ({termsLabel})
+            does not clear it to show. It stays inside Tessera for analysis. Read it at the original
+            source beside this.
           </p>
         )}
       </RecordSection>
-
-      {canAttach && (
-        <RecordSection heading="Add to a Brief">
-          <p className="record-prose">
-            Keep this Article with your own cited reading. Choose a Brief you own, or <Link to="/briefs/new">create one</Link>.
-          </p>
-          {briefs.isPending && <PendingState>Loading your Briefs…</PendingState>}
-          {briefs.isError && (
-            <RetryableError
-              message={`Could not load your Briefs: ${(briefs.error as Error).message}`}
-              onRetry={() => briefs.refetch()}
-              retrying={briefs.isFetching}
-            />
-          )}
-          {briefs.isSuccess && briefs.data.length === 0 && (
-            <EmptyState>
-              <p>You have no Briefs yet.</p>
-              <Link to="/briefs/new">Create a Brief</Link>
-            </EmptyState>
-          )}
-          {briefs.isSuccess && briefs.data.length > 0 && (
-            <div className="record-attach">
-              <SelectField
-                label="Brief"
-                value={targetBriefId}
-                onChange={(event) => setTargetBriefId(event.target.value)}
-                disabled={attach.isPending}
-              >
-                <option value="">Choose a Brief</option>
-                {briefs.data.map((brief: BriefSummary) => (
-                  <option key={brief.id} value={brief.id} disabled={brief.articleCount >= brief.articleCapacityLimit}>
-                    {brief.title} ({brief.articleCount}/{brief.articleCapacityLimit}{brief.articleCount >= brief.articleCapacityLimit ? ", full" : ""})
-                  </option>
-                ))}
-              </SelectField>
-              <button type="button" onClick={() => attach.mutate()} disabled={!targetBriefId || attach.isPending}>
-                {attach.isPending ? "Attaching…" : "Attach Article"}
-              </button>
-            </div>
-          )}
-          {attach.isError && <ErrorState>Could not attach this Article: {(attach.error as Error).message}</ErrorState>}
-          {attach.isSuccess && <p className="record-prose" role="status">Article attached to your Brief.</p>}
-        </RecordSection>
-      )}
       </Rail>
     </main>
   );

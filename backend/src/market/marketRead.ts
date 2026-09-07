@@ -12,6 +12,10 @@ export type MarketReadInput = {
     publisherName: string;
     title: string;
     excerpt: string;
+    // Not read by the prompt — carried so the citation chip can label itself
+    // `Publisher · 4 Sep` instead of by evidence id (chapter 04 item 1). Excluded
+    // from the cache hash below for the same reason: it labels, it does not decide.
+    publishedAt: Date;
   }[];
   markets: {
     ticker: string;
@@ -44,7 +48,7 @@ export type MarketRead = {
   model: string;
   generatedAt: string;
   evidenceSetId: string | null;
-  citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string }[];
+  citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
 };
 
 export type MarketReadValidation =
@@ -169,7 +173,7 @@ export async function generateMarketRead(
     model,
     generatedAt: new Date().toISOString(),
     evidenceSetId,
-    citationDetails: input.reporting.filter((row) => validation.citations.includes(row.evidenceId)).map((row) => ({ evidenceId: row.evidenceId, articleId: row.articleId, title: row.title, publisherName: row.publisherName })),
+    citationDetails: input.reporting.filter((row) => validation.citations.includes(row.evidenceId)).map((row) => ({ evidenceId: row.evidenceId, articleId: row.articleId, title: row.title, publisherName: row.publisherName, publishedAt: row.publishedAt.toISOString() })),
   };
   await cacheSet<CachedMarketRead>(key, result, ttlFromEnv("MARKET_READ_CACHE_TTL_SECONDS", 3_600));
   return result;

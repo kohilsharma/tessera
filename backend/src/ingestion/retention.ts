@@ -55,8 +55,8 @@ export async function pruneExpiredGdeltArticles(): Promise<number> {
     )
     // Both references below are ON DELETE CASCADE and this runs unattended every
     // 15 minutes, so without these two clauses retention would one day silently
-    // take evidence out of a Story or an Article out of someone's Brief. Nothing
-    // clusters or cites a metadata_only row yet — Phase 3 is what will.
+    // take evidence out of a Story or a citation out of a frozen analysis.
+    // Nothing clusters or cites a metadata_only row yet — Phase 3 is what will.
     //
     // ponytail: the ceiling is that a clustered or cited row then has no expiry at
     // all, so the firehose's disk bound has a hole in it exactly as wide as what
@@ -64,7 +64,10 @@ export async function pruneExpiredGdeltArticles(): Promise<number> {
     // evidence retention should be is ADR territory for Phase 3, not a default to
     // guess here.
     .andWhere(`"storyId" IS NULL`)
-    .andWhere(`NOT EXISTS (SELECT 1 FROM brief_articles WHERE brief_articles."articleId" = "articles"."id")`)
+    // The frozen evidence rows (evidence_set_articles) rather than Brief pins,
+    // which chapter 04 item 5 dropped: what must outlive the window is whatever a
+    // generation cited, because a Brief keeps rendering that run's claims.
+    .andWhere(`NOT EXISTS (SELECT 1 FROM evidence_set_articles esa WHERE esa."articleId" = "articles"."id")`)
     .execute();
   return pruned.affected ?? 0;
 }

@@ -8,6 +8,7 @@ import { User } from "../src/entities/User";
 import { Article } from "../src/entities/Article";
 import { IngestionConnector } from "../src/entities/IngestionConnector";
 import { Publisher } from "../src/entities/Publisher";
+import { IntelligenceBrief } from "../src/entities/IntelligenceBrief";
 import { Story } from "../src/entities/Story";
 import { signToken } from "../src/auth/jwt";
 import { EMBEDDING_DIMENSIONS } from "../src/embeddings/EmbeddingProvider";
@@ -91,10 +92,13 @@ describe("dashboard RBAC", () => {
   it("lets a Student read the Student dashboard and blocks Investor/Admin", async () => {
     const token = await registerAndLogin("student-dash@example.com", "student");
 
+    // A Brief is one Story plus the generation it froze (chapter 04), so even a
+    // dashboard fixture has to stand one up first.
+    const story = await createStory("student-dash-brief-story", "Dashboard Brief Story");
     const brief = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Study Brief", category: "technology" });
+      .send({ title: "Study Brief", category: "technology", storyId: story.id });
 
     const own = await request(app()).get("/api/v1/dashboard/student").set("Authorization", `Bearer ${token}`);
     expect(own.status).toBe(200);
@@ -108,6 +112,11 @@ describe("dashboard RBAC", () => {
 
     const admin = await request(app()).get("/api/v1/dashboard/admin").set("Authorization", `Bearer ${token}`);
     expect(admin.status).toBe(403);
+
+    // Taken down again: the Investor tests below assert against an empty corpus,
+    // and this file's tests share the database.
+    await AppDataSource.getRepository(IntelligenceBrief).delete({ id: brief.body.id });
+    await AppDataSource.getRepository(Story).delete({ id: story.id });
   });
 
   it("lets an Investor read the Investor dashboard and blocks Student/Admin", async () => {

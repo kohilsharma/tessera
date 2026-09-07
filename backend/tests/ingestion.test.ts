@@ -17,7 +17,8 @@ import type { AnalysisTextMode } from "../src/entities/Article";
 import { GkgAnnotation } from "../src/entities/GkgAnnotation";
 import { IngestionConnector } from "../src/entities/IngestionConnector";
 import { IngestionRun } from "../src/entities/IngestionRun";
-import { IntelligenceBrief } from "../src/entities/IntelligenceBrief";
+import { EvidenceSet } from "../src/entities/EvidenceSet";
+import { EvidenceSetArticle } from "../src/entities/EvidenceSetArticle";
 import { Publisher, mayServeText } from "../src/entities/Publisher";
 import { Story } from "../src/entities/Story";
 import { User } from "../src/entities/User";
@@ -2179,7 +2180,7 @@ describe("GDELT retention", () => {
     expect((await heldIds()).sort()).toEqual([feedDiscovered.id, enriched.id, seeded.id].sort());
   });
 
-  it("declines to delete a GKG row a Story or a Brief has taken hold of", async () => {
+  it("declines to delete a GKG row a Story or a frozen analysis has taken hold of", async () => {
     const connector = await createGkgConnector();
     const clustered = await stored(connector, expired());
     const cited = await stored(connector, expired());
@@ -2193,21 +2194,33 @@ describe("GDELT retention", () => {
     });
     await AppDataSource.getRepository(Article)
       .update({ id: clustered.id }, { storyId: story.id, storyAssignmentStatus: "auto_accepted" });
-    const owner = await AppDataSource.getRepository(User).save({
-      email: `retention-owner-${randomUUID()}@example.com`,
-      passwordHash: await bcrypt.hash("correct-horse", 10),
-      role: "investor" as const,
+    // Since chapter 04 item 5 the Brief-side guard is the frozen evidence rows
+    // themselves (brief_articles is gone): a cited row must outlive the window
+    // because a saved analysis keeps rendering the claims that cite it.
+    const evidenceSet = await AppDataSource.getRepository(EvidenceSet).save({
+      storyId: story.id,
+      contentHash: `retention-${randomUUID()}`,
+      articleCount: 1,
+      distinctPublisherCount: 1,
     });
-    const brief = await AppDataSource.getRepository(IntelligenceBrief).save({
-      ownerId: owner.id,
-      title: "A Brief citing a firehose row",
-      category: "technology" as const,
-      body: "Both references cascade, so retention has to refuse rather than rely on the FK.",
+    await AppDataSource.getRepository(EvidenceSetArticle).save({
+      evidenceSetId: evidenceSet.id,
+      articleId: cited.id,
+      evidenceId: "A1",
+      articleContentHash: `retention-${randomUUID()}`,
+      sourceRank: 1,
+      selectionReason: "centroid_rank" as const,
+      includedExcerptSnapshot: "The excerpt a frozen analysis cited.",
+      // The freeze is all-or-nothing on provenance (CHK_evidence_snapshot_all_or_none),
+      // so the fixture states every snapshot column rather than one.
+      titleSnapshot: "Cited by a frozen analysis",
+      urlSnapshot: cited.url,
+      publishedAtSnapshot: cited.publishedAt,
+      analysisTextModeSnapshot: cited.analysisTextMode,
+      publisherIdSnapshot: cited.publisherId,
+      publisherNameSnapshot: "Retention Fixture Wire",
+      publisherDomainSnapshot: "retention.example",
     });
-    await AppDataSource.query(`INSERT INTO brief_articles ("briefId", "articleId") VALUES ($1, $2)`, [
-      brief.id,
-      cited.id,
-    ]);
 
     expect(await pruneExpiredGdeltArticles()).toBe(0);
 

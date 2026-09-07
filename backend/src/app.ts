@@ -5,6 +5,7 @@ import { authRouter } from "./routes/auth";
 import { dashboardRouter } from "./routes/dashboard";
 import { storiesRouter } from "./routes/stories";
 import { articlesRouter } from "./routes/articles";
+import { publishersRouter } from "./routes/publishers";
 import { briefsRouter } from "./routes/briefs";
 import { searchRouter } from "./routes/search";
 import { ingestionRouter } from "./routes/ingestion";
@@ -82,6 +83,7 @@ export function createApp() {
   app.post("/api/v1/stories/:id/market-read", generationLimiter);
   app.use("/api/v1", storiesRouter);
   app.use("/api/v1", articlesRouter);
+  app.use("/api/v1", publishersRouter);
   app.use("/api/v1", briefsRouter);
   app.use("/api/v1", searchRouter);
   app.use("/api/v1", ingestionRouter);

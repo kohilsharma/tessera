@@ -1,6 +1,37 @@
 import { SelectQueryBuilder } from "typeorm";
+import { isUuid } from "./uuid";
 
 export type SortDir = "asc" | "desc";
+
+// Filters two reader lists share — /stories and /articles — parsed here rather
+// than inside each route, so the param names and their 422s cannot drift between
+// two surfaces offering the same controls. `leaning` is the three-way axis band
+// (publisherLeaning.ts collapses the five ratings onto it); `publisherId` is the
+// id the typeahead suggests, never a free-text name.
+export type ReaderFilterBand = "left" | "centre" | "right";
+export type ParsedReaderFilters = { leaning?: ReaderFilterBand; publisherId?: string };
+
+export function parseReaderFilters(
+  query: Record<string, unknown>,
+): { ok: true; value: ParsedReaderFilters } | { ok: false; error: string } {
+  const errors: string[] = [];
+  let leaning: ReaderFilterBand | undefined;
+  if (query.leaning !== undefined) {
+    if (query.leaning === "left" || query.leaning === "centre" || query.leaning === "right") {
+      leaning = query.leaning;
+    } else {
+      errors.push("leaning must be one of: left, centre, right");
+    }
+  }
+  let publisherId: string | undefined;
+  if (query.publisher !== undefined) {
+    const raw = String(query.publisher);
+    if (isUuid(raw)) publisherId = raw;
+    else errors.push("publisher must be a publisher id");
+  }
+  if (errors.length > 0) return { ok: false, error: errors.join("; ") };
+  return { ok: true, value: { leaning, publisherId } };
+}
 
 // Generic over the sort field so a caller's `allowedSortBy` literal is the
 // single source of truth for both the runtime check and the returned type —

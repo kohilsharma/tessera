@@ -95,7 +95,9 @@ export type GenerationOutcome =
   // v3 §16.2's minimum, refused for the same reason and at the same point: after the
   // wire-copy collapse there is one newsroom here, and "how the outlets compared" is
   // not a question one outlet can answer. Nothing is frozen and nothing is paid for.
-  | { status: "insufficient_publishers" }
+  // The count rides along so the refusal can say how many publishers there are,
+  // which is the fact the reader is being refused over.
+  | { status: "insufficient_publishers"; publisherCount: number }
   | { status: "produced" | "reused"; view: GenerationView };
 
 // ADR-0027's reuse key, whole: the Story, the Lens, the prompt version, the provider
@@ -213,7 +215,8 @@ async function generateOnce(
   const { storyId, lens, triggeredByUserId } = request;
   const selected = await selectEvidence(storyId);
   if (selected.length === 0) return { status: "no_evidence" };
-  if (distinctPublisherCount(selected) < MIN_DISTINCT_PUBLISHERS) return { status: "insufficient_publishers" };
+  const publisherCount = distinctPublisherCount(selected);
+  if (publisherCount < MIN_DISTINCT_PUBLISHERS) return { status: "insufficient_publishers", publisherCount };
   const dataMode = evidenceDataMode(selected);
 
   // Reuse is checked before anything is written: an EvidenceSet is only frozen for a

@@ -11,6 +11,7 @@ import DashboardRedirect from "./pages/DashboardRedirect";
 import RoleDashboard from "./pages/RoleDashboard";
 import Stories from "./pages/Stories";
 import StoryDetail from "./pages/StoryDetail";
+import Articles from "./pages/Articles";
 import ArticleDetail from "./pages/ArticleDetail";
 import Search from "./pages/Search";
 import SearchTimeline from "./pages/SearchTimeline";
@@ -59,6 +60,7 @@ function App() {
         <Route path="/admin/users/:id" element={<AdminUsers />} />
         <Route path="/stories" element={<Stories />} />
         <Route path="/stories/:id" element={<StoryDetail />} />
+        <Route path="/articles" element={<Articles />} />
         <Route path="/articles/:id" element={<ArticleDetail />} />
         <Route path="/search" element={<Search />} />
         {/* The same query read as a timeline (#65). Top-level since #96 promoted it to a

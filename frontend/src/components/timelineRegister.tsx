@@ -198,13 +198,11 @@ export function TimelineRegister({ timeline }: { timeline: Timeline }) {
 
   return (
     <>
-      {/* ADR-0028/#59: tone is GDELT's, and it reaches a clustered Story only by
-          cross-connector enrichment, which measured zero. An empty tone axis would
-          claim a measurement Tessera does not have, so the register says so instead. */}
+      {/* One line, plain: what the chart shows and what clicking does. The chart
+          itself is chapter 05's to rebuild. */}
       <p className="record-prose">
         Reporting {PERIOD_LABELS[timeline.granularity]}, with the analysis this Story has been
-        through on the same axis. Tone is not shown: it arrives only on reporting the GDELT
-        firehose also saw.
+        through on the same axis. Each point opens the Article behind it.
       </p>
       {/* Drawn only where there is reporting to draw: a set whose only marks are
           analytical events carries no volume at all (buildTimeline.ts empties it for

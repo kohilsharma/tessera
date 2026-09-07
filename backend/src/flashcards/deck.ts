@@ -22,6 +22,9 @@ export type CardCitation = {
   articleId: string;
   title: string;
   publisherName: string;
+  // Carried so the citation chip labels itself `Publisher · 4 Sep` rather than by
+  // evidence id (chapter 04 item 1).
+  publishedAt: Date;
 };
 
 export type FlashcardView = {
@@ -58,7 +61,8 @@ async function citationsFor(ownerId: string, claimIds: string[], cardIds: string
   if (claimIds.length === 0 && cardIds.length === 0) return byClaim;
   const rows: (CardCitation & { claimId: string })[] = await AppDataSource.query(
     `SELECT ce."claimId", ce."evidenceId", ce."articleId",
-            esa."titleSnapshot" AS "title", esa."publisherNameSnapshot" AS "publisherName"
+            esa."titleSnapshot" AS "title", esa."publisherNameSnapshot" AS "publisherName",
+            esa."publishedAtSnapshot" AS "publishedAt"
        FROM "claim_evidence" ce
        JOIN "analysis_claims" c ON c."id" = ce."claimId"
        JOIN "generation_runs" r ON r."id" = c."generationRunId"
@@ -71,7 +75,8 @@ async function citationsFor(ownerId: string, claimIds: string[], cardIds: string
         )
       UNION ALL
       SELECT fc."flashcardId" AS "claimId", fc."evidenceId", fc."articleId",
-             esa."titleSnapshot" AS "title", esa."publisherNameSnapshot" AS "publisherName"
+             esa."titleSnapshot" AS "title", esa."publisherNameSnapshot" AS "publisherName",
+             esa."publishedAtSnapshot" AS "publishedAt"
         FROM "flashcard_citations" fc
         JOIN "flashcards" f ON f."id" = fc."flashcardId" AND f."ownerId" = $2
         JOIN "evidence_sets" es ON es."id" = f."evidenceSetId"

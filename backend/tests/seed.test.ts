@@ -4,7 +4,6 @@ import { IntelligenceBrief } from "../src/entities/IntelligenceBrief";
 import { User, USER_ROLES } from "../src/entities/User";
 import { Story } from "../src/entities/Story";
 import { Publisher } from "../src/entities/Publisher";
-import { BriefArticle } from "../src/entities/BriefArticle";
 import { IngestionConnector } from "../src/entities/IngestionConnector";
 import { GkgAnnotation } from "../src/entities/GkgAnnotation";
 import { Article } from "../src/entities/Article";
@@ -203,9 +202,11 @@ describe("npm run seed", () => {
     const stored = await new LocalDiskFileStorageProvider().read(brief.coverImageKey!);
     expect(stored?.subarray(1, 4).toString()).toBe("PNG");
 
-    const attached = await AppDataSource.getRepository(BriefArticle).countBy({ briefId: brief.id });
-    expect(attached).toBeGreaterThan(0);
-    expect(attached).toBeLessThanOrEqual(brief.articleCapacityLimit);
+    // Since chapter 04 item 5 the Brief is built on the Story it names, and
+    // holds no Articles of its own — the seed's story slug is the composition.
+    expect(brief.storyId).toBeTruthy();
+    const story = await AppDataSource.getRepository(Story).findOneByOrFail({ id: brief.storyId });
+    expect(story.slug).toBe("advanced-packaging-capacity-race");
   });
 
   // #62: the Curated Corpus's own annotations are the permanent half of the graph

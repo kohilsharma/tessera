@@ -8,6 +8,7 @@ import {
   type ClaimType,
   type EvidenceRow,
 } from "../api/client";
+import { citationLabel } from "./primitives";
 
 // One rendering of a cited analysis, for the two records that carry one: the Story it
 // was written about (#53) and the Brief a reader saved it into (#55). Shared because a
@@ -48,22 +49,23 @@ const CLAIM_LABELS: Record<ClaimType, string> = {
   investor_implication: "Investor implication",
 };
 
-// A citation is the invariant made clickable: the evidence id the claim cited, the
+// A citation is the invariant made clickable: the reporting the claim cited, the
 // outlet it resolves to, and a link to the Article itself. One row for both surfaces
 // that show cited answers — the analysis register here and the Student's study card
 // (#58) — because they are the same fact rendered the same way, and a second copy of
 // it is a second chance to drift.
 //
-// Evidence ids are set in the measurement face: they are fixed identities, which is
-// what DESIGN.md reserves it for.
-export type Citation = { evidenceId: string; articleId: string; publisherName: string };
+// DESIGN.md §8: the chip's visible label is `Publisher · 4 Sep`. The evidence id is
+// still the anchor — it is what resolves a claim into its frozen EvidenceSet — but
+// it rides in `data-evidence-id` and is never said on screen (chapter 04 item 1).
+export type Citation = { evidenceId: string; articleId: string; publisherName: string; publishedAt: string };
 
 export function CitationRow({ citations }: { citations: Citation[] }) {
   return (
     <p className="claim-cites">
       {citations.map((citation) => (
-        <Link key={citation.evidenceId} to={`/articles/${citation.articleId}`}>
-          {citation.evidenceId} · {citation.publisherName}
+        <Link key={citation.evidenceId} to={`/articles/${citation.articleId}`} data-evidence-id={citation.evidenceId}>
+          {citationLabel(citation.publisherName, citation.publishedAt)}
         </Link>
       ))}
     </p>
@@ -78,7 +80,9 @@ function Citations({ claim, evidence }: { claim: AnalysisClaim; evidence: Map<st
     <CitationRow
       citations={claim.citations.flatMap((evidenceId) => {
         const row = evidence.get(evidenceId);
-        return row ? [{ evidenceId, articleId: row.articleId, publisherName: row.publisher.name }] : [];
+        return row
+          ? [{ evidenceId, articleId: row.articleId, publisherName: row.publisher.name, publishedAt: row.publishedAt }]
+          : [];
       })}
     />
   );
@@ -119,8 +123,8 @@ function ContradictionSides({ claim, evidence }: { claim: AnalysisClaim; evidenc
             return (
               <p key={row.evidenceId} className="side-cite">
                 <span>{row.publisher.name}</span> ·{" "}
-                <Link to={`/articles/${row.articleId}`}>
-                  <span>{row.evidenceId}</span> · {row.title}
+                <Link to={`/articles/${row.articleId}`} data-evidence-id={row.evidenceId}>
+                  {row.title}
                 </Link>
               </p>
             );

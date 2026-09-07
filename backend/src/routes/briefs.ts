@@ -2,21 +2,19 @@ import { randomUUID } from "node:crypto";
 import { extname } from "node:path";
 import { Response, Router } from "express";
 import multer from "multer";
-import { In } from "typeorm";
 import { AppDataSource } from "../data-source";
-import { BriefArticle } from "../entities/BriefArticle";
-import { Article } from "../entities/Article";
 import { BRIEF_CATEGORIES, DEFAULT_ARTICLE_CAPACITY_LIMIT, IntelligenceBrief } from "../entities/IntelligenceBrief";
 import { GenerationRun } from "../entities/GenerationRun";
-import type { Story, StoryCategory } from "../entities/Story";
+import { Story, type StoryCategory } from "../entities/Story";
 import type { UserRole } from "../entities/User";
 import { loadGenerationView } from "../generation/runGeneration";
 import { loadReaderRun } from "../generation/readerRun";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireRole } from "../middleware/requireRole";
-import { toPublicArticle } from "../lib/articleView";
 import { ACCEPTED_ASSIGNMENT } from "../lib/storyMembership";
+import { buildCoverageSpectrum } from "../lib/coverageSpectrum";
+import { toPublicStory } from "../lib/storyView";
 import { IMAGE_MIME_TYPES, sniffImageType } from "../lib/imageValidation";
 import { paginate, parseListQuery, toEnvelope } from "../lib/listQuery";
 import { isPgError, PG_CHECK_VIOLATION } from "../lib/pgError";
@@ -84,17 +82,35 @@ function briefRepo() {
   return AppDataSource.getRepository(IntelligenceBrief);
 }
 
-function briefArticleRepo() {
-  return AppDataSource.getRepository(BriefArticle);
+// The count a Brief carries since chapter 04 item 5: not pinned Articles (the
+// join is gone) but the evidence rows of the generation it froze — A1…An.
+// Batch form for the index, single form for the record, both from the same join
+// so the two can never disagree.
+async function evidenceRowCounts(runIds: string[]): Promise<Map<string, number>> {
+  if (runIds.length === 0) return new Map();
+  const rows: { generationRunId: string; count: number }[] = await AppDataSource.query(
+    `SELECT gr."id" AS "generationRunId", COUNT(*)::int AS "count"
+     FROM "generation_runs" gr
+     LEFT JOIN "evidence_set_articles" esa ON esa."evidenceSetId" = gr."evidenceSetId"
+     WHERE gr."id" = ANY($1::uuid[])
+     GROUP BY gr."id"`,
+    [runIds],
+  );
+  return new Map(rows.map((row) => [row.generationRunId, Number(row.count)]));
+}
+
+async function evidenceRowCount(generationRunId: string | null): Promise<number> {
+  if (!generationRunId) return 0;
+  const counts = await evidenceRowCounts([generationRunId]);
+  return counts.get(generationRunId) ?? 0;
 }
 
 // Shared by every write endpoint below that needs to hand back the Brief's
 // current state: re-reads it (rather than reusing the pre-write copy) so the
 // response always reflects what the write actually committed.
 async function respondWithBrief(res: Response, briefId: string) {
-  const updated = await briefRepo().findOneOrFail({ where: { id: briefId } });
-  const articleCount = await briefArticleRepo().count({ where: { briefId } });
-  res.json(toPublicBrief(updated, articleCount));
+  const updated = await briefRepo().findOneOrFail({ where: { id: briefId }, relations: { story: true } });
+  res.json(toPublicBrief(updated, await evidenceRowCount(updated.generationRunId)));
 }
 
 function toPublicBrief(brief: IntelligenceBrief, articleCount: number) {
@@ -109,11 +125,17 @@ function toPublicBrief(brief: IntelligenceBrief, articleCount: number) {
     // bytes are owner-only, so they're fetched the same authenticated way as
     // the rest of the Brief (see GET /briefs/:id/cover-image below).
     coverImageUrl: brief.coverImageKey ? `/api/v1/briefs/${brief.id}/cover-image` : null,
-    // The generation this Brief froze, or null for one assembled by hand (#55). The
+    // The Story this Brief is built on (ADR-0002 as rewritten in chapter 04).
+    // A summary here; the record (GET /briefs/:id) serves the full public Story
+    // with its coverage spectrum, the same shape /stories/:id serves.
+    story: { id: brief.story.id, slug: brief.story.slug, title: brief.story.title },
+    // The generation this Brief froze, or null for one kept without one (#55). The
     // claims themselves come with the record (GET /briefs/:id below) rather than with
     // a summary — an index of Briefs is not a place to render five analyses.
     generationRunId: brief.generationRunId,
     ownerId: brief.ownerId,
+    // The frozen generation's evidence rows (0 without one). The name stays
+    // `articleCount` for the client; what it counts changed with the model.
     articleCount,
     createdAt: brief.createdAt,
     updatedAt: brief.updatedAt,
@@ -129,6 +151,8 @@ type BriefInput = {
 
 // `isCreate` widens which fields are required: create needs title+category (note
 // and articleCapacityLimit fall back to defaults), update accepts any subset.
+// storyId is deliberately not parsed here: create resolves it against the saved
+// analysis (or the Stories table) in the route, and PATCH refuses it outright.
 function parseBriefInput(
   body: unknown,
   isCreate: boolean,
@@ -190,7 +214,7 @@ async function loadSavedAnalysis(
   const { run } = reader;
   // The EvidenceSet's Articles, in evidence-id order, which is the order A1…An reads
   // in. Taken from the frozen rows rather than from the Story's membership now: the
-  // Articles a Brief pins are the ones its analysis cites.
+  // evidence a Brief rests on is the evidence its analysis cited.
   const rows: { articleId: string; titleSnapshot: string | null }[] = await AppDataSource.query(
     `SELECT "articleId", "titleSnapshot" FROM "evidence_set_articles"
       WHERE "evidenceSetId" = $1 ORDER BY "sourceRank" ASC`,
@@ -250,7 +274,7 @@ briefsRouter.get(
 
     const qb = briefRepo()
       .createQueryBuilder("brief")
-      .loadRelationCountAndMap("brief.articleCount", "brief.briefArticles")
+      .innerJoinAndSelect("brief.story", "story")
       .where("brief.ownerId = :ownerId", { ownerId: req.user!.id })
       .orderBy(`brief.${sortBy}`, sortDir === "asc" ? "ASC" : "DESC");
 
@@ -259,19 +283,29 @@ briefsRouter.get(
     if (dateTo) qb.andWhere(`brief."createdAt" <= :dateTo`, { dateTo });
 
     const { items, total } = await paginate(qb, page, pageSize);
-    const withCount = items as (IntelligenceBrief & { articleCount?: number })[];
-    res.json(toEnvelope(withCount.map((brief) => toPublicBrief(brief, brief.articleCount ?? 0)), page, pageSize, total));
+    const counts = await evidenceRowCounts(
+      items.map((brief) => brief.generationRunId).filter((id): id is string => id !== null),
+    );
+    res.json(
+      toEnvelope(
+        items.map((brief) => toPublicBrief(brief, brief.generationRunId ? counts.get(brief.generationRunId) ?? 0 : 0)),
+        page,
+        pageSize,
+        total,
+      ),
+    );
   }),
 );
 
 briefsRouter.post(
   "/briefs",
   asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
     // The one field that turns creating a Brief into saving an analysis (#55). Same
     // endpoint, so the Student/Investor guard, the capacity rule and the ownership
     // model above hold on this path without being restated — an Admin is refused here
     // for the same reason they own no other Brief (ADR-0004).
-    const requested = (req.body ?? {}).generationRunId;
+    const requested = body.generationRunId;
     // `null` means what leaving it out means, so a client that round-trips a fetched
     // Brief (whose generationRunId is null) into a create is not refused for it.
     const saved = requested == null ? null : await loadSavedAnalysis(requested, req.user!.role);
@@ -281,10 +315,33 @@ briefsRouter.post(
     }
     const analysis = saved?.ok ? saved.value : null;
 
+    // The Story is the other half of the composition, and where it comes from
+    // depends on which half the caller brought: saving an analysis fixes the
+    // Story (the run's own — a mismatching storyId is a client confusion, not a
+    // choice), while a hand-made Brief states it and must point at something.
+    let storyId: string;
+    if (analysis) {
+      storyId = analysis.run.storyId;
+      if (body.storyId != null && body.storyId !== storyId) {
+        res.status(422).json({ error: "storyId must match the Story this analysis was generated for" });
+        return;
+      }
+    } else {
+      if (typeof body.storyId !== "string" || !isUuid(body.storyId)) {
+        res.status(422).json({ error: "storyId is required and must be a Story id" });
+        return;
+      }
+      storyId = body.storyId;
+      if (!(await AppDataSource.getRepository(Story).findOneBy({ id: storyId }))) {
+        res.status(422).json({ error: "storyId must reference an existing Story" });
+        return;
+      }
+    }
+
     // Saving pre-fills what a hand-made Brief has to state — the Story's own title and
     // category — and anything the caller did send still wins, so this is a pre-fill and
     // not an override.
-    const parsed = parseBriefInput(req.body, analysis === null);
+    const parsed = parseBriefInput(body, analysis === null);
     if (!parsed.ok) {
       res.status(422).json({ error: parsed.error });
       return;
@@ -301,46 +358,36 @@ briefsRouter.post(
       ...parsed.value,
     } as BriefInput;
 
-    // #20's capacity is the Brief's own rule and it holds here too. An EvidenceSet is
-    // bounded at ten Articles (ADR-0010), so this only fires for a caller who asked for
-    // a Brief smaller than the analysis they are saving — refused rather than pinning
-    // part of it, because a Brief holding some of what its claims cite is a Brief whose
+    // #20's capacity, repurposed in chapter 04 item 5: it caps the evidence rows
+    // the frozen generation carries. An EvidenceSet is bounded at ten Articles
+    // (ADR-0010), so this only fires for a caller who asked for a Brief smaller
+    // than the analysis they are saving — refused rather than truncating it,
+    // because a Brief holding some of what its claims cite is a Brief whose
     // citations do not resolve.
     if (analysis && analysis.articleIds.length > input.articleCapacityLimit) {
       res.status(422).json({
-        error: `articleCapacityLimit cannot be below the ${analysis.articleIds.length} Article(s) this analysis cites`,
+        error: `articleCapacityLimit cannot be below the ${analysis.articleIds.length} evidence row(s) this analysis carries`,
       });
       return;
     }
 
-    let brief: IntelligenceBrief;
+    let briefId: string;
     try {
-      brief = await AppDataSource.transaction(async (manager) => {
-        const created = await manager.getRepository(IntelligenceBrief).save({
-          ...input,
-          ownerId: req.user!.id,
-          generationRunId: analysis?.run.id ?? null,
-        });
-        // Pinned without the accepted-membership check POST /briefs/:id/articles
-        // applies: every one of these was an accepted member when its evidence was
-        // frozen, and the point of freezing is that where the Article has moved since
-        // does not change what the analysis rested on. One statement, so every row
-        // shares a `createdAt` — the record's Article list has an id tiebreak rather
-        // than an order Postgres picks per request. Detaching one of these is one-way
-        // where the Article has since left its Story: the manual attach applies the
-        // membership rule, while the claims above go on citing it either way.
-        if (analysis) {
-          await manager
-            .getRepository(BriefArticle)
-            .insert(analysis.articleIds.map((articleId) => ({ briefId: created.id, articleId })));
-        }
-        return created;
+      // save() does not hydrate the story relation, and the response below reads
+      // it — re-read rather than hand-assemble the half-loaded entity.
+      const created = await briefRepo().save({
+        ...input,
+        ownerId: req.user!.id,
+        storyId,
+        generationRunId: analysis?.run.id ?? null,
       });
+      briefId = created.id;
     } catch (err) {
       if (!isCheckViolation(err)) throw err;
       res.status(422).json({ error: "Brief violates a database constraint" });
       return;
     }
+    const brief = await briefRepo().findOneOrFail({ where: { id: briefId }, relations: { story: true } });
     res.status(201).json(toPublicBrief(brief, analysis?.articleIds.length ?? 0));
   }),
 );
@@ -348,17 +395,20 @@ briefsRouter.post(
 briefsRouter.get(
   "/briefs/:id",
   asyncHandler(async (req, res) => {
-    const brief = res.locals.brief as IntelligenceBrief;
-
-    const briefArticles = await briefArticleRepo().find({
-      where: { briefId: brief.id },
-      relations: { article: { publisher: true } },
-      order: { createdAt: "ASC", articleId: "ASC" },
+    const brief = await briefRepo().findOneOrFail({
+      where: { id: (res.locals.brief as IntelligenceBrief).id },
+      // The Story with its accepted members, so the record can serve the same
+      // public Story shape /stories/:id does — coverage spectrum included, which
+      // the rail on BriefDetail draws.
+      relations: { story: { articles: { publisher: true } } },
     });
+    const members = brief.story.articles.filter(
+      (article) => article.storyAssignmentStatus === ACCEPTED_ASSIGNMENT,
+    );
 
     res.json({
-      ...toPublicBrief(brief, briefArticles.length),
-      articles: briefArticles.map((ba) => toPublicArticle(ba.article)),
+      ...toPublicBrief(brief, await evidenceRowCount(brief.generationRunId)),
+      story: toPublicStory(brief.story, members.length, buildCoverageSpectrum(members)),
       // The frozen claims and their citations, read by the same loader Story detail
       // serves a fresh run through (#53), so a saved analysis renders identically to
       // the one that was saved — and keeps rendering that way after its Story has
@@ -373,13 +423,21 @@ briefsRouter.patch(
   asyncHandler(async (req, res) => {
     const brief = res.locals.brief as IntelligenceBrief;
 
-    const parsed = parseBriefInput(req.body, false);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    // A Brief's Story is fixed when the Brief is made (chapter 04 item 5): it is
+    // not an editable field, and pretending otherwise would strand the frozen
+    // generation against a Story it was never generated for.
+    if (body.storyId !== undefined) {
+      res.status(422).json({ error: "A Brief's Story is fixed when it is made" });
+      return;
+    }
+
+    const parsed = parseBriefInput(body, false);
     if (!parsed.ok) {
       res.status(422).json({ error: parsed.error });
       return;
     }
 
-    const body = (req.body ?? {}) as Record<string, unknown>;
     const hasGenerationRunId = Object.prototype.hasOwnProperty.call(body, "generationRunId");
     const requestedGenerationRunId = body.generationRunId;
     const saved = hasGenerationRunId && requestedGenerationRunId !== null
@@ -390,6 +448,12 @@ briefsRouter.patch(
       return;
     }
     const analysis = saved?.ok ? saved.value : null;
+    // The run must be of this Brief's own Story: a Brief freezing another Story's
+    // analysis would cite evidence its Story never carried.
+    if (analysis && analysis.run.storyId !== brief.storyId) {
+      res.status(422).json({ error: "A Brief can only freeze an analysis of its own Story" });
+      return;
+    }
 
     try {
       const failure = await AppDataSource.transaction<BriefWriteFailure | null>(async (manager) => {
@@ -399,30 +463,23 @@ briefsRouter.patch(
         });
         if (!lockedBrief) return BRIEF_NOT_FOUND;
 
-        const joins = manager.getRepository(BriefArticle);
-        const attachedCount = await joins.count({ where: { briefId: brief.id } });
+        // The lock exists for this pairing: capacity and the frozen run are two
+        // fields of one row, and two concurrent PATCHes — one narrowing capacity
+        // against the old run, one saving a bigger run against the old capacity —
+        // must not interleave into a Brief whose cap is below what it cites.
+        const attachedCount = await evidenceRowCount(lockedBrief.generationRunId);
         const capacity = parsed.value.articleCapacityLimit ?? lockedBrief.articleCapacityLimit;
         if (parsed.value.articleCapacityLimit !== undefined) {
           if (parsed.value.articleCapacityLimit < attachedCount) {
             return unprocessable(
-              `articleCapacityLimit cannot be below the ${attachedCount} Article(s) already attached`,
+              `articleCapacityLimit cannot be below the ${attachedCount} evidence row(s) this Brief's analysis carries`,
             );
           }
         }
-
-        let missingArticleIds: string[] = [];
-        if (analysis) {
-          const attached = await joins.find({
-            where: { briefId: brief.id, articleId: In(analysis.articleIds) },
-            select: { articleId: true },
-          });
-          const attachedIds = new Set(attached.map(({ articleId }) => articleId));
-          missingArticleIds = analysis.articleIds.filter((articleId) => !attachedIds.has(articleId));
-          if (attachedCount + missingArticleIds.length > capacity) {
-            return unprocessable(
-              `articleCapacityLimit cannot be below the ${attachedCount + missingArticleIds.length} Article(s) this analysis requires`,
-            );
-          }
+        if (analysis && analysis.articleIds.length > capacity) {
+          return unprocessable(
+            `articleCapacityLimit cannot be below the ${analysis.articleIds.length} evidence row(s) this analysis carries`,
+          );
         }
 
         // TypeORM's update() throws on an empty value object.
@@ -432,9 +489,6 @@ briefsRouter.patch(
         };
         if (Object.keys(update).length > 0) {
           await manager.getRepository(IntelligenceBrief).update({ id: brief.id }, update);
-        }
-        if (missingArticleIds.length > 0) {
-          await joins.insert(missingArticleIds.map((articleId) => ({ briefId: brief.id, articleId })));
         }
         return null;
       });
@@ -522,77 +576,6 @@ briefsRouter.delete(
     // The row is gone, so nothing can ever reference this key again; without
     // this the file outlives its Brief on disk (and stays fetchable) forever.
     if (brief.coverImageKey) await deleteQuietly(brief.coverImageKey);
-    res.status(204).end();
-  }),
-);
-
-briefsRouter.post(
-  "/briefs/:id/articles",
-  asyncHandler(async (req, res) => {
-    const brief = res.locals.brief as IntelligenceBrief;
-
-    const articleId = (req.body ?? {}).articleId;
-    if (typeof articleId !== "string" || !isUuid(articleId)) {
-      res.status(422).json({ error: "articleId must be a valid Article id" });
-      return;
-    }
-    const article = await AppDataSource.getRepository(Article).findOne({
-      where: { id: articleId },
-      relations: { publisher: true },
-    });
-    if (!article) {
-      res.status(422).json({ error: "articleId must reference an existing Article" });
-      return;
-    }
-    // One guard for two states that are the same fact here: an Unclustered Article
-    // (no Story at all) and one whose assignment is still a proposal (#50). A
-    // Brief's Articles are cited evidence, and a borderline guess must not ground a
-    // claim — so `storyId !== null` is no longer enough to mean "in a Story".
-    if (article.storyAssignmentStatus !== ACCEPTED_ASSIGNMENT) {
-      res.status(422).json({ error: "Only Articles clustered into a Story can be attached to Briefs" });
-      return;
-    }
-
-    const failure = await AppDataSource.transaction<BriefWriteFailure | null>(async (manager) => {
-      const lockedBrief = await manager.getRepository(IntelligenceBrief).findOne({
-        where: { id: brief.id },
-        lock: { mode: "pessimistic_write" },
-      });
-      if (!lockedBrief) return BRIEF_NOT_FOUND;
-
-      const joins = manager.getRepository(BriefArticle);
-      if (await joins.findOne({ where: { briefId: brief.id, articleId } })) {
-        return unprocessable("This Article is already attached to the Brief");
-      }
-      const attachedCount = await joins.count({ where: { briefId: brief.id } });
-      if (attachedCount >= lockedBrief.articleCapacityLimit) {
-        return unprocessable(`Brief has reached its capacity of ${lockedBrief.articleCapacityLimit} Article(s)`);
-      }
-      await joins.save({ briefId: brief.id, articleId });
-      return null;
-    });
-    if (failure) {
-      res.status(failure.status).json({ error: failure.message });
-      return;
-    }
-    res.status(201).json(toPublicArticle(article));
-  }),
-);
-
-briefsRouter.delete(
-  "/briefs/:id/articles/:articleId",
-  asyncHandler(async (req, res) => {
-    const brief = res.locals.brief as IntelligenceBrief;
-
-    if (!isUuid(req.params.articleId)) {
-      res.status(404).json({ error: "Article is not attached to this Brief" });
-      return;
-    }
-    const result = await briefArticleRepo().delete({ briefId: brief.id, articleId: req.params.articleId });
-    if (result.affected === 0) {
-      res.status(404).json({ error: "Article is not attached to this Brief" });
-      return;
-    }
     res.status(204).end();
   }),
 );

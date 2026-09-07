@@ -77,9 +77,13 @@ export async function mergeStories(survivorStoryId: string, mergedStoryId: strin
       `SELECT "id" FROM "generation_runs" WHERE "storyId" = $1`,
       [mergedStoryId],
     );
+    const briefRows: { id: string }[] = await manager.query(
+      `SELECT "id" FROM "intelligence_briefs" WHERE "storyId" = $1`,
+      [mergedStoryId],
+    );
     await manager.query(
-      `INSERT INTO "story_merge_records" ("survivorStoryId", "mergedStoryId", "mergedStory", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds")
-       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6::uuid[], $7::uuid[])`,
+      `INSERT INTO "story_merge_records" ("survivorStoryId", "mergedStoryId", "mergedStory", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds", "briefIds")
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6::uuid[], $7::uuid[], $8::uuid[])`,
       [
         survivorStoryId,
         mergedStoryId,
@@ -88,6 +92,7 @@ export async function mergeStories(survivorStoryId: string, mergedStoryId: strin
         JSON.stringify(rejectedSnapshots),
         evidenceRows.map(({ id }) => id),
         generationRows.map(({ id }) => id),
+        briefRows.map(({ id }) => id),
       ],
     );
 
@@ -156,6 +161,14 @@ export async function mergeStories(survivorStoryId: string, mergedStoryId: strin
       survivorStoryId,
       mergedStoryId,
     ]);
+    // Briefs join the repointing for the same reason (chapter 04 item 5): a Brief
+    // is one Story plus the generation it froze, and `intelligence_briefs."storyId"`
+    // is ON DELETE CASCADE too — a reader who saved a Brief on the folded-in Story
+    // keeps it, on the survivor, rather than losing it to a merge they never saw.
+    await manager.query(`UPDATE "intelligence_briefs" SET "storyId" = $1 WHERE "storyId" = $2`, [
+      survivorStoryId,
+      mergedStoryId,
+    ]);
 
     // Deleted rather than marked (#52): a tombstoned Story is a row every reader
     // surface would have to learn to skip. Checked first because articles."storyId"
@@ -199,8 +212,9 @@ export async function unmergeStory(mergeId: string): Promise<StoryUnmergeResult>
       rejectedAssignments: RejectedAssignmentSnapshot[];
       evidenceSetIds: string[];
       generationRunIds: string[];
+      briefIds: string[];
     }[] = await manager.query(
-      `SELECT "id", "survivorStoryId", "mergedStoryId", "mergedStory", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds"
+      `SELECT "id", "survivorStoryId", "mergedStoryId", "mergedStory", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds", "briefIds"
        FROM "story_merge_records" WHERE "id" = $1 FOR UPDATE`,
       [mergeId],
     );
@@ -252,6 +266,11 @@ export async function unmergeStory(mergeId: string): Promise<StoryUnmergeResult>
     }
     if (record.generationRunIds.length) {
       await manager.query(`UPDATE "generation_runs" SET "storyId" = $1 WHERE "id" = ANY($2::uuid[])`, [record.mergedStoryId, record.generationRunIds]);
+    }
+    // Back with the runs they froze, so the restored Story's Briefs point at a
+    // Story its own analyses belong to again.
+    if (record.briefIds.length) {
+      await manager.query(`UPDATE "intelligence_briefs" SET "storyId" = $1 WHERE "id" = ANY($2::uuid[])`, [record.mergedStoryId, record.briefIds]);
     }
     await manager.query(`UPDATE "stories" SET "embedding" = ${acceptedCentroid("stories")}, "firstSeenAt" = COALESCE((SELECT min("publishedAt") FROM "articles" WHERE "storyId" = $1 AND ${acceptedMembership("articles")}), "firstSeenAt"), "lastSeenAt" = COALESCE((SELECT max("publishedAt") FROM "articles" WHERE "storyId" = $1 AND ${acceptedMembership("articles")}), "lastSeenAt") WHERE "id" = $1`, [record.mergedStoryId]);
     await manager.query(`UPDATE "stories" SET "embedding" = ${acceptedCentroid("stories")} WHERE "id" = $1`, [record.survivorStoryId]);

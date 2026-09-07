@@ -101,11 +101,15 @@ function renderStory(overrides: Partial<Timeline> = {}) {
 
 // #85: the fixture Publisher is unrated, which is the common case — AllSides
 // rates nationally prominent outlets, and most of what ingestion finds is not one.
+// Chapter 04 item 9: the detail record carries the Publisher's rights class and
+// the related Stories, because the rights copy names the actual values.
 const articleRecord: ArticleRecord = {
   ...article,
   analysisText: "The pilot line is scheduled for 2027.",
+  publisher: { ...publisher, termsClass: "licensed" as const },
   publisherLeaning: null,
   story: { id: "s1", slug: story.slug, title: story.title },
+  relatedStories: [{ id: "s2", slug: "grid-watch", title: "Grid watch" }],
 };
 
 const allSidesRating: NonNullable<ArticleRecord["publisherLeaning"]> = {
@@ -127,22 +131,35 @@ function renderArticle(overrides: Partial<ArticleRecord> = {}) {
 }
 
 describe("Story detail — the record masthead", () => {
-  it("states category and the coverage window beside the Story's title", async () => {
+  // Chapter 04 item 8: the ledger facts moved from the mast into the rail, where
+  // chapter 02's content list says a record's facts travel.
+  it("states category, the coverage window, and the publisher count in the rail ledger", async () => {
     renderStory();
 
-    expect(await screen.findByRole("heading", { level: 1, name: story.title })).toBeInTheDocument();
-    expect(screen.getByText("technology")).toBeInTheDocument();
-    expect(screen.getByText("2 articles")).toBeInTheDocument();
-    expect(screen.getByText(new Date(story.firstSeenAt).toLocaleDateString())).toBeInTheDocument();
-    expect(screen.getByText(new Date(story.lastSeenAt).toLocaleDateString())).toBeInTheDocument();
+    const ledger = within(await screen.findByRole("region", { name: "Ledger" }));
+    expect(screen.getByRole("heading", { level: 1, name: story.title })).toBeInTheDocument();
+    expect(ledger.getByText("technology")).toBeInTheDocument();
+    expect(ledger.getByText(new Date(story.firstSeenAt).toLocaleDateString())).toBeInTheDocument();
+    expect(ledger.getByText(new Date(story.lastSeenAt).toLocaleDateString())).toBeInTheDocument();
+    // Both articles in the fixture are one Publisher's, and the count says so.
+    expect(ledger.getByText("1 publisher")).toBeInTheDocument();
   });
 
-  // #64 folded the Articles register into the timeline: same rows, same provenance,
-  // same link into each Article, now ordered against what was done with them.
+  it("links the Coverage count to the coverage section it counts", async () => {
+    renderStory();
+
+    const ledger = within(await screen.findByRole("region", { name: "Ledger" }));
+    expect(ledger.getByRole("link", { name: "2 articles" })).toHaveAttribute("href", "#coverage");
+    // The section the anchor names exists on the same page.
+    expect(screen.getByRole("region", { name: "Coverage" })).toHaveAttribute("id", "coverage");
+  });
+
+  // Item 8: coverage has its own section above the timeline — the reporting is
+  // what everything else on this page cites, so it is listed as itself.
   it("lists each Article with its Publisher and publication date", async () => {
     renderStory();
 
-    const register = within(await screen.findByRole("region", { name: "Timeline" }));
+    const register = within(await screen.findByRole("region", { name: "Coverage" }));
     const entry = within(register.getAllByRole("listitem")[0]);
     expect(entry.getByRole("link", { name: article.title })).toHaveAttribute("href", "/articles/a1");
     expect(entry.getByText(publisher.name)).toBeInTheDocument();
@@ -228,11 +245,15 @@ describe("Story detail — the timeline", () => {
     expect(register.getByRole("img")).toHaveAccessibleName(/across 5 periods, at most 1 in one/);
   });
 
-  it("says in a line why tone is not on the axis", async () => {
+  // Item 8: one line, plain — what the chart shows and what clicking does. The
+  // tone explanation was an internal data-availability fact a reader never asked
+  // for, and chapter 05 rebuilds the chart itself.
+  it("says in one line what the chart shows and that each point opens its Article", async () => {
     renderStory();
 
     const register = within(await screen.findByRole("region", { name: "Timeline" }));
-    expect(register.getByText(/Tone is not shown/)).toHaveTextContent(/GDELT firehose also saw/);
+    expect(register.getByText(/Reporting per day/)).toHaveTextContent(/Each point opens the Article behind it/);
+    expect(register.queryByText(/Tone is not shown/)).not.toBeInTheDocument();
   });
 
   it("states the wait while the timeline is being assembled", async () => {
@@ -286,11 +307,68 @@ describe("Story detail — the timeline", () => {
     const register = within(await screen.findByRole("region", { name: "Timeline" }));
     expect(await register.findByRole("alert")).toHaveTextContent("Timeline unavailable");
     expect(register.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    // And the coverage list survives it: the Articles are on the record this page
-    // already loaded, so a failed second request costs the ordering and the events,
-    // never the reporting itself.
-    expect(register.getByRole("link", { name: article.title })).toHaveAttribute("href", "/articles/a1");
+    // A failed second request costs the ordering and the events, never the
+    // reporting itself: the coverage list is its own section on the record this
+    // page already loaded.
+    const coverage = within(screen.getByRole("region", { name: "Coverage" }));
+    expect(coverage.getByRole("link", { name: article.title })).toHaveAttribute("href", "/articles/a1");
     expect(screen.getByRole("heading", { level: 1, name: story.title })).toBeInTheDocument();
+  });
+});
+
+// Item 8's own checks: the reading order the rebuild exists to fix, and the
+// in-story search that narrows the coverage list.
+describe("Story detail — the rebuild (chapter 04 item 8)", () => {
+  it("puts Analysis above Market intelligence in the document", async () => {
+    const investor = { id: "investor-1", email: "investor@example.com", role: "investor", colorMode: "light" };
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const path = String(input);
+      if (path.includes("/auth/me")) return jsonResponse(investor);
+      if (path.includes("/timeline")) return jsonResponse(timeline);
+      return jsonResponse({ ...story, market, marketStatus: "ready", marketTotal: 2 });
+    });
+
+    renderWithProviders(<StoryDetail />, { route: "/stories/s1", path: "/stories/:id" });
+
+    const analysis = await screen.findByRole("region", { name: "Analysis" });
+    const marketIntelligence = screen.getByRole("region", { name: "Market intelligence" });
+    // The market panel is a lens on the reporting, so the reporting's analysis
+    // comes first — in the document, not only visually.
+    expect(analysis.compareDocumentPosition(marketIntelligence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // And both still appear: reordering is not dropping.
+    expect(screen.getByRole("region", { name: "Coverage" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Timeline" })).toBeInTheDocument();
+  });
+
+  it("narrows the coverage list by title and by publisher as you type", async () => {
+    renderStory();
+
+    const coverage = within(await screen.findByRole("region", { name: "Coverage" }));
+    expect(coverage.getAllByRole("listitem")).toHaveLength(2);
+
+    // By title: the fixture's second Article is the only one that matches.
+    await userEvent.type(coverage.getByLabelText("Search"), "Subsidy");
+    expect(coverage.getAllByRole("listitem")).toHaveLength(1);
+    expect(coverage.getByRole("link", { name: "Subsidy timing still unresolved" })).toBeInTheDocument();
+    expect(coverage.queryByRole("link", { name: article.title })).not.toBeInTheDocument();
+
+    // By publisher: both Articles are one Publisher's, so both match.
+    await userEvent.clear(coverage.getByLabelText("Search"));
+    await userEvent.type(coverage.getByLabelText("Search"), "meridian");
+    expect(coverage.getAllByRole("listitem")).toHaveLength(2);
+
+    // And a match for neither is its own empty screen, distinct from a Story
+    // with no accepted reporting at all.
+    await userEvent.clear(coverage.getByLabelText("Search"));
+    await userEvent.type(coverage.getByLabelText("Search"), "quantum");
+    expect(coverage.getByText('No coverage matches "quantum".')).toBeInTheDocument();
+  });
+
+  it("summarises the timeline in the rail and links to the section that carries it", async () => {
+    renderStory();
+
+    const summary = within(await screen.findByRole("region", { name: "Timeline summary" }));
+    expect(summary.getByRole("link", { name: /Reporting per day/ })).toHaveAttribute("href", "#timeline");
   });
 });
 
@@ -399,12 +477,15 @@ describe("Story detail — the analysis", () => {
     // The reader's own Lens, labelled as itself rather than as "the other claim".
     expect(screen.getByText("Context")).toBeInTheDocument();
     expect(screen.getByText(analysis.claims[1].text)).toBeInTheDocument();
-    // The invariant, followable: the evidence id resolves to the Article it cites,
-    // on every claim that cites it.
-    for (const link of screen.getAllByRole("link", { name: /A1 · Meridian Wire/ })) {
+    // The invariant, followable: the citation names the Publisher and its date, and
+    // resolves to the Article it cites on every claim that cites it. The evidence
+    // id rides in the attribute, not the visible label (chapter 04 item 1).
+    for (const link of screen.getAllByRole("link", { name: /Meridian Wire · 4 Jan/ })) {
       expect(link).toHaveAttribute("href", "/articles/a1");
+      expect(link).toHaveAttribute("data-evidence-id", "A1");
     }
-    expect(screen.getByRole("link", { name: /A2 · Harbour Ledger/ })).toHaveAttribute("href", "/articles/a2");
+    expect(screen.queryByText(/\bA1\b/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Harbour Ledger · 4 Jan/ })).toHaveAttribute("href", "/articles/a2");
     // And it states what the analysis was built from, since that is what "frozen
     // evidence" means to a reader.
     expect(screen.getByText(/2 Articles across 2 publishers/)).toBeInTheDocument();
@@ -608,14 +689,12 @@ describe("Story detail — the Investor reading", () => {
     expect(within(claim).getByText("Contradicts")).toBeInTheDocument();
     expect(within(claim).getByText("Meridian Wire")).toBeInTheDocument();
     expect(within(claim).getByText("Harbour Ledger")).toBeInTheDocument();
-    expect(within(claim).getByRole("link", { name: /A1 · Pilot line targets 2027 output/ })).toHaveAttribute(
-      "href",
-      "/articles/a1",
-    );
-    expect(within(claim).getByRole("link", { name: /A2 · Subsidy timing still unresolved/ })).toHaveAttribute(
-      "href",
-      "/articles/a2",
-    );
+    const a1 = within(claim).getByRole("link", { name: /Pilot line targets 2027 output/ });
+    expect(a1).toHaveAttribute("href", "/articles/a1");
+    expect(a1).toHaveAttribute("data-evidence-id", "A1");
+    const a2 = within(claim).getByRole("link", { name: /Subsidy timing still unresolved/ });
+    expect(a2).toHaveAttribute("href", "/articles/a2");
+    expect(a2).toHaveAttribute("data-evidence-id", "A2");
   });
 
   it("counts an agreement in newsrooms, and says why the count means that", async () => {
@@ -691,7 +770,7 @@ describe("Story detail — the Investor reading", () => {
     vi.mocked(fetch).mockImplementation(async (input, init) =>
       init?.method === "POST"
         ? jsonResponse(
-            { error: "This Story needs independent reporting from at least two publishers to analyse" },
+            { error: "Analysis needs reporting from at least two publishers; this Story has 1" },
             422,
           )
         : storyGet(input),
@@ -711,28 +790,38 @@ describe("Article detail — the record's own terms", () => {
     expect(await screen.findByText("Feed excerpt")).toBeInTheDocument();
     expect(screen.queryByText("feed_excerpt")).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Tessera holds the headline and excerpt from this Publisher's feed/),
+      screen.getByText(/Tessera holds the headline and excerpt Meridian Wire's feed supplied/),
     ).toBeInTheDocument();
   });
 
-  it("says the body it is showing is cleared by Tessera's own classification, and links the original", async () => {
+  it("says the body it is showing is cleared, naming the Publisher and its class, and links the original", async () => {
     renderArticle();
 
-    expect(await screen.findByText(/Tessera classifies this Publisher's text as cleared to show/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Meridian Wire is classed licensed in Tessera's records, which clears this text to show/,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/never redistributed or republished/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: `Read the original at ${publisher.domain}` }),
     ).toHaveAttribute("href", article.url);
   });
 
-  it("says the text is withheld when Tessera holds none to show", async () => {
-    renderArticle({ analysisText: null, analysisTextMode: "licensed_full_text" });
+  it("says the text is withheld, naming the class that withheld it", async () => {
+    renderArticle({
+      analysisText: null,
+      analysisTextMode: "licensed_full_text",
+      publisher: { ...publisher, termsClass: "internal_only" },
+    });
 
-    expect(await screen.findByText(/held for analysis only/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Meridian Wire is classed internal only in Tessera's records, which does not clear this text to show/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/terms class \(internal only\)/)).toBeInTheDocument();
     expect(screen.getByText("Licensed full text")).toBeInTheDocument();
-    // The rule behind the withholding, not just its effect: a reader who sees no
-    // body is told whose decision that was.
-    expect(screen.getByText(/does not classify this Publisher's text as cleared to show/)).toBeInTheDocument();
   });
 
   // #79: the rung Extraction produces is served now that a Publisher defaults to
@@ -742,17 +831,44 @@ describe("Article detail — the record's own terms", () => {
 
     expect(await screen.findByText("Extracted text")).toBeInTheDocument();
     expect(screen.queryByText(/API content/)).not.toBeInTheDocument();
-    expect(screen.getByText(/read from this Publisher's own page/)).toBeInTheDocument();
+    expect(screen.getByText(/extraction read from Meridian Wire's own page/)).toBeInTheDocument();
   });
 
   it("states when an Article has metadata but no analysable text", async () => {
     renderArticle({ analysisText: null, analysisTextMode: "metadata_only" });
 
     expect(await screen.findByText("Metadata only")).toBeInTheDocument();
-    expect(screen.getByText(/No analysable article text is available/)).toBeInTheDocument();
-    expect(screen.getByText(/Tessera holds the title and source metadata/)).toBeInTheDocument();
-    expect(screen.getByText(/No article body is held/)).toBeInTheDocument();
-    expect(screen.queryByText(/held for analysis only/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No article text exists here to read/)).toBeInTheDocument();
+    expect(screen.getByText(/Tessera holds no article text for this/)).toBeInTheDocument();
+    expect(screen.getByText(/No article body is held to show either way/)).toBeInTheDocument();
+    expect(screen.queryByText(/stays inside Tessera for analysis/)).not.toBeInTheDocument();
+  });
+
+  // Item 9's own check: a test per text mode, asserting the copy differs and
+  // names the mode — the complaint was that the branches read as boilerplate,
+  // and the fix is that each says what the record actually says.
+  it("says a different thing per text mode, each naming its mode's own facts", async () => {
+    const expected: Partial<Record<ArticleRecord["analysisTextMode"], RegExp>> = {
+      metadata_only: /Tessera holds no article text for this/,
+      feed_excerpt: /headline and excerpt Meridian Wire's feed supplied/,
+      api_content: /extraction read from Meridian Wire's own page/,
+      licensed_full_text: /full article text Meridian Wire supplied under licence/,
+      manual_fixture: /seeded demonstration text/,
+    };
+    const held: string[] = [];
+    for (const mode of Object.keys(expected) as ArticleRecord["analysisTextMode"][]) {
+      const { unmount } = renderArticle({
+        analysisTextMode: mode,
+        analysisText: mode === "metadata_only" ? null : "Some body.",
+      });
+      const register = within(await screen.findByRole("region", { name: "Rights and provenance" }));
+      const sentence = register.getByText(/^Tessera holds/).textContent;
+      expect(sentence).toMatch(expected[mode]!);
+      held.push(sentence!);
+      unmount();
+    }
+    // Five modes, five different sentences: no branch is a copy of another.
+    expect(new Set(held).size).toBe(5);
   });
 
   it("shows a mode it does not describe rather than throwing on it", async () => {
@@ -761,6 +877,32 @@ describe("Article detail — the record's own terms", () => {
     renderArticle({ analysisTextMode: "syndicated_wire" as ArticleRecord["analysisTextMode"] });
 
     expect(await screen.findByText("syndicated_wire")).toBeInTheDocument();
+    expect(screen.getByText(/mode this page does not yet describe/)).toBeInTheDocument();
+  });
+
+  // Item 9: the one line the plan asks for by name — the body is the publisher's
+  // own, not generated, on a page whose every other paragraph is.
+  it("says the text shown is the Publisher's own, not something Tessera generated", async () => {
+    renderArticle();
+
+    expect(
+      await screen.findByText(/Meridian Wire's own reporting as Tessera holds it/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/never the article text itself/)).toBeInTheDocument();
+  });
+
+  it("lists the related Stories the Publisher also covers, each opening its record", async () => {
+    renderArticle();
+
+    const related = within(await screen.findByRole("region", { name: "Related stories" }));
+    expect(related.getByRole("link", { name: "Grid watch" })).toHaveAttribute("href", "/stories/s2");
+  });
+
+  it("states it plainly when the Publisher covers no other Story", async () => {
+    renderArticle({ relatedStories: [] });
+
+    const related = await screen.findByRole("region", { name: "Related stories" });
+    expect(related).toHaveTextContent(/No other Story carries this Publisher's accepted reporting/);
   });
 
   // #85 / ADR-0035. The whole justification for showing a leaning is that it is
@@ -770,7 +912,8 @@ describe("Article detail — the record's own terms", () => {
   it("shows a Publisher's leaning in the rater's own words, with the rater named", async () => {
     renderArticle({ publisherLeaning: allSidesRating });
 
-    expect(await screen.findByText("Lean Left")).toBeInTheDocument();
+    const card = await screen.findByRole("region", { name: "Publisher" });
+    expect(within(card).getByText("Lean Left")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "AllSides media bias ratings" })).toHaveAttribute(
       "href",
       allSidesRating.source.url,
@@ -811,8 +954,8 @@ describe("Article detail — the record's own terms", () => {
 
 // Brief detail is the same archetype registered as owned (#34). jsdom judges no
 // stock and no layout, so what it holds is the content contract that carries the
-// distinction in words: whose the Brief is, what it holds, and that the Articles
-// in it are corpus records reachable as such.
+// distinction in words: whose the Brief is, and — since chapter 04 item 5 — which
+// Story it is built on and which generation it froze.
 const brief: BriefRecord = {
   id: "b1",
   title: "Supply chain watch",
@@ -822,11 +965,12 @@ const brief: BriefRecord = {
   coverImageKey: null,
   coverImageUrl: null,
   ownerId: "u1",
+  // The Brief's Story, served in the same public shape /stories/:id uses.
+  story,
   articleCount: 1,
   createdAt: "2026-01-05T00:00:00Z",
   updatedAt: "2026-01-07T00:00:00Z",
-  articles: [article],
-  // The Foundation's Brief: assembled by hand, freezing no generation (#55).
+  // The Foundation's Brief: made by hand, freezing no generation (#55).
   generationRunId: null,
   analysis: null,
 };
@@ -837,32 +981,32 @@ function renderBrief(overrides: Partial<BriefRecord> = {}) {
 }
 
 describe("Brief detail — the owned artefact", () => {
-  it("states the owner, category, and capacity beside the Brief's title and note", async () => {
+  it("states the owner, category, and evidence capacity beside the Brief's title and note", async () => {
     renderBrief();
 
     expect(await screen.findByRole("heading", { level: 1, name: brief.title })).toBeInTheDocument();
     expect(screen.getByText("Tracking the fabrication pivot.")).toBeInTheDocument();
     expect(screen.getByText("You")).toBeInTheDocument();
     expect(screen.getByText("technology")).toBeInTheDocument();
-    expect(screen.getByText("1/20 articles")).toBeInTheDocument();
+    // The mandated capacity field, relabelled for what it caps now: the frozen
+    // analysis' evidence rows, not pinned Articles.
+    expect(screen.getByText("1/20 evidence rows")).toBeInTheDocument();
   });
 
-  it("says so in the capacity when the Brief is full, and stops offering the attach", async () => {
+  it("says so in the capacity when the Brief is full", async () => {
     renderBrief({ articleCapacityLimit: 1 });
 
-    expect(await screen.findByText("1/1 articles · full")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Attach" })).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "Find an Article" })).toBeDisabled();
+    expect(await screen.findByText("1/1 evidence row · full")).toBeInTheDocument();
   });
 
-  it("marks its Articles as corpus records and reaches them as such", async () => {
+  it("names the Story it is built on and opens it as its own record", async () => {
     renderBrief();
 
-    expect(await screen.findByText(/corpus Articles, held globally and owned by nobody/)).toBeInTheDocument();
-    const entry = within(screen.getByRole("listitem"));
-    expect(entry.getByRole("link", { name: article.title })).toHaveAttribute("href", "/articles/a1");
-    expect(entry.getByText(publisher.name)).toBeInTheDocument();
-    expect(entry.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    const record = await screen.findByRole("heading", { level: 2, name: "Story" });
+    expect(within(record.parentElement!).getByRole("link", { name: story.title })).toHaveAttribute(
+      "href",
+      "/stories/s1",
+    );
   });
 
   it("offers edit, delete, and the way back to My Briefs", async () => {
@@ -883,7 +1027,7 @@ describe("Brief detail — the owned artefact", () => {
 
     expect(await screen.findByText(analysis.claims[0].text)).toBeInTheDocument();
     expect(screen.getByText("Where the reporting agrees")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /A2 · Harbour Ledger/ })).toHaveAttribute("href", "/articles/a2");
+    expect(screen.getByRole("link", { name: /Harbour Ledger · 4 Jan/ })).toHaveAttribute("href", "/articles/a2");
     // And says what makes it worth owning: it stays as it is while the Story moves on.
     expect(screen.getByText(/keeps what it froze/)).toBeInTheDocument();
   });
@@ -895,18 +1039,18 @@ describe("Brief detail — the owned artefact", () => {
 
     const claim = (await screen.findByText(investorAnalysis.claims[2].text)).closest("li")!;
     expect(within(claim).getByText("Harbour Ledger")).toBeInTheDocument();
-    expect(within(claim).getByRole("link", { name: /A1 · Pilot line targets 2027 output/ })).toHaveAttribute(
+    expect(within(claim).getByRole("link", { name: /Pilot line targets 2027 output/ })).toHaveAttribute(
       "href",
       "/articles/a1",
     );
     expect(screen.getByText("Cited to 2 of 2 publishers in the evidence")).toBeInTheDocument();
   });
 
-  it("says nothing about an analysis when the Brief was assembled by hand", async () => {
+  it("says a Brief with no frozen analysis holds none, and where to get one", async () => {
     renderBrief();
 
-    expect(await screen.findByRole("heading", { level: 1, name: brief.title })).toBeInTheDocument();
-    expect(screen.queryByText("Saved analysis")).not.toBeInTheDocument();
+    expect(await screen.findByText(/holds no saved analysis/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Story" })).toHaveAttribute("href", "/stories/s1");
   });
 
   it("shows the cover image where the Brief has one, and the plate's control either way", async () => {
@@ -928,59 +1072,5 @@ describe("Brief detail — the owned artefact", () => {
     renderBrief();
     expect(await screen.findByLabelText("Add a cover image")).toBeInTheDocument();
     expect(document.querySelector("img")).not.toBeInTheDocument();
-  });
-
-  it("searches for an Article and attaches the selected result", async () => {
-    const candidate = { ...article, id: "a2", title: "New fabrication update" };
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      const path = String(input);
-      if (path.includes("/search?")) return jsonResponse({ items: [{ ...candidate, story, score: 1 }], page: 1, pageSize: 10, total: 1, totalPages: 1 });
-      if (init?.method === "POST") return jsonResponse(candidate, 201);
-      return jsonResponse({ ...brief, articles: [article] });
-    });
-
-    renderWithProviders(<BriefDetail />, { route: "/briefs/b1", path: "/briefs/:id" });
-    await userEvent.type(await screen.findByRole("searchbox", { name: "Find an Article" }), "fabrication");
-
-    expect(await screen.findByRole("link", { name: candidate.title })).toHaveAttribute("href", "/articles/a2");
-    await userEvent.click(screen.getByRole("button", { name: "Attach" }));
-
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input, init]) => String(input).includes("/briefs/b1/articles") && init?.method === "POST")).toBe(true));
-  });
-
-  it("does not offer an already attached Article from search results", async () => {
-    vi.mocked(fetch).mockImplementation(async (input) => {
-      const path = String(input);
-      if (path.includes("/search?")) return jsonResponse({ items: [{ ...article, story, score: 1 }], page: 1, pageSize: 10, total: 1, totalPages: 1 });
-      return jsonResponse(brief);
-    });
-
-    renderWithProviders(<BriefDetail />, { route: "/briefs/b1", path: "/briefs/:id" });
-    await userEvent.type(await screen.findByRole("searchbox", { name: "Find an Article" }), "pilot");
-
-    expect(await screen.findByText(/No unattached Articles match/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Attach" })).not.toBeInTheDocument();
-  });
-});
-
-describe("Article detail — attaching to an owned Brief", () => {
-  it("offers owned Briefs and attaches the Article from its record", async () => {
-    const ownedBrief = { ...brief, id: "b2", title: "Market watch", articleCount: 0 };
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      const path = String(input);
-      if (path.includes("/auth/me")) return jsonResponse({ id: "u1", email: "reader@example.com", role: "student", colorMode: "light" });
-      if (path.includes("/briefs?")) return jsonResponse({ items: [ownedBrief], page: 1, pageSize: 50, total: 1, totalPages: 1 });
-      if (init?.method === "POST") return jsonResponse(article, 201);
-      return jsonResponse(articleRecord);
-    });
-
-    renderWithProviders(<ArticleDetail />, { route: "/articles/a1", path: "/articles/:id" });
-    const select = await screen.findByRole("combobox", { name: "Brief" });
-    await userEvent.click(select);
-    await userEvent.click(await screen.findByRole("option", { name: /Market watch/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Attach Article" }));
-
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input, init]) => String(input).includes("/briefs/b2/articles") && init?.method === "POST")).toBe(true));
-    expect(await screen.findByRole("status")).toHaveTextContent("Article attached to your Brief.");
   });
 });

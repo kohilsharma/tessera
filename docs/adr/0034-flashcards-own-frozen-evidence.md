@@ -2,6 +2,11 @@
 
 Date: 2026-09-04
 Status: Accepted
+Amended 2026-09-08 (chapter 04, items 1 and 3): a card's citations are labelled like every
+other citation — "Publisher · date", with the evidence id in a `data-evidence-id` attribute
+rather than in any reader-facing text. A failed synthesis call now errors instead of
+falling back to a per-evidence-row question, so "What does source A1 report?" cannot be
+made again. The decision below is otherwise unchanged.
 
 ## Decision
 

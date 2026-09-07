@@ -39,7 +39,7 @@ const CARD_KIND: Record<Flashcard["claimType"], string> = {
   investor_implication: "Implication",
 };
 
-function Card({ card, dueCount }: { card: Flashcard; dueCount: number }) {
+function Card({ card, dueCount, onReviewed }: { card: Flashcard; dueCount: number; onReviewed: (card: Flashcard) => void }) {
   const queryClient = useQueryClient();
   // Revealing is local and per card, keyed by the card's id, so the next question
   // never arrives already answered.
@@ -47,8 +47,13 @@ function Card({ card, dueCount }: { card: Flashcard; dueCount: number }) {
   const review = useMutation({
     mutationFn: (grade: ReviewGrade) => reviewFlashcard(card.id, grade),
     // Refetched rather than advanced in place: the schedule is the server's, and the
-    // next card is whatever is due after this one was rescheduled.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["flashcards"] }),
+    // next card is whatever is due after this one was rescheduled. The reviewed card
+    // is handed up so the surface can say when it returns — SM-2's minimum interval
+    // is one day, so a card that leaves the desk does not come back this session.
+    onSuccess: (updated) => {
+      onReviewed(updated);
+      queryClient.invalidateQueries({ queryKey: ["flashcards"] });
+    },
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -142,6 +147,10 @@ function ManagedCard({ card, onSaved, onDeleted }: { card: Flashcard; onSaved: (
 
 export default function Study() {
   const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  // The receipt for the last review, held here rather than in the card: the card is
+  // keyed by its id and unmounts on the refetch, so this is the only place it
+  // survives to be said.
+  const [justReviewed, setJustReviewed] = useState<Flashcard | null>(null);
   const query = useQuery({
     queryKey: ["flashcards"],
     queryFn: getStudyDeck,
@@ -226,6 +235,12 @@ export default function Study() {
           </>
         }
       >
+      {justReviewed && (
+        <p className="study-success" role="status">
+          Next in {justReviewed.intervalDays} day{justReviewed.intervalDays === 1 ? "" : "s"} — it cannot return this
+          session.
+        </p>
+      )}
       {deck.totalCount === 0 ? (
         <EmptyState>
           <p>No flashcards yet. A deck is made from an analysis of a Story you are studying.</p>
@@ -250,7 +265,7 @@ export default function Study() {
       ) : (
         // Keyed by the card, so revealing an answer never carries over to the next
         // question when the deck is refetched.
-        <Card key={card.id} card={card} dueCount={deck.dueCount} />
+        <Card key={card.id} card={card} dueCount={deck.dueCount} onReviewed={setJustReviewed} />
       )}
       <section className="study-deck" aria-labelledby="all-cards-heading">
         <div className="study-section-heading"><div><h2 id="all-cards-heading">Your deck</h2><p>Browse every card, including the ones scheduled for later.</p></div></div>

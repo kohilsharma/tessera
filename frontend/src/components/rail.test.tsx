@@ -18,9 +18,10 @@ const article = {
   analysisText: "The reporting, held and cleared to show.",
   analysisTextMode: "api_content",
   publishedAt: "2026-09-04T06:00:00Z",
-  publisher: { id: "p1", name: "The Daily Example", domain: "daily.example" },
+  publisher: { id: "p1", name: "The Daily Example", domain: "daily.example", termsClass: "licensed" },
   publisherLeaning: null,
   story: { id: "s1", slug: "one-article", title: "The Story it belongs to" },
+  relatedStories: [],
 };
 
 function renderArticle() {

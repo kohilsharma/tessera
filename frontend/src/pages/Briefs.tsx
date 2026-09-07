@@ -104,10 +104,14 @@ export default function Briefs() {
               title={brief.title}
               cover={<BriefCoverThumbnail url={brief.coverImageUrl} cacheKey={brief.coverImageKey} />}
               meta={[
+                { term: "Story", value: brief.story.title },
                 { term: "Category", value: brief.category },
                 {
+                  // The mandated capacity field, relabelled for what it has
+                  // capped since chapter 04 item 5: the frozen analysis'
+                  // evidence rows, not pinned Articles.
                   term: "Capacity",
-                  value: `${brief.articleCount}/${brief.articleCapacityLimit} article${
+                  value: `${brief.articleCount}/${brief.articleCapacityLimit} evidence row${
                     brief.articleCapacityLimit === 1 ? "" : "s"
                   }`,
                 },

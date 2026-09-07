@@ -26,11 +26,12 @@ import {
 } from "../api/client";
 import { AnalysisRegister } from "../components/analysisRegister";
 import { ArticleEntry } from "../components/indexArchetype";
+import { SearchTermFilter } from "../components/listControls";
 import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
-import { TimelineRegister } from "../components/timelineRegister";
+import { PERIOD_LABELS, TimelineRegister } from "../components/timelineRegister";
 import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "../components/uiStates";
-import { CoverageSpectrum, RolePanel, SelectField } from "../components/primitives";
+import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "../components/primitives";
 import { InvestorMarketPanel } from "../components/marketPanel";
 import { Cards, GitMerge, Plus } from "@phosphor-icons/react";
 import styles from "./StoryDetail.module.css";
@@ -205,6 +206,10 @@ export default function StoryDetail() {
   // the analysis is theirs from here, and stays as it is while this Story is reported.
   const marketRead = useMutation({ mutationFn: () => requestStoryMarketRead(id!) });
   const watchlist = useMutation({ mutationFn: (ticker: string) => addToWatchlist({ kind: "ticker", value: ticker }) });
+  // Chapter 04 item 8: the in-story search. Client-side, because a Story's accepted
+  // membership is small by construction — a round trip to narrow a list already on the
+  // page would spend a request to hold the same rows back.
+  const [coverageQuery, setCoverageQuery] = useState("");
 
   if (query.isPending) return <PendingState>Loading Story…</PendingState>;
   // A Story that does not exist arrives here too, as the 404's own message
@@ -224,6 +229,18 @@ export default function StoryDetail() {
 
   const story = query.data;
   const completed = produced?.status === "completed";
+  const coverage = coverageQuery.trim()
+    ? story.articles.filter((article) => {
+        const needle = coverageQuery.trim().toLowerCase();
+        return (
+          article.title.toLowerCase().includes(needle) ||
+          article.publisher.name.toLowerCase().includes(needle)
+        );
+      })
+    : story.articles;
+  // Distinct publishers among the accepted members, once rather than per render
+  // of the ledger row that states it.
+  const publisherCount = new Set(story.articles.map((article) => article.publisher.id)).size;
 
   return (
     <main>
@@ -232,71 +249,123 @@ export default function StoryDetail() {
         back={{ to: "/stories", label: "Back to Stories" }}
         title={story.title}
         dek={story.summary}
-        // The coverage window is two facts, not one: when this Story was first
-        // registered, and when it last moved.
-        ledger={[
-          { term: "Category", value: story.category },
-          {
-            term: "Coverage",
-            value: `${story.articleCount} article${story.articleCount === 1 ? "" : "s"}`,
-          },
-          {
-            term: "First seen",
-            value: <time dateTime={story.firstSeenAt}>{new Date(story.firstSeenAt).toLocaleDateString()}</time>,
-          },
-          {
-            term: "Last seen",
-            value: <time dateTime={story.lastSeenAt}>{new Date(story.lastSeenAt).toLocaleDateString()}</time>,
-          },
-          {
-            // A third clock, and the one "what is new" reads: when the Story's
-            // membership last changed, which the publish dates above do not say.
-            term: "Updated",
-            value: (
-              <time dateTime={story.lastUpdatedAt}>{new Date(story.lastUpdatedAt).toLocaleDateString()}</time>
-            ),
-          },
-        ]}
       />
 
-      {/* The rail (chapter 02): the spectrum a reader scans the coverage by,
-          beside the reading rather than above it. The ledger facts stay in the
-          mast and the market panel and timeline summary stay in the body until
-          chapters 04 and 06 rebuild this page into the rail properly — the
-          slots are the plan's content list, and one of them filled is enough
-          for the layout to be real. */}
+      {/* The rail (chapter 02's content list, filled by chapter 04 item 8): the
+          spectrum a reader scans the coverage by, the ledger facts, and a way into
+          the timeline — beside the reading rather than above it. The market panel
+          stays a body section below the Analysis (chapter 06 owns its contents):
+          a panel of quotes and charts is reading, not a sidebar. */}
       <Rail
         aside={
-          <RecordSection heading="Coverage spectrum">
-            <CoverageSpectrum spectrum={story.coverageSpectrum} />
-          </RecordSection>
+          <>
+            <RecordSection heading="Coverage spectrum">
+              <CoverageSpectrum spectrum={story.coverageSpectrum} />
+              {/* The credit the rating travels with, stated once for the one
+                  spectrum this record draws. */}
+              <CoverageAttribution />
+            </RecordSection>
+            <RecordSection heading="Ledger">
+              <dl className="record-note">
+                <div>
+                  <dt>Category</dt>
+                  <dd>{story.category}</dd>
+                </div>
+                <div>
+                  <dt>Coverage</dt>
+                  {/* A link, because the section it names is one page-scroll
+                      away and a bare count reads as a way in that is not — the
+                      defect item 8 names. */}
+                  <dd>
+                    <a href="#coverage">
+                      {story.articleCount} article{story.articleCount === 1 ? "" : "s"}
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Publishers</dt>
+                  {/* Derived from the accepted members this page already holds:
+                  a distinct-publisher count is what the analysis eligibility
+                  rule reads, and the API sends no separate number. */}
+                  <dd>
+                    {publisherCount} publisher{publisherCount === 1 ? "" : "s"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>First seen</dt>
+                  <dd>
+                    <time dateTime={story.firstSeenAt}>{new Date(story.firstSeenAt).toLocaleDateString()}</time>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Last seen</dt>
+                  <dd>
+                    <time dateTime={story.lastSeenAt}>{new Date(story.lastSeenAt).toLocaleDateString()}</time>
+                  </dd>
+                </div>
+                <div>
+                  {/* A third clock, and the one "what is new" reads: when the Story's
+                      membership last changed, which the publish dates above do not say. */}
+                  <dt>Updated</dt>
+                  <dd>
+                    <time dateTime={story.lastUpdatedAt}>{new Date(story.lastUpdatedAt).toLocaleDateString()}</time>
+                  </dd>
+                </div>
+              </dl>
+            </RecordSection>
+            {/* The timeline in one line, linking to the section that carries it —
+                stated only where there is a timeline to state; a Story with none
+                says so in its own section, not from the rail. */}
+            {timeline.data && (timeline.data.points.length > 0 || timeline.data.events.length > 0) && (
+              <RecordSection heading="Timeline summary">
+                <p className="record-prose">
+                  <a href="#timeline">
+                    {timeline.data.from && timeline.data.to ? (
+                      <>
+                        Reporting {PERIOD_LABELS[timeline.data.granularity]},{" "}
+                        {new Date(timeline.data.from).toLocaleDateString()} to{" "}
+                        {new Date(timeline.data.to).toLocaleDateString()}.
+                      </>
+                    ) : (
+                      <>No datable reporting yet.</>
+                    )}
+                  </a>
+                </p>
+              </RecordSection>
+            )}
+          </>
         }
       >
       {me.data?.role === "student" && <RecordSection heading="Your desk"><StudentStoryPanel story={story} analysis={produced} /></RecordSection>}
       {me.data?.role === "admin" && story.adminPanel && <RecordSection heading="Operator panel"><AdminStoryPanel story={story.adminPanel} storyId={story.id} onRefresh={() => query.refetch()} /></RecordSection>}
 
-      {me.data?.role === "investor" && (
-        <RecordSection heading="Market intelligence">
-          <InvestorMarketPanel
-            markets={story.market}
-            status={story.marketStatus}
-            total={story.marketTotal}
-            onRetry={() => query.refetch()}
-            retrying={query.isFetching}
-            read={marketRead.data?.marketRead}
-            onGenerateRead={() => marketRead.mutate()}
-            generatingRead={marketRead.isPending}
-            readError={marketRead.error as Error | null}
-            onAddWatchlist={(ticker) => watchlist.mutate(ticker)}
-            addingWatchlist={watchlist.isPending}
-          />
-          {watchlist.isError && <ErrorState>Could not add this Ticker to your watchlist: {(watchlist.error as Error).message}</ErrorState>}
-          {watchlist.isSuccess && <p role="status">Ticker added to your watchlist.</p>}
-        </RecordSection>
-      )}
+      {/* The record's coverage register, in its own section above the timeline
+          (item 8): the reporting is what everything else on this page cites, so
+          it is listed as itself — not under a heading about time. */}
+      <RecordSection id="coverage" heading="Coverage">
+        <SearchTermFilter
+          value={coverageQuery}
+          onChange={setCoverageQuery}
+          placeholder="Search titles and publishers…"
+        />
+        {story.articles.length === 0 ? (
+          /* A fact about the Story, not a failed request: "no accepted reporting"
+              and "nothing matched what you typed" are different empty screens. */
+          <EmptyState>This Story has no accepted reporting yet.</EmptyState>
+        ) : coverage.length === 0 ? (
+          <EmptyState>No coverage matches "{coverageQuery.trim()}".</EmptyState>
+        ) : (
+          <EntryList total={coverage.length}>
+            {coverage.map((article) => (
+              <ArticleEntry key={article.id} article={article} />
+            ))}
+          </EntryList>
+        )}
+      </RecordSection>
 
-      {/* The flagship, on the record it analyses (#53). Above the Articles, because
-          the analysis is what a reader came for and the Articles are what it cites. */}
+      {/* The flagship, on the record it analyses (#53). Above the market panel,
+          because the market panel is a lens on the reporting and the reporting's
+          analysis comes first (item 8). */}
       <RecordSection heading="Analysis">
         {existingAnalysis.isPending && !analysis.isPending && <PendingState>Checking for an existing analysis…</PendingState>}
         {existingAnalysis.isError && (
@@ -366,28 +435,41 @@ export default function StoryDetail() {
           ))}
       </RecordSection>
 
-      {/* #64: the record's one coverage register. It is the Articles list #33 shipped —
-          same rows, same provenance, same link into each Article — ordered against the
-          analysis this Story has been through, so keeping a second register of the same
-          rows beside it would be listing the Story's reporting twice. */}
-      <RecordSection heading="Timeline">
+      {/* The market panel below the Analysis (item 8): it is a lens on the
+          reporting, so the reporting's analysis is read first. Chapter 06 owns
+          the panel's contents. */}
+      {me.data?.role === "investor" && (
+        <RecordSection heading="Market intelligence">
+          <InvestorMarketPanel
+            markets={story.market}
+            status={story.marketStatus}
+            total={story.marketTotal}
+            onRetry={() => query.refetch()}
+            retrying={query.isFetching}
+            read={marketRead.data?.marketRead}
+            onGenerateRead={() => marketRead.mutate()}
+            generatingRead={marketRead.isPending}
+            readError={marketRead.error as Error | null}
+            onAddWatchlist={(ticker) => watchlist.mutate(ticker)}
+            addingWatchlist={watchlist.isPending}
+          />
+          {watchlist.isError && <ErrorState>Could not add this Ticker to your watchlist: {(watchlist.error as Error).message}</ErrorState>}
+          {watchlist.isSuccess && <p role="status">Ticker added to your watchlist.</p>}
+        </RecordSection>
+      )}
+
+      {/* #64: the reporting ordered over time against the analytical events that
+          happened to it. The plain list is gone from here — coverage is its own
+          section above — so a failed timeline request costs the ordering and the
+          events, never the reporting itself. */}
+      <RecordSection id="timeline" heading="Timeline">
         {timeline.isPending && <PendingState>Assembling this Story's timeline…</PendingState>}
         {timeline.isError && (
-          <>
-            <RetryableError
-              message={`Could not load this Story's timeline: ${(timeline.error as Error).message}`}
-              onRetry={() => timeline.refetch()}
-              retrying={timeline.isFetching}
-            />
-            {/* The coverage list is on the record this page already loaded, so a second
-                request failing costs the reader the ordering and the events — never the
-                reporting itself. */}
-            <EntryList>
-              {story.articles.map((article) => (
-                <ArticleEntry key={article.id} article={article} />
-              ))}
-            </EntryList>
-          </>
+          <RetryableError
+            message={`Could not load this Story's timeline: ${(timeline.error as Error).message}`}
+            onRetry={() => timeline.refetch()}
+            retrying={timeline.isFetching}
+          />
         )}
         {/* Empty is a fact about the Story, not a failure of the request: a Story with
             nothing datable on it has nothing to put on an axis. Both halves are tested,

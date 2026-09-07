@@ -11,7 +11,7 @@ Rewrites: ADR-0022, ADR-0002, and the evidence-id display clause in ADR-0027 / A
 
 ## 1. Label citations by publisher and date
 
-- [ ] No reader-facing text anywhere contains `A1`.
+- [x] No reader-facing text anywhere contains `A1`.
 
 Do this first. Six other items in this chapter and the next depend on the chip existing.
 
@@ -35,7 +35,7 @@ text contains the publisher name and no `A1`, while the anchor still resolves.
 
 ## 2. Stop the prompt writing evidence ids into prose
 
-- [ ] Claim text never names an evidence id.
+- [x] Claim text never names an evidence id.
 
 `EXCERPT_WORDING` in `backend/src/generation/prompt.ts` instructs the model, in as many
 words, to write "reported by A1 and A2 but not present in the material available from A3"
@@ -68,7 +68,7 @@ claim body matches `/\bA\d+\b/`.
 
 ## 3. Fix the flashcard fallback
 
-- [ ] A failed synthesis call produces an error, not a deck of garbage.
+- [x] A failed synthesis call produces an error, not a deck of garbage.
 
 This is what produced "What does source A1 report?". In
 `backend/src/flashcards/search.ts`, when the model returns no usable `cards` array, the
@@ -109,7 +109,7 @@ the deck still returns and the fallback question contains no `A\d`.
 
 ## 4. Relabel the study controls
 
-- [ ] The deck controls say what they do.
+- [x] The deck controls say what they do.
 
 Spaced repetition is fully implemented and correct. `flashcards/sm2.ts` is canonical SM-2,
 `Flashcard` persists `repetitions`, `easeFactor`, `intervalDays`, `dueAt` and
@@ -140,7 +140,7 @@ one asserting the empty deck states the next due date.
 
 ## 5. Rebuild Briefs on Stories
 
-- [ ] A Brief is one Story plus the generation it froze.
+- [x] A Brief is one Story plus the generation it froze.
 
 `IntelligenceBrief` already has `generationRunId` pointing at a `GenerationRun`, and a
 `GenerationRun` already belongs to a Story. So the Story linkage half-exists. What
@@ -186,7 +186,7 @@ them rather than patching around them; they encode the old model.
 
 ## 6. Add the `/articles` index
 
-- [ ] There is a browsable article list, and the firehose stays out of it.
+- [x] There is a browsable article list, and the firehose stays out of it.
 
 There is no article index today, by decision: ADR-0022 held that every public read path
 joins through accepted Story membership, which makes unclustered articles invisible by
@@ -216,7 +216,7 @@ through the shared predicate.
 
 ## 7. Story index
 
-- [ ] `/stories` filters on what a reader actually wants and states its attribution once.
+- [x] `/stories` filters on what a reader actually wants and states its attribution once.
 
 `Stories.tsx` offers Category, sort field (first seen or title), sort direction, and a
 "first seen from" date. Chapter 03 adds `lastUpdatedAt` as the default sort.
@@ -245,7 +245,7 @@ multi-row index.
 
 ## 8. Story detail
 
-- [ ] The page is legible, searchable, and its prose does not read as machine-written.
+- [x] The page is legible, searchable, and its prose does not read as machine-written.
 
 Several separate problems on one page.
 
@@ -287,7 +287,7 @@ one asserting the in-story search narrows the coverage list.
 
 ## 9. Article detail
 
-- [ ] Rights and provenance say something specific.
+- [x] Rights and provenance say something specific.
 
 The complaint was that "Text held" and "Terms Class" look like placeholders. They are not:
 `ArticleDetail.tsx` renders the real `analysisTextMode` through a label map, and Terms
@@ -312,7 +312,7 @@ and related stories.
 
 ## 10. Generation refusal wording
 
-- [ ] "No reporting available to analyse" says why.
+- [x] "No reporting available to analyse" says why.
 
 `runGeneration.ts` refuses when `selectEvidence` returns zero rows, and the message a
 reader sees is "This Story has no reporting available to analyse". That is confusing on a

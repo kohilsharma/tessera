@@ -833,11 +833,17 @@ describe("runClustering", () => {
       storyId: story.id,
       vector: axisVector(0),
     });
+    // The two accepted members would share a plane, which is #54's wire copy —
+    // collapsed to one publisher by selection, so no analysis could run on this
+    // Story. Nudged apart here: the test's boundary is the held assignment, not
+    // syndication.
+    const apart = axisVector(0);
+    apart[EMBEDDING_DIMENSIONS - 1] = 0.35;
     await createArticle({
       publisherId: second.id,
       title: "Ferry terminal blaze under control",
       storyId: story.id,
-      vector: axisVector(0),
+      vector: apart,
     });
     const held = await createArticle({
       publisherId: second.id,
@@ -869,19 +875,21 @@ describe("runClustering", () => {
     expect(search.body.items.length).toBeGreaterThan(0);
     expect(search.body.items.map((item: { id: string }) => item.id)).not.toContain(held.id);
 
-    // Evidence selection's boundary as it exists today: a Brief's Articles are
-    // cited evidence, so a proposal cannot be attached to one.
+    // Evidence selection's boundary as it exists today: a Brief's evidence is its
+    // frozen generation's, and selection reads accepted members only — a proposal
+    // awaiting review cannot become cited evidence.
+    const analysis = await request(app()).post(`/api/v1/stories/${story.id}/analysis`).set(auth);
+    expect(analysis.status).toBe(200);
+    expect(analysis.body.status).toBe("completed");
+    expect(analysis.body.evidence.map((row: { articleId: string }) => row.articleId)).not.toContain(held.id);
     const brief = await request(app())
       .post("/api/v1/briefs")
       .set(auth)
-      .send({ title: "Ferry disruption", category: "world" });
+      .send({ generationRunId: analysis.body.id });
     expect(brief.status).toBe(201);
-    const attached = await request(app())
-      .post(`/api/v1/briefs/${brief.body.id}/articles`)
-      .set(auth)
-      .send({ articleId: held.id });
-    expect(attached.status).toBe(422);
-    expect(attached.body.error).toMatch(/clustered into a Story/);
+    const saved = await request(app()).get(`/api/v1/briefs/${brief.body.id}`).set(auth);
+    expect(saved.status).toBe(200);
+    expect(saved.body.analysis.evidence.map((row: { articleId: string }) => row.articleId)).not.toContain(held.id);
   });
 
   it("stops proposing a pairing an Admin rejected, and offers the next-best Story instead", async () => {
@@ -1606,26 +1614,36 @@ describe("merging two Stories", () => {
 
   it("leaves a Brief citing a moved Article untouched", async () => {
     const { survivor, merged, moved } = await seedMergeablePair();
+    // The pair's two members share a plane, which is #54's wire copy — collapsed
+    // to one publisher by selection, so no analysis could be saved on that Story.
+    // Nudged apart here: this test is about what a merge does to a saved Brief,
+    // not about syndication.
+    const apart = axisVector(1);
+    apart[EMBEDDING_DIMENSIONS - 1] = 0.35;
+    await setVector(moved[1].id, apart);
     const reader = await registerAndLogin("merge-brief-owner@example.com", "student");
     const auth = { Authorization: `Bearer ${reader}` };
+    const analysis = await request(app()).post(`/api/v1/stories/${merged.id}/analysis`).set(auth);
+    expect(analysis.status).toBe(200);
+    expect(analysis.body.status).toBe("completed");
     const brief = await request(app()).post("/api/v1/briefs").set(auth).send({
-      title: "Refinery exposure",
-      category: "business",
+      generationRunId: analysis.body.id,
     });
     expect(brief.status).toBe(201);
-    expect(
-      (await request(app()).post(`/api/v1/briefs/${brief.body.id}/articles`).set(auth).send({ articleId: moved[0].id }))
-        .status,
-    ).toBe(201);
 
     const token = await createAdminToken("merge-brief-operator@example.com");
     expect((await merge(token, { survivorStoryId: survivor.id, mergedStoryId: merged.id })).status).toBe(200);
 
-    // Evidence is pinned to Articles, so the Story it was reached through changing
-    // underneath it must not disturb what a Brief cites.
+    // Evidence is frozen onto the run, so the Story it was reached through changing
+    // underneath it must not disturb what a Brief cites — and the Brief itself is
+    // repointed to the survivor rather than cascade-deleted with the emptied row.
     const after = await request(app()).get(`/api/v1/briefs/${brief.body.id}`).set(auth);
     expect(after.status).toBe(200);
-    expect(after.body.articles.map((article: { id: string }) => article.id)).toEqual([moved[0].id]);
+    expect(after.body.story.id).toBe(survivor.id);
+    expect(after.body.analysis.claims).toEqual(analysis.body.claims);
+    expect(after.body.analysis.evidence.map((row: { articleId: string }) => row.articleId).sort()).toEqual(
+      moved.map((article) => article.id).sort(),
+    );
   });
 
   it("rescores a moved proposal against the survivor, and unscores one it cannot score", async () => {

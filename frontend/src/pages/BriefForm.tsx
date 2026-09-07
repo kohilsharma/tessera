@@ -1,21 +1,125 @@
 import { FormEvent, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   createBrief,
   getBrief,
+  getStories,
   updateBrief,
   uploadBriefCoverImage,
   COVER_IMAGE_ACCEPT,
   DEFAULT_ARTICLE_CAPACITY_LIMIT,
   STORY_CATEGORIES,
   type StoryCategory,
+  type StorySummary,
 } from "../api/client";
 import { useBriefCoverImage, useSelectedImagePreview } from "../components/coverImage";
 import { Field, FormPage, FormSubmit } from "../components/formArchetype";
 import { ErrorState, PendingState, RetryableError } from "../components/uiStates";
 
-type FieldErrors = { title?: string; category?: string; articleCapacityLimit?: string; form?: string };
+type FieldErrors = { title?: string; story?: string; articleCapacityLimit?: string; form?: string };
+
+// The Story picker (chapter 04 item 5): a Brief is one Story plus the generation
+// it froze, so the form's one decision it did not used to have is which Story.
+// Typed rather than scrolled — the corpus holds more Stories than a select can
+// list — against the same `q` title search the index filters by, debounced so a
+// word typed at reading speed is one request.
+function StoryPicker({
+  selected,
+  onChange,
+  error,
+  fixed = false,
+}: {
+  selected: { id: string; title: string } | null;
+  onChange: (next: { id: string; title: string } | null) => void;
+  error?: string;
+  // Edit: the Story is part of what the Brief is, so it is stated and linked
+  // but not changeable — PATCH refuses a storyId, and the form should not offer
+  // what the API would reject.
+  fixed?: boolean;
+}) {
+  const [text, setText] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const suggestions = useQuery({
+    queryKey: ["stories", "brief-picker", debounced],
+    queryFn: () => getStories({ q: debounced, pageSize: 10, sort: "lastUpdatedAt:desc" }),
+    enabled: !selected && debounced.trim().length > 0,
+  });
+
+  if (selected) {
+    return (
+      <Field id="story" label="Story" hint={fixed ? "A Brief's Story is fixed when it is made." : undefined}>
+        {(props) => (
+          <div className="filter-field filter-field--applied">
+            {/* readOnly rather than disabled: the value stays legible and
+                copyable, and the field keeps its label wiring — it says what
+                the Brief is built on, which is all an edit ever needs it to
+                do. */}
+            <input {...props} readOnly value={selected.title} />
+            <Link className="typeahead-clear" to={`/stories/${selected.id}`}>
+              view
+            </Link>
+            {!fixed && (
+              <button type="button" className="typeahead-clear" onClick={() => onChange(null)}>
+                — choose another
+              </button>
+            )}
+          </div>
+        )}
+      </Field>
+    );
+  }
+  return (
+    <Field id="story" label="Story" error={error} hint="Type a Story title; the Brief is built on the one you pick.">
+      {(props) => (
+        <div className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
+          <input
+            {...props}
+            type="search"
+            value={text}
+            placeholder="Type a title…"
+            autoComplete="off"
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setOpen(true);
+            }}
+          />
+          {open && suggestions.data && suggestions.data.items.length > 0 && (
+            // onMouseDown beats the blur: the click that picks a suggestion is the
+            // same event that would close the list. Same vocabulary as the
+            // Publisher typeahead in the shared filter register.
+            <ul className="typeahead" role="listbox" aria-label="Story suggestions">
+              {suggestions.data.items.map((story: StorySummary) => (
+                <li key={story.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      onChange({ id: story.id, title: story.title });
+                      setText("");
+                      setOpen(false);
+                    }}
+                  >
+                    {story.title} · {story.articleCount} article{story.articleCount === 1 ? "" : "s"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Field>
+  );
+}
 
 // Same component for create (/briefs/new) and edit (/briefs/:id/edit): editId
 // present means "load and PATCH", absent means "start blank and POST" — mirrors
@@ -37,6 +141,7 @@ export default function BriefForm() {
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [category, setCategory] = useState<StoryCategory>("technology");
+  const [story, setStory] = useState<{ id: string; title: string } | null>(null);
   const [articleCapacityLimit, setArticleCapacityLimit] = useState(String(DEFAULT_ARTICLE_CAPACITY_LIMIT));
   const [coverFile, setCoverFile] = useState<File | null>(null);
   // Set once a create has succeeded, so a failure *after* that — the cover
@@ -79,12 +184,16 @@ export default function BriefForm() {
       setNote(existing.data.note ?? "");
       setCategory(existing.data.category);
       setArticleCapacityLimit(String(existing.data.articleCapacityLimit));
+      // The Story is fixed once the Brief exists — PATCH refuses a storyId — so
+      // edit shows it as the picked Story and offers no way to change it.
+      setStory({ id: existing.data.story.id, title: existing.data.story.title });
     }
   }, [existing.data]);
 
   function validate(): FieldErrors {
     const found: FieldErrors = {};
     if (title.trim().length === 0) found.title = "Title is required";
+    if (!story) found.story = "A Story is required";
     const capacity = Number(articleCapacityLimit);
     if (!Number.isInteger(capacity) || capacity < 1) {
       found.articleCapacityLimit = "Must be a positive integer";
@@ -102,7 +211,15 @@ export default function BriefForm() {
     setErrors({});
     setSubmitting(true);
     try {
-      const input = { title, note: note || null, category, articleCapacityLimit: Number(articleCapacityLimit) };
+      const input = {
+        title,
+        note: note || null,
+        category,
+        articleCapacityLimit: Number(articleCapacityLimit),
+        // Only on create: the backend refuses a storyId on PATCH, and an edit
+        // re-sending its own Story would read as trying to move the Brief.
+        ...(isEdit ? {} : { storyId: story!.id }),
+      };
       const target = editId ?? savedId;
       const brief = target ? await updateBrief(target, input) : await createBrief(input);
       setSavedId(brief.id);
@@ -162,11 +279,20 @@ export default function BriefForm() {
           </select>
         )}
       </Field>
+      <StoryPicker
+        selected={story}
+        fixed={isEdit}
+        onChange={(next) => {
+          setStory(next);
+          setErrors((prev) => ({ ...prev, story: undefined }));
+        }}
+        error={errors.story}
+      />
       <Field
         id="articleCapacityLimit"
-        label="Article capacity"
+        label="Evidence capacity"
         error={errors.articleCapacityLimit}
-        hint="How many Articles this Brief may hold."
+        hint="How many evidence rows the Brief's frozen analysis may carry."
       >
         {(props) => (
           <input

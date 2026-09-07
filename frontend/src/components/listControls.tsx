@@ -1,5 +1,14 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { isStoryCategory, STORY_CATEGORIES, type ListEnvelope, type StoryCategory, type ThemeFacet } from "../api/client";
+import {
+  getPublishers,
+  isStoryCategory,
+  STORY_CATEGORIES,
+  type ListEnvelope,
+  type StoryCategory,
+  type ThemeFacet,
+} from "../api/client";
 
 // URL search params double as the filter/sort/page state on every list page:
 // shareable links, and back/forward behaves the way a reader expects. The names
@@ -21,14 +30,20 @@ export function useListQueryParams(preserveOnClear: readonly string[] = ["sort"]
   const dateTo = get("dateTo");
   const page = Number(get("page") || "1") || 1;
 
-  function updateFilter(key: string, value: string) {
+  function updateFilters(entries: Record<string, string>) {
     const next = new URLSearchParams(searchParams);
-    if (value) next.set(key, value);
-    else next.delete(key);
+    for (const [key, value] of Object.entries(entries)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
     // A narrower filter can shrink the result set below the current page, which
     // would otherwise land the reader on an empty page 4 of 2.
     next.delete("page");
     setSearchParams(next);
+  }
+
+  function updateFilter(key: string, value: string) {
+    updateFilters({ [key]: value });
   }
 
   function clearFilters() {
@@ -59,8 +74,15 @@ export function useListQueryParams(preserveOnClear: readonly string[] = ["sort"]
     // it twice. Passed whole, params the other reading ignores included: both accept the
     // same vocabulary, and dropping one here would silently lose a filter.
     queryString: searchParams.toString(),
-    hasFilters: Boolean(category || dateFrom || dateTo),
+    // Any param this hook's own controls can write, beyond the furniture (sort,
+    // page) and whatever "Clear filters" was told to keep. Derived from the URL
+    // rather than listed, so a page that adds a filter does not have to remember
+    // to add it here too before its empty state tells the truth.
+    hasFilters: [...searchParams.keys()].some(
+      (key) => key !== "sort" && key !== "page" && !preserveOnClear.includes(key),
+    ),
     updateFilter,
+    updateFilters,
     clearFilters,
     goToPage,
   };
@@ -116,6 +138,138 @@ export function CategoryFilter({ value, onChange }: { value: string; onChange: (
           </option>
         ))}
       </select>
+    </label>
+  );
+}
+
+// The "biasness" filter, over the three-way axis the coverage spectrum paints —
+// the five AllSides ratings collapse onto it server-side, so the control offers
+// the bands rather than the ratings.
+export function LeaningFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className={filterFieldClass(Boolean(value))}>
+      Leaning{" "}
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Any</option>
+        <option value="left">Left</option>
+        <option value="centre">Centre</option>
+        <option value="right">Right</option>
+      </select>
+    </label>
+  );
+}
+
+// A labelled select for a filter the shared register does not define: the caller
+// names it and lists its options, the pill and its applied state come from here.
+export function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className={filterFieldClass(Boolean(value))}>
+      {label}{" "}
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">All</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// A checkbox as a pill: the applied state is the checked state, so the register
+// says which way the filter cuts without a second control.
+export function HasAnalysisFilter({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className={filterFieldClass(value)}>
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> Has analysis
+    </label>
+  );
+}
+
+// The Publisher filter, typed rather than scrolled: the corpus holds ~4,540
+// publisher rows, and a select of that is the same mistake as an unbounded admin
+// register. Suggestions come from the API's typeahead endpoint, which offers
+// only publishers with accepted coverage and says how much each would narrow.
+export function PublisherTypeahead({
+  selected,
+  onChange,
+}: {
+  selected: { id: string; name: string } | null;
+  onChange: (next: { id: string; name: string } | null) => void;
+}) {
+  const [text, setText] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+  // Debounced so a word typed at reading speed is one request, not one per
+  // keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const suggestions = useQuery({
+    queryKey: ["publishers", debounced],
+    queryFn: () => getPublishers(debounced),
+    enabled: open && debounced.trim().length > 0,
+  });
+
+  if (selected) {
+    return (
+      <label className="filter-field filter-field--applied">
+        Publisher{" "}
+        <button type="button" className="typeahead-clear" onClick={() => onChange(null)}>
+          {selected.name} — clear
+        </button>
+      </label>
+    );
+  }
+  return (
+    <label className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
+      Publisher{" "}
+      <input
+        type="search"
+        value={text}
+        placeholder="Type a name…"
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setOpen(true);
+        }}
+      />
+      {open && suggestions.data && suggestions.data.items.length > 0 && (
+        // onMouseDown beats the blur: the click that picks a suggestion is the
+        // same event that would close the list.
+        <ul className="typeahead" role="listbox" aria-label="Publisher suggestions">
+          {suggestions.data.items.map((publisher) => (
+            <li key={publisher.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChange({ id: publisher.id, name: publisher.name });
+                  setText("");
+                  setOpen(false);
+                }}
+              >
+                {publisher.name} · {publisher.acceptedArticleCount} article
+                {publisher.acceptedArticleCount === 1 ? "" : "s"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </label>
   );
 }

@@ -37,7 +37,6 @@ import { Publisher } from "./entities/Publisher";
 import { Story } from "./entities/Story";
 import { Article } from "./entities/Article";
 import { IntelligenceBrief } from "./entities/IntelligenceBrief";
-import { BriefArticle } from "./entities/BriefArticle";
 import { IngestionConnector } from "./entities/IngestionConnector";
 import { IngestionRun } from "./entities/IngestionRun";
 import { GkgAnnotation } from "./entities/GkgAnnotation";
@@ -64,6 +63,8 @@ import { CreateWatchlistItems1755772000000 } from "./migrations/1755772000000-Cr
 import { AddUserActive1755773000000 } from "./migrations/1755773000000-AddUserActive";
 import { PreserveIngestionRunsOnConnectorDelete1755774000000 } from "./migrations/1755774000000-PreserveIngestionRunsOnConnectorDelete";
 import { AddStoryLastUpdatedAt1755776000000 } from "./migrations/1755776000000-AddStoryLastUpdatedAt";
+import { RebuildBriefsOnStories1755777000000 } from "./migrations/1755777000000-RebuildBriefsOnStories";
+import { RecordMergedBriefs1755778000000 } from "./migrations/1755778000000-RecordMergedBriefs";
 
 const url = process.env.DATABASE_URL;
 
@@ -87,7 +88,6 @@ export const AppDataSource = new DataSource({
     Story,
     Article,
     IntelligenceBrief,
-    BriefArticle,
     IngestionConnector,
     IngestionRun,
     GkgAnnotation,
@@ -147,6 +147,8 @@ export const AppDataSource = new DataSource({
     AddUserActive1755773000000,
     PreserveIngestionRunsOnConnectorDelete1755774000000,
     AddStoryLastUpdatedAt1755776000000,
+    RebuildBriefsOnStories1755777000000,
+    RecordMergedBriefs1755778000000,
   ],
   synchronize: false,
   logging: false,

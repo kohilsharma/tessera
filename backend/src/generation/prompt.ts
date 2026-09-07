@@ -57,12 +57,14 @@ const CONTRADICTION_GUIDANCE = [
 // (ADR-0024, ADR-0027). Absence from an excerpt is not absence from the reporting, so
 // the alternatives are the sayable version of what the model is being asked to notice.
 // The phrase check in validate.ts is what enforces it — this is the half that tells the
-// model what to write instead of what not to.
+// model what to write instead of what not to. The alternatives name no evidence id:
+// claim text is reader-facing, and the id is carried structurally in `citations` (the
+// chip shows publisher and date; chapter 04 item 2).
 const EXCERPT_WORDING = [
   "The reporting above is an excerpt of each report, not its full text.",
   "So never say that a publisher omitted, ignored or failed to mention something. Where a detail " +
     "appears in some of the reporting and not the rest, write it as: not found in the available excerpt, " +
-    "or reported by A1 and A2 but not present in the material available from A3, or a coverage difference " +
+    "or present in some of the selected reporting and not the rest, or a coverage difference " +
     "within the selected evidence set.",
 ];
 

@@ -4,6 +4,17 @@ Date: 2026-07-26
 Status: Accepted
 Supersedes: ADR-0016 (original four-phase order)
 Depends on: ADR-0017–0021
+Amended 2026-09-08 (chapter 04, `docs/plans/04-reading.md` item 6): the plan's review
+credited this ADR with holding "no article index". It never did — the decision it was
+remembering is the reader-surface invariant, which lives in `AGENTS.md`: every public
+read path joins through accepted Story membership (`backend/src/lib/storyMembership.ts`),
+so unclustered firehose rows are invisible by construction. That invariant is unchanged.
+What changed is the conclusion that was drawn from it once — that there should therefore
+be no `/articles` index. Chapter 04 adds the index **inside** the
+invariant: `GET /articles` lists only accepted Story members, through the shared
+predicate like every other reader path, so the 40,000 bodyless firehose rows stay
+invisible and what is listed is the ~90 articles a reader can actually open. The
+invariant governs membership, not existence of the list.
 
 ## Context
 

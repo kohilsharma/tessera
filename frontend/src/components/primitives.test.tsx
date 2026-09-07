@@ -12,7 +12,7 @@ describe("shared primitives", () => {
         <RefusedState role="Admin" />
         <TextField label="Query" placeholder="Search" />
         <Button>Save</Button>
-        <CitationChip evidenceId="A1" publisher="Example" href="/articles/1" />
+        <CitationChip evidenceId="A1" publisher="Example" publishedAt="2026-09-04T00:00:00Z" href="/articles/1" />
       </>,
     );
 
@@ -21,7 +21,11 @@ describe("shared primitives", () => {
     expect(screen.getByRole("alert", { name: /restricted/i })).toBeInTheDocument();
     expect(screen.getByLabelText("Query")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A1 · Example" })).toHaveAttribute("href", "/articles/1");
+    // DESIGN.md §8: the label is `Publisher · 4 Sep`, and the evidence id rides in
+    // the attribute rather than the visible text.
+    const chip = screen.getByRole("link", { name: /Example · 4 Sep/ });
+    expect(chip).toHaveAttribute("href", "/articles/1");
+    expect(chip).toHaveAttribute("data-evidence-id", "A1");
   });
 
   it("states the visible and total rows in a bounded list", async () => {
@@ -45,6 +49,8 @@ describe("shared primitives", () => {
 
     expect(screen.getByRole("img", { name: /4 left, 0 centre, 0 right; 1 unrated/i })).toBeInTheDocument();
     expect(screen.getByText(/Blindspot: overwhelmingly left-leaning coverage/)).toBeInTheDocument();
-    expect(screen.getByText(/AllSides Media Bias Ratings/)).toBeInTheDocument();
+    // The attribution is lifted out of the spectrum (chapter 04 item 7): a page
+    // states it once, so the component itself no longer carries it.
+    expect(screen.queryByText(/AllSides Media Bias Ratings/)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { ChartLineUp, Eye, Sparkle, TrendDown, TrendUp } from "@phosphor-icons/react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MarketPanel as MarketPanelData, MarketRead } from "../api/client";
-import { RolePanel } from "./primitives";
+import { RolePanel, citationLabel } from "./primitives";
 import { EmptyState, RetryableError } from "./uiStates";
 import styles from "./marketPanel.module.css";
 
@@ -47,7 +47,7 @@ export function InvestorMarketPanel({
         <div className={styles.read}>
           <p className={styles.readLabel}>Generated read</p>
           <p>{read.read}</p>
-          <p className={styles.source}>Sources: {read.citationDetails.map((citation) => <a key={citation.evidenceId} className="citation" href={`/articles/${citation.articleId}`} title={citation.title}>{citation.evidenceId} · {citation.publisherName}</a>)} · {read.provider} · <time dateTime={read.generatedAt}>{new Date(read.generatedAt).toLocaleString()}</time></p>
+          <p className={styles.source}>Sources: {read.citationDetails.map((citation) => <a key={citation.evidenceId} className="citation" href={`/articles/${citation.articleId}`} title={citation.title} data-evidence-id={citation.evidenceId}>{citationLabel(citation.publisherName, citation.publishedAt)}</a>)} · {read.provider} · <time dateTime={read.generatedAt}>{new Date(read.generatedAt).toLocaleString()}</time></p>
         </div>
       ) : status === "ready" && markets && markets.length > 0 ? (
         <div className={styles.readAction}>

@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { getStories, type StorySortField } from "../api/client";
+import { getStories, type LeaningBand, type StorySortField } from "../api/client";
 import { Entry, FilterRegister, IndexPage } from "../components/indexArchetype";
 import {
   CategoryFilter,
   DateRangeFilter,
+  HasAnalysisFilter,
+  LeaningFilter,
   Pagination,
+  PublisherTypeahead,
   SortDirectionFilter,
   SortFieldFilter,
   useListQueryParams,
 } from "../components/listControls";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
-import { CoverageSpectrum } from "../components/primitives";
+import { CoverageAttribution, CoverageSpectrum } from "../components/primitives";
 
 // The first page on the Index archetype (#31): filter register, ruled entries,
 // pagination. Everything shaped here is shared — see components/indexArchetype.
@@ -20,9 +23,14 @@ export default function Stories() {
   // the newest member's publish date.
   const sortField: StorySortField =
     list.sortField === "title" || list.sortField === "firstSeenAt" ? list.sortField : "lastUpdatedAt";
+  const leaning = ["left", "centre", "right"].includes(list.get("leaning"))
+    ? (list.get("leaning") as LeaningBand)
+    : undefined;
+  const publisherId = list.get("publisher") || undefined;
+  const hasAnalysis = list.get("hasAnalysis") === "true" ? true : undefined;
 
   const query = useQuery({
-    queryKey: ["stories", { ...list, sortField }],
+    queryKey: ["stories", { ...list, sortField, leaning, publisher: publisherId, hasAnalysis }],
     queryFn: () =>
       getStories({
         category: list.category || undefined,
@@ -30,6 +38,9 @@ export default function Stories() {
         dateFrom: list.dateFrom || undefined,
         dateTo: list.dateTo || undefined,
         page: list.page,
+        leaning,
+        publisher: publisherId,
+        hasAnalysis,
       }),
   });
 
@@ -45,6 +56,21 @@ export default function Stories() {
         <>
           <FilterRegister label="Filter Stories">
             <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
+            <LeaningFilter value={leaning ?? ""} onChange={(value) => list.updateFilter("leaning", value)} />{" "}
+            {/* The name rides beside the id so a shared link — and the pill itself —
+                states which publisher the filter is, not just that one is set. */}
+            <PublisherTypeahead
+              selected={
+                publisherId ? { id: publisherId, name: list.get("publisherName") || "Publisher" } : null
+              }
+              onChange={(next) =>
+                list.updateFilters({ publisher: next?.id ?? "", publisherName: next?.name ?? "" })
+              }
+            />{" "}
+            <HasAnalysisFilter
+              value={Boolean(hasAnalysis)}
+              onChange={(value) => list.updateFilter("hasAnalysis", value ? "true" : "")}
+            />{" "}
             <SortFieldFilter
               value={sortField}
               options={[
@@ -65,6 +91,10 @@ export default function Stories() {
               onChange={list.updateFilter}
             />
           </FilterRegister>
+          {/* Once per page, not once per row: every spectrum on this list draws
+              from the same ratings, so the credit they all need is stated one
+              time beside the filter that narrows on it. */}
+          <CoverageAttribution />
           {page && <Pagination envelope={page} onGoToPage={list.goToPage} />}
         </>
       }

@@ -96,20 +96,39 @@ generationRouter.post(
     }
     const lens = resolved;
 
+    // The two refusals below are stated states, not errors, and the wording has to
+    // say which one fired (chapter 04 item 10). A Story that visibly lists articles
+    // but has none admitted yet reads as contradictory unless the message names the
+    // review band — so that case is split out here, where the accepted-member count
+    // is one query.
+    const acceptedMembers = await AppDataSource.getRepository(Article).countBy({
+      storyId: story.id,
+      storyAssignmentStatus: ACCEPTED_ASSIGNMENT,
+    });
+    if (acceptedMembers === 0) {
+      res
+        .status(422)
+        .json({ error: "This Story's reporting is still awaiting review, so there is nothing admitted to analyse yet" });
+      return;
+    }
+
     const provider = createSynthesisProvider();
     const outcome = await runGeneration(
       { synth: provider, ...synthesisProviderIdentity() },
       { storyId: story.id, lens, triggeredByUserId: req.user!.id },
     );
     if (outcome.status === "no_evidence") {
-      res.status(422).json({ error: "This Story has no reporting available to analyse" });
+      // Accepted members exist, but none carries text evidence selection can read.
+      res.status(422).json({ error: "This Story's admitted reporting carries no text Tessera can analyse" });
       return;
     }
     // v3 §16.2's minimum distinct Publishers, after the wire-copy collapse: five
     // outlets running one wire report are one source, and an analysis of how the
     // coverage compares needs something to compare it with.
     if (outcome.status === "insufficient_publishers") {
-      res.status(422).json({ error: "This Story needs independent reporting from at least two publishers to analyse" });
+      res.status(422).json({
+        error: `Analysis needs reporting from at least two publishers; this Story has ${outcome.publisherCount}`,
+      });
       return;
     }
     res.json({ ...outcome.view, reused: outcome.status === "reused" });

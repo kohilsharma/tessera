@@ -16,6 +16,7 @@ const card: Flashcard = {
       articleId: "article-1",
       title: "Pilot line targets 2027 output",
       publisherName: "Meridian Wire",
+      publishedAt: "2026-01-04T00:00:00Z",
     },
   ],
   storyId: "story-1",
@@ -123,14 +124,17 @@ describe("Study flashcards", () => {
     await user.click(screen.getByRole("button", { name: "Show answer" }));
 
     expect(screen.getByText(card.answer)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A1 · Meridian Wire" })).toHaveAttribute(
-      "href",
-      "/articles/article-1",
-    );
+    const citation = screen.getByRole("link", { name: "Meridian Wire · 4 Jan" });
+    expect(citation).toHaveAttribute("href", "/articles/article-1");
+    // The evidence id anchors the claim into the frozen set but is never said on screen.
+    expect(citation).toHaveAttribute("data-evidence-id", "A1");
     expect(screen.getByRole("link", { name: card.storyTitle })).toHaveAttribute("href", "/stories/story-1");
 
     await user.click(screen.getByRole("button", { name: "Good" }));
 
+    // The review is answered with the card's new schedule, and the surface says it
+    // rather than letting the card vanish (chapter 04 item 4).
+    expect(await screen.findByText(/Next in 1 day/)).toHaveTextContent(/cannot return this session/);
     await waitFor(() => expect(screen.getByText(/Nothing due/)).toBeInTheDocument());
     const review = vi
       .mocked(fetch)

@@ -5,6 +5,14 @@ Status: Accepted
 Depends on: ADR-0002 (the invariant), ADR-0010 (generation contract), ADR-0024 (text ladder),
 ADR-0025 (providers), ADR-0026 (clustering)
 Refines: ADR-0010 — the contract stands; this settles what it left open.
+Amended 2026-09-08 (chapter 04, item 1): the citation's *visible label* changed. A reader
+sees "Publisher · 4 Sep", never the evidence id; the id stays in the data and rides in a
+`data-evidence-id` attribute, still the anchor that resolves a claim back into its frozen
+EvidenceSet. No reader-facing string contains `A1`. The invariant — no displayed claim
+without a valid citation into the generation's frozen EvidenceSet — is untouched, and the
+prompt no longer instructs the model to write ids into claim prose (item 2): absence from
+an excerpt is still never stated as a publisher's omission, but the difference is
+described without naming ids.
 
 ## Context
 

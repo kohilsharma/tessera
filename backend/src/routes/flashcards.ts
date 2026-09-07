@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { editCard, deleteCard, generateDeck, loadAllCards, loadCard, loadCardHistory, loadStudyDeck, reviewCard, type CardListStatus } from "../flashcards/deck";
-import { ANSWER_LENGTHS, CARD_COUNTS, generateSearchDeck, type AnswerLength } from "../flashcards/search";
+import { ANSWER_LENGTHS, CARD_COUNTS, EmptyDeckError, generateSearchDeck, type AnswerLength } from "../flashcards/search";
 import { isReviewGrade, MAX_REVIEW_GRADE, MIN_REVIEW_GRADE } from "../flashcards/sm2";
 import { loadReaderRun } from "../generation/readerRun";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -56,7 +56,16 @@ flashcardsRouter.post(
     if (typeof q !== "string" || !q.trim()) { res.status(422).json({ error: "q is required" }); return; }
     if (!CARD_COUNTS.includes(Number(count) as (typeof CARD_COUNTS)[number])) { res.status(422).json({ error: "count must be 5, 10, or 20" }); return; }
     if (!ANSWER_LENGTHS.includes(answerLength as AnswerLength)) { res.status(422).json({ error: "answerLength must be one_word, one_line, or full" }); return; }
-    const ids = await generateSearchDeck(createSynthesisProvider(), req.user!.id, q.trim(), Number(count), answerLength as AnswerLength);
+    let ids: string[];
+    try {
+      ids = await generateSearchDeck(createSynthesisProvider(), req.user!.id, q.trim(), Number(count), answerLength as AnswerLength);
+    } catch (err) {
+      // A provider that answered nothing is a stated failure, not a deck of filler
+      // cards (chapter 04 item 3). 502, the same way a dead synthesis provider is
+      // one — the reader asked for cards and did not get them.
+      if (err instanceof EmptyDeckError) { res.status(502).json({ error: err.message }); return; }
+      throw err;
+    }
     const cards = (await Promise.all(ids.map((id) => loadCard(req.user!.id, id)))).filter(Boolean);
     res.status(201).json({ query: q.trim(), cards });
   }),

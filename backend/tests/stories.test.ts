@@ -518,6 +518,215 @@ describe("GET /api/v1/stories", () => {
     const alpha = res.body.items.find((s: { title: string }) => s.title === "Story Alpha");
     expect(alpha.articleCount).toBe(2);
   });
+
+  // Chapter 04 item 7: the leaning filter runs over the three-way axis, so
+  // `lean_right` counts as right. Publisher B reports on Alpha, Beta and Timeline,
+  // and this update is the last list test in the file — nothing after it asserts
+  // on leanings, so the mutation stays inside these tests.
+  it("filters by publisher leaning over the three-way axis", async () => {
+    await AppDataSource.getRepository(Publisher).update(
+      { domain: "publisher-b.example" },
+      { leaning: "lean_right", leaningSource: "allsides" },
+    );
+
+    const right = await request(app())
+      .get("/api/v1/stories")
+      .query({ leaning: "right" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(right.status).toBe(200);
+    expect(right.body.items.map((s: { title: string }) => s.title).sort()).toEqual([
+      "Story Alpha",
+      "Story Beta",
+      "Story Timeline",
+    ]);
+
+    const left = await request(app())
+      .get("/api/v1/stories")
+      .query({ leaning: "left" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(left.body.items).toHaveLength(0);
+  });
+
+  it("filters by publisher id, from the typeahead's suggestion", async () => {
+    const publisherB = await AppDataSource.getRepository(Publisher).findOneByOrFail({
+      domain: "publisher-b.example",
+    });
+    const res = await request(app())
+      .get("/api/v1/stories")
+      .query({ publisher: publisherB.id })
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((s: { title: string }) => s.title).sort()).toEqual([
+      "Story Alpha",
+      "Story Beta",
+      "Story Timeline",
+    ]);
+  });
+
+  it("filters on whether the pipeline has written an analysis", async () => {
+    const analysed = await request(app())
+      .get("/api/v1/stories")
+      .query({ hasAnalysis: "true" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(analysed.body.items.map((s: { title: string }) => s.title)).toEqual(["Story Timeline"]);
+
+    const unanalysed = await request(app())
+      .get("/api/v1/stories")
+      .query({ hasAnalysis: "false" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(unanalysed.body.items.some((s: { title: string }) => s.title === "Story Timeline")).toBe(false);
+    expect(unanalysed.body.total).toBeGreaterThan(0);
+  });
+
+  it("rejects a leaning that is not a band, a non-id publisher, and a non-boolean hasAnalysis", async () => {
+    for (const query of [{ leaning: "far_right" }, { publisher: "not-a-uuid" }, { hasAnalysis: "maybe" }]) {
+      const res = await request(app())
+        .get("/api/v1/stories")
+        .query(query)
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(422);
+      expect(res.body.error).toMatch(/leaning|publisher|hasAnalysis/);
+    }
+  });
+});
+
+// Chapter 04 item 6: the article index, inside ADR-0022's invariant — every row
+// an accepted Story member, through the shared predicate, so the firehose stays
+// invisible by construction rather than by this file remembering to exclude it.
+describe("GET /api/v1/articles", () => {
+  it("rejects an unauthenticated request with 401", async () => {
+    const res = await request(app()).get("/api/v1/articles");
+    expect(res.status).toBe(401);
+  });
+
+  it("lists accepted Story members newest first, with their Story and Publisher", async () => {
+    const res = await request(app()).get("/api/v1/articles").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeGreaterThan(0);
+    // The newest accepted member in the fixtures is Timeline's second report.
+    expect(res.body.items[0].title).toBe("Timeline, second report");
+    expect(res.body.items[0].story.title).toBe("Story Timeline");
+    expect(res.body.items[0].publisher.name).toBe("Publisher B");
+    const dates: number[] = res.body.items.map((a: { publishedAt: string }) => Date.parse(a.publishedAt));
+    expect([...dates].sort((a, b) => b - a)).toEqual(dates);
+  });
+
+  it("never lists an article with no Story, whatever its text mode", async () => {
+    // A firehose row: what the GKG connector produces before clustering touches
+    // it. metadata_only and no assignment decision — the two things that keep it
+    // off every reader surface.
+    const firehose = await AppDataSource.getRepository(Article).save({
+      storyId: null,
+      storyAssignmentStatus: null,
+      publisherId: (await AppDataSource.getRepository(Publisher).findOneByOrFail({ domain: "publisher-a.example" })).id,
+      title: "Firehose row, no Story",
+      url: "https://publisher-a.example/firehose",
+      analysisTextMode: "metadata_only" as const,
+      publishedAt: new Date("2026-03-01T00:00:00Z"),
+    });
+
+    const res = await request(app()).get("/api/v1/articles").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.some((a: { id: string }) => a.id === firehose.id)).toBe(false);
+    expect(res.body.items.some((a: { title: string }) => a.title === firehose.title)).toBe(false);
+  });
+
+  it("never lists an article whose only assignment is pending review", async () => {
+    const res = await request(app()).get("/api/v1/articles").set("Authorization", `Bearer ${token}`);
+
+    // "Timeline, merely proposed" carries storyTimeline's id with a pending
+    // status — the case that slips through a hand-written join.
+    expect(res.body.items.some((a: { title: string }) => a.title === "Timeline, merely proposed")).toBe(false);
+  });
+
+  it("filters by publisher, leaning band, text mode and date range", async () => {
+    await AppDataSource.getRepository(Publisher).update(
+      { domain: "publisher-b.example" },
+      { leaning: "lean_right", leaningSource: "allsides" },
+    );
+    const publisherB = await AppDataSource.getRepository(Publisher).findOneByOrFail({
+      domain: "publisher-b.example",
+    });
+
+    const byPublisher = await request(app())
+      .get("/api/v1/articles")
+      .query({ publisher: publisherB.id })
+      .set("Authorization", `Bearer ${token}`);
+    expect(byPublisher.body.items.every((a: { publisher: { name: string } }) => a.publisher.name === "Publisher B")).toBe(true);
+    expect(byPublisher.body.total).toBeGreaterThan(0);
+
+    const byLeaning = await request(app())
+      .get("/api/v1/articles")
+      .query({ leaning: "right" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(byLeaning.body.items.every((a: { publisher: { name: string } }) => a.publisher.name === "Publisher B")).toBe(true);
+
+    const byMode = await request(app())
+      .get("/api/v1/articles")
+      .query({ textMode: "licensed_full_text" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(byMode.body.items.map((a: { title: string }) => a.title).sort()).toEqual([
+      "Beta follow-up, from Publisher A",
+      "Beta, from Publisher B",
+    ]);
+
+    const byDate = await request(app())
+      .get("/api/v1/articles")
+      .query({ dateFrom: "2026-02-01" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(byDate.body.items.map((a: { title: string }) => a.title).sort()).toEqual([
+      "Timeline, first report",
+      "Timeline, second report",
+    ]);
+  });
+
+  it("rejects an unknown textMode with 422", async () => {
+    const res = await request(app())
+      .get("/api/v1/articles")
+      .query({ textMode: "full_text" })
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("GET /api/v1/publishers", () => {
+  it("suggests publishers with accepted coverage, and never one the firehose alone produced", async () => {
+    const publishers = AppDataSource.getRepository(Publisher);
+    const firehoseOnly = await publishers.save({
+      name: "Zephyr Firehose Wire",
+      domain: "zephyr-firehose.example",
+      termsClass: "licensed",
+    });
+    await AppDataSource.getRepository(Article).save({
+      storyId: null,
+      storyAssignmentStatus: null,
+      publisherId: firehoseOnly.id,
+      title: "Unclustered, so its publisher has no coverage",
+      url: "https://zephyr-firehose.example/unclustered",
+      analysisTextMode: "metadata_only" as const,
+      publishedAt: new Date("2026-03-02T00:00:00Z"),
+    });
+
+    const res = await request(app())
+      .get("/api/v1/publishers")
+      .query({ q: "Publisher" })
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeLessThanOrEqual(10);
+    expect(res.body.items.some((p: { name: string }) => p.name === "Zephyr Firehose Wire")).toBe(false);
+    // A suggested publisher carries the count of what the filter would narrow.
+    const publisherB = res.body.items.find((p: { name: string }) => p.name === "Publisher B");
+    expect(publisherB.acceptedArticleCount).toBeGreaterThan(0);
+  });
+
+  it("rejects an unauthenticated request with 401", async () => {
+    const res = await request(app()).get("/api/v1/publishers");
+    expect(res.status).toBe(401);
+  });
 });
 
 describe("GET /api/v1/stories/:id", () => {
@@ -656,6 +865,68 @@ describe("GET /api/v1/articles/:id", () => {
   it("returns 404 rather than 500 for a malformed id", async () => {
     const res = await request(app()).get("/api/v1/articles/not-a-uuid").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(404);
+  });
+
+  // Chapter 04 item 9: the rights copy names the actual record values, and the
+  // class is one of them — "which publisher's terms class governs it" is a
+  // question the response has to be able to answer.
+  it("names the Publisher's Terms Class on the record", async () => {
+    const cleared = await request(app())
+      .get(`/api/v1/articles/${articleAlphaOneId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(cleared.body.publisher.termsClass).toBe("licensed");
+
+    const withheld = await request(app())
+      .get(`/api/v1/articles/${internalTextArticleId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(withheld.body.publisher.termsClass).toBe("internal_only");
+  });
+
+  it("lists related Stories the same Publisher also covers, most recently reported first, never its own", async () => {
+    const res = await request(app())
+      .get(`/api/v1/articles/${articleAlphaOneId}`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    const titles: string[] = res.body.relatedStories.map((s: { title: string }) => s.title);
+    // Publisher A covers every fixture Story but this Article's own is excluded,
+    // and the cap keeps the rail to what it can show: the five most recently
+    // reported (Timeline 02-05, Delta 01-05, Echo 01-04, Beta 01-03, Gamma 01-02).
+    expect(titles).toEqual(["Story Timeline", "Story Delta", "Story Echo", "Story Beta", "Story Gamma"]);
+    expect(titles).not.toContain("Story Alpha");
+    for (const related of res.body.relatedStories) {
+      expect(related).toMatchObject({ slug: expect.any(String), title: expect.any(String) });
+    }
+  });
+
+  it("lists no related Story whose only coverage by this Publisher is pending review", async () => {
+    // A proposal, not a member (#50): its Story must not reach a reader surface
+    // through the rail any more than through the index — the same predicate every
+    // reader path tests.
+    const pendingOnly = await AppDataSource.getRepository(Story).save({
+      slug: "story-pending-only",
+      title: "Story Pending Only",
+      summary: null,
+      category: "health",
+      firstSeenAt: new Date("2026-03-01T00:00:00Z"),
+      lastSeenAt: new Date("2026-03-01T00:00:00Z"),
+    });
+    await AppDataSource.getRepository(Article).save({
+      storyId: pendingOnly.id,
+      storyAssignmentStatus: "pending_review" as const,
+      publisherId: (await AppDataSource.getRepository(Publisher).findOneByOrFail({ domain: "publisher-a.example" })).id,
+      title: "Pending only, from Publisher A",
+      url: "https://publisher-a.example/pending-only",
+      analysisTextMode: "manual_fixture" as const,
+      publishedAt: new Date("2026-03-01T00:00:00Z"),
+    });
+
+    const res = await request(app())
+      .get(`/api/v1/articles/${articleAlphaOneId}`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.relatedStories.map((s: { title: string }) => s.title)).not.toContain("Story Pending Only");
   });
 });
 

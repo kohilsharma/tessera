@@ -9,6 +9,8 @@ import { Publisher } from "../src/entities/Publisher";
 import { Story } from "../src/entities/Story";
 import { Article } from "../src/entities/Article";
 import { User } from "../src/entities/User";
+import { EMBEDDING_DIMENSIONS } from "../src/embeddings/EmbeddingProvider";
+import { toVectorLiteral } from "../src/embeddings/pgvector";
 import { signToken } from "../src/auth/jwt";
 import { setupTestDb } from "./setupTestDb";
 
@@ -23,15 +25,14 @@ afterAll(async () => {
 const app = () => createApp();
 
 const unknownBriefId = "00000000-0000-0000-0000-000000000000";
+const unknownStoryId = "00000000-0000-0000-0000-000000000001";
 
 async function registerAndLogin(email: string, role: "student" | "investor" = "student"): Promise<string> {
   const res = await request(app()).post("/api/v1/auth/register").send({ email, password: "correct-horse", role });
   return res.body.token as string;
 }
 
-let articleOneId: string;
-let articleTwoId: string;
-const concurrentArticleIds: string[] = [];
+let storyId: string;
 
 beforeAll(async () => {
   const publisher = await AppDataSource.getRepository(Publisher).save({
@@ -46,8 +47,9 @@ beforeAll(async () => {
     firstSeenAt: new Date("2026-01-01T00:00:00Z"),
     lastSeenAt: new Date("2026-01-01T00:00:00Z"),
   });
+  storyId = story.id;
   const articles = AppDataSource.getRepository(Article);
-  const articleOne = await articles.save({
+  await articles.save({
     storyId: story.id,
     storyAssignmentStatus: "auto_accepted" as const,
     publisherId: publisher.id,
@@ -57,8 +59,7 @@ beforeAll(async () => {
     analysisTextMode: "manual_fixture",
     publishedAt: new Date("2026-01-01T00:00:00Z"),
   });
-  articleOneId = articleOne.id;
-  const articleTwo = await articles.save({
+  await articles.save({
     storyId: story.id,
     storyAssignmentStatus: "auto_accepted" as const,
     publisherId: publisher.id,
@@ -68,25 +69,71 @@ beforeAll(async () => {
     analysisTextMode: "manual_fixture",
     publishedAt: new Date("2026-01-01T01:00:00Z"),
   });
-  articleTwoId = articleTwo.id;
-  for (let index = 0; index < 8; index += 1) {
-    const article = await articles.save({
-      storyId: story.id,
-      storyAssignmentStatus: "auto_accepted" as const,
-      publisherId: publisher.id,
-      title: `Concurrent Briefs Article ${index}`,
-      url: `https://briefs-publisher.example/concurrent-${index}`,
-      analysisText: `${index}.`,
-      analysisTextMode: "manual_fixture",
-      publishedAt: new Date(`2026-01-02T0${index}:00:00Z`),
-    });
-    concurrentArticleIds.push(article.id);
-  }
 });
+
+// A story the analysis endpoint will accept (ADR-0027's two-publisher minimum),
+// with the embeddings evidence selection ranks by. The provider is the Mock one
+// (vitest.config pins SYNTHESIS_API_KEY empty), so a completed run is fixture
+// data, not a network call.
+function distinctVector(seed: number): number[] {
+  const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
+  vector[0] = 1;
+  vector[EMBEDDING_DIMENSIONS - 1 - (seed % 512)] = 0.35;
+  return vector;
+}
+
+async function analysableStory(): Promise<string> {
+  const story = await AppDataSource.getRepository(Story).save({
+    slug: `briefs-analysis-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title: "Semiconductor alliance moves to fabrication",
+    summary: null,
+    category: "technology",
+    firstSeenAt: new Date("2026-01-01T00:00:00Z"),
+    lastSeenAt: new Date("2026-01-09T00:00:00Z"),
+  });
+  for (const [index, title] of ["Pilot line targets 2027 output", "Subsidy timing still unresolved"].entries()) {
+    const publisher = await AppDataSource.getRepository(Publisher).save({
+      domain: `briefs-outlet-${story.id.slice(0, 8)}-${index}.example`,
+      name: `Briefs Outlet ${index}`,
+    });
+    const article = await AppDataSource.getRepository(Article).save({
+      storyId: story.id,
+      storyAssignmentStatus: "auto_accepted",
+      storyAssignmentScore: 0.95,
+      publisherId: publisher.id,
+      title,
+      url: `https://briefs-outlet-${story.id.slice(0, 8)}-${index}.example/report`,
+      analysisText: `${title} body text`,
+      analysisTextMode: "manual_fixture",
+      publishedAt: new Date(`2026-01-0${2 + index}T00:00:00Z`),
+    });
+    await AppDataSource.query(`UPDATE "articles" SET "embedding" = $1::vector WHERE "id" = $2`, [
+      toVectorLiteral(distinctVector(index)),
+      article.id,
+    ]);
+  }
+  return story.id;
+}
+
+async function completedRun(token: string): Promise<{ storyId: string; runId: string; evidenceCount: number }> {
+  const id = await analysableStory();
+  const res = await request(app()).post(`/api/v1/stories/${id}/analysis`).set("Authorization", `Bearer ${token}`).send({});
+  expect(res.status).toBe(200);
+  expect(res.body.status).toBe("completed");
+  const rows = await AppDataSource.query(
+    `SELECT COUNT(*)::int AS n FROM "evidence_set_articles" esa
+      JOIN "generation_runs" gr ON gr."evidenceSetId" = esa."evidenceSetId"
+      WHERE gr."id" = $1`,
+    [res.body.id],
+  );
+  return { storyId: id, runId: res.body.id, evidenceCount: Number(rows[0].n) };
+}
 
 describe("POST /api/v1/briefs", () => {
   it("rejects an unauthenticated request with 401", async () => {
-    const res = await request(app()).post("/api/v1/briefs").send({ title: "x", category: "technology" });
+    const res = await request(app())
+      .post("/api/v1/briefs")
+      .send({ title: "x", category: "technology", storyId });
     expect(res.status).toBe(401);
   });
 
@@ -107,19 +154,19 @@ describe("POST /api/v1/briefs", () => {
     const brief = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Admins own no Briefs", category: "technology" });
+      .send({ title: "Admins own no Briefs", category: "technology", storyId });
     expect(brief.status).toBe(403);
 
     const search = await request(app()).get("/api/v1/search?q=briefs").set("Authorization", `Bearer ${token}`);
     expect(search.status).toBe(200);
   });
 
-  it("creates a Brief owned by the caller, defaulting note and capacity", async () => {
+  it("creates a Brief on a Story, owned by the caller, defaulting note and capacity", async () => {
     const token = await registerAndLogin("brief-create@example.com");
     const res = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "My Brief", category: "technology" });
+      .send({ title: "My Brief", category: "technology", storyId });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
@@ -128,7 +175,31 @@ describe("POST /api/v1/briefs", () => {
       category: "technology",
       articleCapacityLimit: 20,
       articleCount: 0,
+      story: { id: storyId, title: "Briefs Story", slug: "briefs-story" },
     });
+  });
+
+  it("rejects a Brief with no Story with 422, and one pointing at no Story there is", async () => {
+    const token = await registerAndLogin("brief-no-story@example.com");
+    const missing = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "x", category: "technology" });
+    expect(missing.status).toBe(422);
+    expect(missing.body.error).toMatch(/storyId is required/);
+
+    const notAUuid = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "x", category: "technology", storyId: "not-a-uuid" });
+    expect(notAUuid.status).toBe(422);
+
+    const unknown = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "x", category: "technology", storyId: unknownStoryId });
+    expect(unknown.status).toBe(422);
+    expect(unknown.body.error).toMatch(/existing Story/);
   });
 
   it("rejects a missing title with 422", async () => {
@@ -136,7 +207,7 @@ describe("POST /api/v1/briefs", () => {
     const res = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ category: "technology" });
+      .send({ category: "technology", storyId });
     expect(res.status).toBe(422);
   });
 
@@ -145,7 +216,7 @@ describe("POST /api/v1/briefs", () => {
     const res = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "x", category: "not-a-real-category" });
+      .send({ title: "x", category: "not-a-real-category", storyId });
     expect(res.status).toBe(422);
   });
 
@@ -154,7 +225,7 @@ describe("POST /api/v1/briefs", () => {
     const res = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "x", category: "technology", articleCapacityLimit: 0 });
+      .send({ title: "x", category: "technology", storyId, articleCapacityLimit: 0 });
     expect(res.status).toBe(422);
   });
 
@@ -163,8 +234,64 @@ describe("POST /api/v1/briefs", () => {
     const res = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "x", category: "technology", articleCapacityLimit: true });
+      .send({ title: "x", category: "technology", storyId, articleCapacityLimit: true });
     expect(res.status).toBe(422);
+  });
+});
+
+// Chapter 04 item 5: saving an analysis is still one endpoint with create, and the
+// Story now comes from the run rather than riding beside it.
+describe("saving an analysis into a Brief", () => {
+  it("creates a Brief whose Story is the run's own, counting the frozen evidence rows", async () => {
+    const token = await registerAndLogin("brief-save-analysis@example.com");
+    const analysis = await completedRun(token);
+
+    const res = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ generationRunId: analysis.runId });
+
+    expect(res.status).toBe(201);
+    // Saving pre-fills what a hand-made Brief states: the Story's own title and
+    // category, and the mandated capacity default.
+    expect(res.body).toMatchObject({
+      title: "Semiconductor alliance moves to fabrication",
+      category: "technology",
+      story: { id: analysis.storyId },
+      generationRunId: analysis.runId,
+      articleCount: analysis.evidenceCount,
+    });
+
+    const detail = await request(app()).get(`/api/v1/briefs/${res.body.id}`).set("Authorization", `Bearer ${token}`);
+    expect(detail.status).toBe(200);
+    // The record serves the full public Story — the same shape /stories/:id
+    // does, coverage spectrum included — and the frozen analysis beside it.
+    expect(detail.body.story).toMatchObject({ id: analysis.storyId, articleCount: 2, coverageSpectrum: {} });
+    expect(detail.body.analysis).not.toBeNull();
+  });
+
+  it("refuses a storyId that disagrees with the analysis it saves", async () => {
+    const token = await registerAndLogin("brief-mismatched-story@example.com");
+    const analysis = await completedRun(token);
+
+    const res = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ generationRunId: analysis.runId, storyId });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/must match the Story/);
+  });
+
+  it("refuses a capacity below the evidence rows the analysis carries", async () => {
+    const token = await registerAndLogin("brief-capacity-vs-analysis@example.com");
+    const analysis = await completedRun(token);
+
+    const res = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ generationRunId: analysis.runId, articleCapacityLimit: 1 });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/evidence row/);
   });
 });
 
@@ -176,7 +303,7 @@ describe("Brief ownership and lifecycle", () => {
     const created = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ title: "Owned Brief", category: "business" });
+      .send({ title: "Owned Brief", category: "business", storyId });
     const briefId = created.body.id;
 
     const readByOther = await request(app())
@@ -211,15 +338,15 @@ describe("Brief ownership and lifecycle", () => {
     const created = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "CRUD Brief", note: "initial note", category: "science" });
+      .send({ title: "CRUD Brief", note: "initial note", category: "science", storyId });
     const briefId = created.body.id;
 
     const read = await request(app()).get(`/api/v1/briefs/${briefId}`).set("Authorization", `Bearer ${token}`);
     expect(read.status).toBe(200);
-    expect(read.body).toMatchObject({ title: "CRUD Brief", note: "initial note", articles: [] });
-    // #55 added the frozen generation a Brief may hold. A Brief assembled by hand
+    expect(read.body).toMatchObject({ title: "CRUD Brief", note: "initial note", story: { id: storyId } });
+    // #55 added the frozen generation a Brief may hold. A Brief made by hand
     // holds none, and says so rather than omitting the field.
-    expect(read.body).toMatchObject({ generationRunId: null, analysis: null });
+    expect(read.body).toMatchObject({ generationRunId: null, analysis: null, articleCount: 0 });
 
     const updated = await request(app())
       .patch(`/api/v1/briefs/${briefId}`)
@@ -237,12 +364,37 @@ describe("Brief ownership and lifecycle", () => {
     expect(readAfterDelete.status).toBe(404);
   });
 
+  it("refuses to move a Brief to another Story, or to freeze another Story's analysis", async () => {
+    const token = await registerAndLogin("brief-fixed-story@example.com");
+    const created = await request(app())
+      .post("/api/v1/briefs")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Fixed Story Brief", category: "technology", storyId });
+
+    const moveStory = await request(app())
+      .patch(`/api/v1/briefs/${created.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ storyId: unknownStoryId });
+    expect(moveStory.status).toBe(422);
+    expect(moveStory.body.error).toMatch(/fixed when it is made/);
+
+    // A completed run of a *different* Story: legal to generate, illegal to
+    // freeze into this Brief.
+    const analysis = await completedRun(token);
+    const otherRun = await request(app())
+      .patch(`/api/v1/briefs/${created.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ generationRunId: analysis.runId });
+    expect(otherRun.status).toBe(422);
+    expect(otherRun.body.error).toMatch(/its own Story/);
+  });
+
   it("treats an empty-body PATCH as a no-op rather than a 500", async () => {
     const token = await registerAndLogin("brief-empty-patch@example.com");
     const created = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Untouched Brief", category: "world" });
+      .send({ title: "Untouched Brief", category: "world", storyId });
 
     const res = await request(app())
       .patch(`/api/v1/briefs/${created.body.id}`)
@@ -252,202 +404,23 @@ describe("Brief ownership and lifecycle", () => {
     expect(res.body).toMatchObject({ title: "Untouched Brief", category: "world" });
   });
 
-  it("only lists the caller's own Briefs", async () => {
+  it("only lists the caller's own Briefs, each carrying its Story", async () => {
     const tokenA = await registerAndLogin("brief-list-a@example.com");
     const tokenB = await registerAndLogin("brief-list-b@example.com", "investor");
 
     await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${tokenA}`)
-      .send({ title: "A's Brief", category: "world" });
+      .send({ title: "A's Brief", category: "world", storyId });
     await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${tokenB}`)
-      .send({ title: "B's Brief", category: "world" });
+      .send({ title: "B's Brief", category: "world", storyId });
 
     const listA = await request(app()).get("/api/v1/briefs").set("Authorization", `Bearer ${tokenA}`);
     expect(listA.status).toBe(200);
     expect(listA.body.items.map((b: { title: string }) => b.title)).toEqual(["A's Brief"]);
-  });
-});
-
-describe("Brief article attachment and capacity", () => {
-  it("attaches an Article, rejects duplicates and unknown ids, and reports articleCount", async () => {
-    const token = await registerAndLogin("brief-attach@example.com");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Attach Brief", category: "technology" });
-    const briefId = created.body.id;
-
-    const attach = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleOneId });
-    expect(attach.status).toBe(201);
-
-    const duplicate = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleOneId });
-    expect(duplicate.status).toBe(422);
-
-    const unknownArticle = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: unknownBriefId });
-    expect(unknownArticle.status).toBe(422);
-
-    const detail = await request(app()).get(`/api/v1/briefs/${briefId}`).set("Authorization", `Bearer ${token}`);
-    expect(detail.body.articleCount).toBe(1);
-    expect(detail.body.articles.map((a: { id: string }) => a.id)).toEqual([articleOneId]);
-  });
-
-  // Both states a Brief refuses as evidence: no Story at all, and a Story Assignment
-  // still held for review (#50) — a borderline guess must not ground a cited claim.
-  it.each([
-    ["Unclustered", { storyId: null, storyAssignmentStatus: null, storyAssignmentScore: null }],
-    [
-      "held for review",
-      { storyAssignmentStatus: "pending_review" as const, storyAssignmentScore: 0.8 },
-    ],
-  ])("keeps a %s Article out of Briefs", async (state, membership) => {
-    const publisher = await AppDataSource.getRepository(Publisher).findOneByOrFail({
-      domain: "briefs-publisher.example",
-    });
-    const story = await AppDataSource.getRepository(Story).findOneByOrFail({ slug: "briefs-story" });
-    const article = await AppDataSource.getRepository(Article).save({
-      storyId: story.id,
-      publisherId: publisher.id,
-      title: `${state} Briefs Article`,
-      url: `https://briefs-publisher.example/${state.replace(/\s+/g, "-")}`,
-      analysisText: "Not public yet.",
-      analysisTextMode: "feed_excerpt",
-      publishedAt: new Date("2026-01-03T00:00:00Z"),
-      ...membership,
-    });
-    const token = await registerAndLogin(`brief-${state.replace(/\s+/g, "-")}@example.com`);
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "No unreviewed Articles", category: "technology" });
-
-    const res = await request(app())
-      .post(`/api/v1/briefs/${created.body.id}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: article.id });
-
-    expect(res.status).toBe(422);
-    expect(res.body.error).toMatch(/clustered into a Story/);
-  });
-
-  it("rejects attaching past articleCapacityLimit with 422", async () => {
-    const token = await registerAndLogin("brief-capacity@example.com");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Capacity Brief", category: "technology", articleCapacityLimit: 1 });
-    const briefId = created.body.id;
-
-    const first = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleOneId });
-    expect(first.status).toBe(201);
-
-    const second = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleTwoId });
-    expect(second.status).toBe(422);
-  });
-
-  it("serializes concurrent attachments at articleCapacityLimit", async () => {
-    const token = await registerAndLogin("brief-concurrent-capacity@example.com");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Concurrent Capacity Brief", category: "technology", articleCapacityLimit: 1 });
-    const briefId = created.body.id;
-
-    const responses = await Promise.all(
-      [articleOneId, articleTwoId, ...concurrentArticleIds].map((articleId) =>
-        request(app())
-          .post(`/api/v1/briefs/${briefId}/articles`)
-          .set("Authorization", `Bearer ${token}`)
-          .send({ articleId }),
-      ),
-    );
-
-    expect(responses.filter((res) => res.status === 201)).toHaveLength(1);
-    expect(responses.filter((res) => res.status === 422)).toHaveLength(9);
-    const detail = await request(app()).get(`/api/v1/briefs/${briefId}`).set("Authorization", `Bearer ${token}`);
-    expect(detail.body.articleCount).toBe(1);
-  });
-
-  it("blocks attaching to a Brief owned by someone else with 403", async () => {
-    const ownerToken = await registerAndLogin("brief-attach-owner@example.com");
-    const otherToken = await registerAndLogin("brief-attach-other@example.com", "investor");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ title: "Not Yours", category: "technology" });
-
-    const res = await request(app())
-      .post(`/api/v1/briefs/${created.body.id}/articles`)
-      .set("Authorization", `Bearer ${otherToken}`)
-      .send({ articleId: articleOneId });
-    expect(res.status).toBe(403);
-  });
-
-  it("detaches an Article, freeing capacity", async () => {
-    const token = await registerAndLogin("brief-detach@example.com");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Detach Brief", category: "technology", articleCapacityLimit: 1 });
-    const briefId = created.body.id;
-
-    await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleOneId });
-
-    const detach = await request(app())
-      .delete(`/api/v1/briefs/${briefId}/articles/${articleOneId}`)
-      .set("Authorization", `Bearer ${token}`);
-    expect(detach.status).toBe(204);
-
-    const reattach = await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleTwoId });
-    expect(reattach.status).toBe(201);
-  });
-
-  it("rejects lowering articleCapacityLimit below the number of attached Articles", async () => {
-    const token = await registerAndLogin("brief-lower-capacity@example.com");
-    const created = await request(app())
-      .post("/api/v1/briefs")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ title: "Lower Capacity Brief", category: "technology", articleCapacityLimit: 5 });
-    const briefId = created.body.id;
-
-    await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleOneId });
-
-    await request(app())
-      .post(`/api/v1/briefs/${briefId}/articles`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleId: articleTwoId });
-
-    const res = await request(app())
-      .patch(`/api/v1/briefs/${briefId}`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ articleCapacityLimit: 1 });
-    expect(res.status).toBe(422);
+    expect(listA.body.items[0].story).toMatchObject({ id: storyId, title: "Briefs Story" });
   });
 });
 
@@ -462,7 +435,7 @@ describe("POST /api/v1/briefs/:id/cover-image", () => {
     const created = await request(app())
       .post("/api/v1/briefs")
       .set("Authorization", `Bearer ${token}`)
-      .send({ title, category: "technology" });
+      .send({ title, category: "technology", storyId });
     return created.body.id;
   }
 

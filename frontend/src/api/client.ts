@@ -436,6 +436,21 @@ export type AnalysisTextMode =
   | "licensed_full_text"
   | "manual_fixture";
 
+// CONTEXT.md's Analysis Text Mode, said in words, beside the type it labels. The
+// raw enum member is the backend's vocabulary, not a statement a reader can act
+// on; the article index and the article record both filter and label on this
+// ladder, so the words live with the vocabulary rather than in either page.
+export const ANALYSIS_TEXT_MODES: Record<AnalysisTextMode, { label: string }> = {
+  metadata_only: { label: "Metadata only" },
+  feed_excerpt: { label: "Feed excerpt" },
+  // Not "API content", whatever the rung is called in the ladder: since #47 this
+  // text comes from Extraction reading the Publisher's own page, and no API ever
+  // served it. The rung keeps its name in CONTEXT.md; the reader gets the truth.
+  api_content: { label: "Extracted text" },
+  licensed_full_text: { label: "Licensed full text" },
+  manual_fixture: { label: "Manual fixture" },
+};
+
 export type StorySummary = {
   id: string;
   slug: string;
@@ -474,7 +489,7 @@ export type MarketRead = {
   model: string;
   generatedAt: string;
   evidenceSetId: string | null;
-  citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string }[];
+  citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
 };
 
 export type CoverageSpectrum = {
@@ -538,14 +553,24 @@ export type ArticleDetail = {
   analysisText: string | null;
   analysisTextMode: AnalysisTextMode;
   publishedAt: string;
-  publisher: { id: string; name: string; domain: string };
+  // The detail record carries the Publisher's rights class alongside its identity:
+  // the rights copy names the rule that governed what this page serves (chapter
+  // 04 item 9), and "which class" is a fact the response has to state.
+  publisher: { id: string; name: string; domain: string; termsClass: TermsClass };
   // A third party's claim *about* this Publisher rather than a field of Tessera's
   // record of it, which is why it sits beside `publisher` and not inside it (#85).
   publisherLeaning: LeaningRating | null;
   story: { id: string; slug: string; title: string };
+  // Other accepted Stories this Publisher also covers, most recently reported
+  // first, capped at five (chapter 04 item 9's rail).
+  relatedStories: { id: string; slug: string; title: string }[];
 };
 
 export type StorySortField = "lastUpdatedAt" | "firstSeenAt" | "title";
+
+// The leaning filter runs over the three-way axis the coverage spectrum paints;
+// the five AllSides ratings collapse onto it server-side.
+export type LeaningBand = "left" | "centre" | "right";
 
 export type StoryListParams = {
   page?: number;
@@ -554,6 +579,12 @@ export type StoryListParams = {
   dateFrom?: string;
   dateTo?: string;
   sort?: `${StorySortField}:asc` | `${StorySortField}:desc`;
+  leaning?: LeaningBand;
+  publisher?: string;
+  hasAnalysis?: boolean;
+  // A title fragment, for the Story picker in BriefForm: typing narrows the
+  // index rather than browsing it.
+  q?: string;
 };
 
 // Mirrors backend/src/lib/listQuery.ts's shared filter+sort+pagination contract.
@@ -593,6 +624,44 @@ export type Timeline = {
 
 export function getStoryTimeline(id: string): Promise<Timeline> {
   return getJson(`/api/v1/stories/${id}/timeline`, "Could not load this Story's timeline");
+}
+
+// Chapter 04 item 6: the article index. Every row is an accepted Story member —
+// the firehose stays invisible server-side, so the type carries the Story a row
+// is a member of rather than making it optional.
+export type ArticleIndexItem = ArticleSummary & {
+  publisherLeaning: LeaningRating | null;
+  story: { id: string; slug: string; title: string };
+};
+
+export type ArticleListParams = {
+  page?: number;
+  pageSize?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: "publishedAt:asc" | "publishedAt:desc";
+  leaning?: LeaningBand;
+  publisher?: string;
+  textMode?: AnalysisTextMode;
+};
+
+export function getArticles(params: ArticleListParams = {}): Promise<ListEnvelope<ArticleIndexItem>> {
+  return getJson(`/api/v1/articles${toQueryString(params)}`, "Could not load Articles");
+}
+
+// The typeahead behind the Publisher filter on /stories and /articles: at most
+// ten names with accepted coverage, so a corpus of ~4,540 publisher rows is
+// narrowed by typing rather than scrolled through.
+export type PublisherSuggestion = {
+  id: string;
+  name: string;
+  domain: string;
+  acceptedArticleCount: number;
+  leaning: LeaningRating | null;
+};
+
+export function getPublishers(q: string): Promise<{ items: PublisherSuggestion[] }> {
+  return getJson(`/api/v1/publishers${toQueryString({ q })}`, "Could not load publishers");
 }
 
 export function getArticle(id: string): Promise<ArticleDetail> {
@@ -667,10 +736,15 @@ export type BriefSummary = {
   articleCapacityLimit: number;
   coverImageKey: string | null;
   coverImageUrl: string | null;
-  // #55: the GenerationRun this Brief froze, or null for one assembled by hand. The
+  // Chapter 04 item 5: the Story this Brief is built on. A summary on the index;
+  // the record serves the full public Story shape /stories/:id does.
+  story: { id: string; slug: string; title: string };
+  // #55: the GenerationRun this Brief froze, or null for one kept without one. The
   // claims themselves come with the record, not with a summary.
   generationRunId: string | null;
   ownerId: string;
+  // The frozen generation's evidence rows (0 without one) — what the mandated
+  // articleCapacityLimit now caps.
   articleCount: number;
   createdAt: string;
   updatedAt: string;
@@ -678,7 +752,7 @@ export type BriefSummary = {
 
 // The saved analysis arrives whole with the Brief: the same frozen claims, evidence
 // and citations Story detail renders, read back from the run the Brief pins (#55).
-export type BriefDetail = BriefSummary & { articles: ArticleSummary[]; analysis: Analysis | null };
+export type BriefDetail = BriefSummary & { story: StorySummary; analysis: Analysis | null };
 
 export type BriefSortField = "createdAt" | "updatedAt" | "title";
 
@@ -695,6 +769,10 @@ export type BriefInput = {
   title: string;
   note?: string | null;
   category: StoryCategory;
+  // The Story the Brief is built on. Required on create (or derived from
+  // generationRunId when saving an analysis); refused on update — the backend
+  // words the refusal "A Brief's Story is fixed when it is made".
+  storyId?: string;
   articleCapacityLimit?: number;
   generationRunId?: string | null;
 };
@@ -740,14 +818,6 @@ export function updateBrief(id: string, input: Partial<BriefInput>): Promise<Bri
 
 export function deleteBrief(id: string): Promise<void> {
   return sendJson("DELETE", `/api/v1/briefs/${id}`, undefined, "Could not delete this Brief");
-}
-
-export function attachArticleToBrief(briefId: string, articleId: string): Promise<ArticleSummary> {
-  return sendJson("POST", `/api/v1/briefs/${briefId}/articles`, { articleId }, "Could not attach this Article");
-}
-
-export function detachArticleFromBrief(briefId: string, articleId: string): Promise<void> {
-  return sendJson("DELETE", `/api/v1/briefs/${briefId}/articles/${articleId}`, undefined, "Could not remove this Article");
 }
 
 // The set the upload endpoint accepts, spelled once for the two file inputs that
@@ -1198,6 +1268,7 @@ export type FlashcardCitation = {
   articleId: string;
   title: string;
   publisherName: string;
+  publishedAt: string;
 };
 
 export type Flashcard = {

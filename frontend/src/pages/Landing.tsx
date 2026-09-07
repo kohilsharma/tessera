@@ -130,8 +130,8 @@ export default function Landing() {
         <p className={styles.sample}>
           Every displayed claim carries chips like these, and each one opens the reporting under it:
           <span className={styles.chips}>
-            <CitationChip evidenceId="A1" publisher="Reuters" href="/login" />
-            <CitationChip evidenceId="A2" publisher="BBC News" href="/login" />
+            <CitationChip evidenceId="A1" publisher="Reuters" publishedAt="2026-09-04T08:00:00Z" href="/login" />
+            <CitationChip evidenceId="A2" publisher="BBC News" publishedAt="2026-09-03T17:30:00Z" href="/login" />
           </span>
         </p>
       </section>

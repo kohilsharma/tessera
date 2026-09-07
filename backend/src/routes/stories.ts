@@ -11,11 +11,13 @@ import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireRole } from "../middleware/requireRole";
 import { toPublicArticle } from "../lib/articleView";
-import { paginate, parseListQuery, toEnvelope } from "../lib/listQuery";
+import { paginate, parseListQuery, parseReaderFilters, toEnvelope } from "../lib/listQuery";
 import { ACCEPTED_ASSIGNMENT, acceptedMembership } from "../lib/storyMembership";
+import { LEANINGS_BY_BAND } from "../lib/publisherLeaning";
 import { isUuid } from "../lib/uuid";
 import { buildTimeline, toTimelineEvents } from "../timeline/buildTimeline";
 import { buildCoverageSpectrum, type CoverageSpectrum } from "../lib/coverageSpectrum";
+import { toPublicStory } from "../lib/storyView";
 import { loadStoryMarket } from "../market/storyMarket";
 import { generateMarketRead } from "../market/marketRead";
 import { evidenceFromArticles, freezeEvidence } from "../generation/evidence";
@@ -25,23 +27,6 @@ export const storiesRouter = Router();
 
 function storyRepo() {
   return AppDataSource.getRepository(Story);
-}
-
-function toPublicStory(story: Story, articleCount: number, coverageSpectrum: CoverageSpectrum) {
-  return {
-    id: story.id,
-    slug: story.slug,
-    title: story.title,
-    summary: story.summary,
-    category: story.category,
-    firstSeenAt: story.firstSeenAt,
-    lastSeenAt: story.lastSeenAt,
-    // When membership last changed, beside firstSeenAt (when coverage began):
-    // two clocks that mean different things, so a reader can find what is new.
-    lastUpdatedAt: story.lastUpdatedAt,
-    articleCount,
-    coverageSpectrum,
-  };
 }
 
 storiesRouter.get(
@@ -60,6 +45,23 @@ storiesRouter.get(
       return;
     }
     const { page, pageSize, sortBy, sortDir, category, dateFrom, dateTo } = parsed.value;
+    const reader = parseReaderFilters(req.query as Record<string, unknown>);
+    if (!reader.ok) {
+      res.status(422).json({ error: reader.error });
+      return;
+    }
+    // "Stories worth opening" as a filter: has the pipeline already written an
+    // analysis of this Story? "false" inverts it, so the control can also find the
+    // ones analysis has not reached.
+    let hasAnalysis: boolean | undefined;
+    if (req.query.hasAnalysis !== undefined) {
+      if (req.query.hasAnalysis === "true" || req.query.hasAnalysis === "false") {
+        hasAnalysis = req.query.hasAnalysis === "true";
+      } else {
+        res.status(422).json({ error: "hasAnalysis must be 'true' or 'false'" });
+        return;
+      }
+    }
 
     const qb = storyRepo()
       .createQueryBuilder("story")
@@ -70,11 +72,42 @@ storiesRouter.get(
       )
       .orderBy(`story.${sortBy}`, sortDir === "asc" ? "ASC" : "DESC");
 
+    // A title fragment, for the Story picker in BriefForm (chapter 04 item 5):
+    // typing narrows the index to the Stories whose title matches. ILIKE, so the
+    // pick list needs no exact spelling, and it composes with every other filter.
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (q) qb.andWhere("story.title ILIKE :q", { q: `%${q}%` });
+
     if (category) qb.andWhere("story.category = :category", { category });
     // Both bounds test firstSeenAt — a Story is dated by when its coverage began
     // (see Story.firstSeenAt), so the range filters story starts, not overlap.
     if (dateFrom) qb.andWhere(`story."firstSeenAt" >= :dateFrom`, { dateFrom });
     if (dateTo) qb.andWhere(`story."firstSeenAt" <= :dateTo`, { dateTo });
+    // The leaning and publisher filters test the same accepted membership the
+    // count above does, through the same predicate — a Story proposed-for by a
+    // left-leaning outlet is not "covered by" one until an Admin says so.
+    if (reader.value.leaning) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM "articles" fm JOIN "publishers" fp ON fp."id" = fm."publisherId"
+                  WHERE fm."storyId" = story.id AND ${acceptedMembership("fm")}
+                    AND fp."leaning" IN (:...leanings))`,
+        { leanings: LEANINGS_BY_BAND[reader.value.leaning] },
+      );
+    }
+    if (reader.value.publisherId) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM "articles" fm
+                  WHERE fm."storyId" = story.id AND ${acceptedMembership("fm")}
+                    AND fm."publisherId" = :publisherId)`,
+        { publisherId: reader.value.publisherId },
+      );
+    }
+    if (hasAnalysis !== undefined) {
+      qb.andWhere(
+        `${hasAnalysis ? "" : "NOT"} EXISTS (SELECT 1 FROM "generation_runs" gr
+                  WHERE gr."storyId" = story.id AND gr."status" = 'completed')`,
+      );
+    }
 
     const { items, total } = await paginate(qb, page, pageSize);
     const withCount = items as (Story & { articleCount?: number })[];
@@ -141,6 +174,7 @@ storiesRouter.post(
         publisherName: row.publisherName,
         title: row.title,
         excerpt: row.analysisText.slice(0, MARKET_READ_EXCERPT_CHARS),
+        publishedAt: row.publishedAt,
       })),
       markets: market.market.map(({ entity, quote, indicators }) => ({
         ticker: entity.ticker,

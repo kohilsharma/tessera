@@ -6,7 +6,6 @@ import { User, USER_ROLES, UserRole } from "./entities/User";
 import { Publisher } from "./entities/Publisher";
 import { Story } from "./entities/Story";
 import { Article } from "./entities/Article";
-import { BriefArticle } from "./entities/BriefArticle";
 import { IngestionConnector } from "./entities/IngestionConnector";
 import { DEFAULT_ARTICLE_CAPACITY_LIMIT, IntelligenceBrief } from "./entities/IntelligenceBrief";
 import type { StoryCategory } from "./entities/Story";
@@ -193,8 +192,10 @@ async function seedConnectors(): Promise<void> {
   }
 }
 
-// #23: the Phase-1 exit criterion needs at least one owned Brief with Articles
-// already attached, not just an empty shell a demoer has to fill in live.
+// #23: the Phase-1 exit criterion needs at least one owned Brief, not just an
+// empty shell a demoer has to fill in live. Since chapter 04 item 5 the shape is
+// one Story plus whatever generation it froze; the seed holds no run, which is
+// the honest state of a database nobody has analysed in yet.
 const SEED_BRIEF_TITLE = "AI Accelerator Supply Chain Watch";
 const SEED_BRIEF_STORY_SLUG = "advanced-packaging-capacity-race";
 const SEED_BRIEF_CATEGORY: StoryCategory = "technology";
@@ -211,9 +212,8 @@ async function attachCoverImage(briefId: string): Promise<void> {
 
 async function seedBrief(): Promise<void> {
   const briefs = AppDataSource.getRepository(IntelligenceBrief);
-  const briefArticles = AppDataSource.getRepository(BriefArticle);
   const users = AppDataSource.getRepository(User);
-  const articles = AppDataSource.getRepository(Article);
+  const stories = AppDataSource.getRepository(Story);
 
   const existing = await briefs.findOne({ where: { title: SEED_BRIEF_TITLE } });
   if (existing) {
@@ -227,10 +227,7 @@ async function seedBrief(): Promise<void> {
   }
 
   const owner = await users.findOneOrFail({ where: { email: seedEmail("student") } });
-  const storyArticles = await articles.find({
-    where: { story: { slug: SEED_BRIEF_STORY_SLUG } },
-    relations: { story: true },
-  });
+  const story = await stories.findOneByOrFail({ slug: SEED_BRIEF_STORY_SLUG });
 
   const brief = await briefs.save({
     title: SEED_BRIEF_TITLE,
@@ -238,18 +235,12 @@ async function seedBrief(): Promise<void> {
     category: SEED_BRIEF_CATEGORY,
     articleCapacityLimit: DEFAULT_ARTICLE_CAPACITY_LIMIT,
     ownerId: owner.id,
+    storyId: story.id,
   });
-  // routes/briefs.ts refuses an attach past articleCapacityLimit; seeding writes
-  // BriefArticle rows directly, so it has to honour the same cap itself rather
-  // than hand the demo a Brief the API would never have let anyone build.
-  const attached = storyArticles.slice(0, DEFAULT_ARTICLE_CAPACITY_LIMIT);
-  for (const article of attached) {
-    await briefArticles.save({ briefId: brief.id, articleId: article.id });
-  }
 
   await attachCoverImage(brief.id);
 
-  console.log(`+ brief "${SEED_BRIEF_TITLE}" (${attached.length} articles, cover image)`);
+  console.log(`+ brief "${SEED_BRIEF_TITLE}" (on story "${story.title}", cover image)`);
 }
 
 // #85 / ADR-0035. AllSides' ratings resolve onto whatever Publishers the database

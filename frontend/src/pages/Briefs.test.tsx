@@ -13,6 +13,9 @@ const brief = {
   coverImageKey: null,
   coverImageUrl: null,
   ownerId: "u1",
+  // Chapter 04 item 5: a Brief is one Story plus the generation it froze, so
+  // the index row names the Story it is built on.
+  story: { id: "s1", slug: "semiconductor-alliance", title: "Semiconductor alliance moves to fabrication" },
   articleCount: 3,
   createdAt: "2026-01-02T00:00:00Z",
   updatedAt: "2026-01-02T00:00:00Z",
@@ -68,7 +71,7 @@ describe("Briefs list — UI states", () => {
     expect(await screen.findByRole("link", { name: "Supply chain watch" })).toBeInTheDocument();
   });
 
-  it("renders the populated state with each Brief's capacity", async () => {
+  it("renders the populated state with each Brief's Story and evidence capacity", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([brief])));
 
     renderWithProviders(<Briefs />);
@@ -76,7 +79,10 @@ describe("Briefs list — UI states", () => {
     const entry = await screen.findByRole("listitem");
     expect(within(entry).getByRole("link", { name: "Supply chain watch" })).toHaveAttribute("href", "/briefs/b1");
     expect(within(entry).getByText("technology")).toBeInTheDocument();
-    expect(within(entry).getByText("3/20 articles")).toBeInTheDocument();
+    expect(within(entry).getByText("Semiconductor alliance moves to fabrication")).toBeInTheDocument();
+    // The capacity counts evidence rows of the frozen generation now, and the
+    // row says so rather than saying "articles".
+    expect(within(entry).getByText("3/20 evidence rows")).toBeInTheDocument();
   });
 });
 

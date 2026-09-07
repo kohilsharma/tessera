@@ -6,6 +6,7 @@ import { createApp } from "../src/app";
 import { AppDataSource } from "../src/data-source";
 import { User } from "../src/entities/User";
 import { IntelligenceBrief } from "../src/entities/IntelligenceBrief";
+import { Story } from "../src/entities/Story";
 import { Flashcard } from "../src/entities/Flashcard";
 import { WatchlistItem } from "../src/entities/WatchlistItem";
 import { signToken } from "../src/auth/jwt";
@@ -463,7 +464,18 @@ describe("Account deletion", () => {
     const briefs = AppDataSource.getRepository(IntelligenceBrief);
     const flashcards = AppDataSource.getRepository(Flashcard);
     const watchlist = AppDataSource.getRepository(WatchlistItem);
-    await briefs.save({ title: "Owned brief", category: "technology", ownerId: user.id });
+    // A Brief is one Story plus the generation it froze (chapter 04), so the owned
+    // row needs a Story to stand on. The Story outlives the account: only the
+    // Brief is the user's.
+    const story = await AppDataSource.getRepository(Story).save({
+      slug: "self-delete-brief-story",
+      title: "A Story to own a Brief on",
+      summary: null,
+      category: "technology",
+      firstSeenAt: new Date("2026-01-02T00:00:00Z"),
+      lastSeenAt: new Date("2026-01-02T00:00:00Z"),
+    });
+    await briefs.save({ title: "Owned brief", category: "technology", ownerId: user.id, storyId: story.id });
     await flashcards.save({ ownerId: user.id, question: "Who owns this card?", dueAt: new Date() });
     await watchlist.save({ ownerId: user.id, kind: "ticker", value: "NVDA" });
     const token = signToken({ sub: user.id, role: user.role });

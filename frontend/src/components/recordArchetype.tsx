@@ -37,7 +37,7 @@ export function RecordMasthead({
   dek,
   plate,
   owned = false,
-  ledger,
+  ledger = [],
 }: {
   folio: string;
   back: { to: string; label: string };
@@ -45,7 +45,10 @@ export function RecordMasthead({
   dek?: ReactNode;
   plate?: ReactNode;
   owned?: boolean;
-  ledger: { term: string; value: ReactNode }[];
+  // Optional since chapter 04: the pages whose rail carries the ledger facts
+  // (Brief detail, Story detail) pass none, and an empty mast ledger renders
+  // nothing rather than a bare rule.
+  ledger?: { term: string; value: ReactNode }[];
 }) {
   return (
     <section className={owned ? "record-mast record-mast--owned" : "record-mast"}>
@@ -64,14 +67,16 @@ export function RecordMasthead({
         </div>
         {plate}
       </div>
-      <dl className="record-ledger">
-        {ledger.map(({ term, value }) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {ledger.length > 0 && (
+        <dl className="record-ledger">
+          {ledger.map(({ term, value }) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
@@ -84,10 +89,22 @@ export function RecordMasthead({
 // record now carries three of these — its analysis, its timeline (#64) and its
 // Articles — and three unnamed runs of rows is one undifferentiated page to a
 // screen-reader user.
-export function RecordSection({ heading, children }: { heading: string; children: ReactNode }) {
+//
+// `id` names the section's anchor where a fact elsewhere on the page points at it —
+// the rail ledger's Coverage row links to the Coverage section it counts (chapter
+// 04 item 8), so a number that reads as a way in is one.
+export function RecordSection({
+  id,
+  heading,
+  children,
+}: {
+  id?: string;
+  heading: string;
+  children: ReactNode;
+}) {
   const headingId = useId();
   return (
-    <section className="record-section" aria-labelledby={headingId}>
+    <section id={id} className="record-section" aria-labelledby={headingId}>
       <h2 id={headingId}>{heading}</h2>
       {children}
     </section>

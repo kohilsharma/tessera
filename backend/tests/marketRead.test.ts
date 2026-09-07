@@ -7,8 +7,8 @@ import { fakeRedis } from "./fakeCache";
 const input: MarketReadInput = {
   storyId: "story-1",
   reporting: [
-    { evidenceId: "A1", articleId: "article-1", publisherName: "Northwind Ledger", title: "Licence change reported", excerpt: "The company changed its licence terms." },
-    { evidenceId: "A2", articleId: "article-2", publisherName: "Harbour Dispatch", title: "Approval remains pending", excerpt: "Officials said the approval remains pending." },
+    { evidenceId: "A1", articleId: "article-1", publisherName: "Northwind Ledger", title: "Licence change reported", excerpt: "The company changed its licence terms.", publishedAt: new Date("2026-01-04T00:00:00Z") },
+    { evidenceId: "A2", articleId: "article-2", publisherName: "Harbour Dispatch", title: "Approval remains pending", excerpt: "Officials said the approval remains pending.", publishedAt: new Date("2026-01-06T00:00:00Z") },
   ],
   markets: [
     { ticker: "NWD", canonicalName: "Northwind", price: 104.4, change: 1.2, changePercent: 1.16, sma50: 100, rsi14: 61, volatility: 24.4 },

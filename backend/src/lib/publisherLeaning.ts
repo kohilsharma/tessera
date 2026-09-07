@@ -94,6 +94,19 @@ export function leaningBandFor(leaning: PublisherLeaning): LeaningBand {
   return LEANING_BANDS[leaning];
 }
 
+// The inverse of LEANING_BANDS, derived rather than retyped, for the list filters
+// that run *backwards* along the axis: /stories and /articles narrow on a band, so
+// they need the ratings that collapse into it as a SQL `IN` list. One source of
+// the mapping, read in whichever direction the question runs.
+export const LEANINGS_BY_BAND: Record<LeaningBand, PublisherLeaning[]> = {
+  left: [],
+  centre: [],
+  right: [],
+};
+for (const [leaning, band] of Object.entries(LEANING_BANDS) as [PublisherLeaning, LeaningBand][]) {
+  LEANINGS_BY_BAND[band].push(leaning);
+}
+
 export type SourcedLeaning = { leaning: PublisherLeaning; leaningSource: LeaningSourceKey };
 
 // The only writer of a leaning. A Publisher's domain is `publisherDomain()`'s
