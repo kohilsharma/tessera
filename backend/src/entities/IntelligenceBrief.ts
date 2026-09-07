@@ -50,7 +50,7 @@ export class IntelligenceBrief {
   @Column({ type: "uuid", nullable: true })
   generationRunId!: string | null;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { onDelete: "CASCADE" })
   @JoinColumn({ name: "ownerId" })
   owner!: User;
 

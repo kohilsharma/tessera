@@ -9,6 +9,7 @@ import { requireAuth } from "../middleware/requireAuth";
 import { requireRole } from "../middleware/requireRole";
 import { isPgError, PG_UNIQUE_VIOLATION } from "../lib/pgError";
 import { isUuid } from "../lib/uuid";
+import { LAST_ADMIN_REFUSAL, wouldStrandTheInstall } from "../lib/lastAdminGuard";
 import { parsePositiveInt, toEnvelope } from "../lib/listQuery";
 
 export const authRouter = Router();
@@ -126,10 +127,49 @@ authRouter.patch(
       res.status(404).json({ error: "User not found" });
       return;
     }
+    if (
+      await wouldStrandTheInstall(user, {
+        role: hasRole ? (body.role as UserRole) : undefined,
+        active: hasActive ? body.active : undefined,
+      })
+    ) {
+      res.status(409).json({ error: LAST_ADMIN_REFUSAL });
+      return;
+    }
     if (hasRole) user.role = body.role as UserRole;
     if (hasActive) user.active = body.active;
     await userRepo().save(user);
     res.json(toAdminUser(user));
+  }),
+);
+
+// The admin's hard delete. Self-deletion is refused here rather than allowed
+// with a password prompt, so the password check on DELETE /auth/me cannot be
+// bypassed by reaching for the admin route instead.
+authRouter.delete(
+  `${adminUsersPath}/:id`,
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (req.params.id === req.user!.id) {
+      res.status(422).json({ error: "Delete your own account from Account settings, where your password is checked" });
+      return;
+    }
+    const user = await userRepo().findOneBy({ id: req.params.id });
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (await wouldStrandTheInstall(user, { deleted: true })) {
+      res.status(409).json({ error: LAST_ADMIN_REFUSAL });
+      return;
+    }
+    await userRepo().remove(user);
+    res.status(204).end();
   }),
 );
 
@@ -211,30 +251,102 @@ authRouter.get("/auth/me", requireAuth, (req, res) => {
   res.json(toPublicUser(req.user!));
 });
 
-// The one thing a reader may change about their own account: which of the two
-// modes of their Role Theme they see (#75). The Role Theme itself follows the
-// role, so a body naming either is refused rather than ignored: `role` is the
-// only privileged field on this row, and a silent drop would leave a caller
-// believing it took.
+// The reader's account, editable in place: the half of the Role Theme they
+// control (#75), their email, and their password. `role` and `theme` are still
+// refused rather than ignored — `role` is the only privileged field on this
+// row, and a silent drop would leave a caller believing it took.
 authRouter.patch(
   "/auth/me",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const { colorMode, role, theme } = req.body ?? {};
+    const { colorMode, role, theme, email, currentPassword, newPassword } = req.body ?? {};
 
     if (role !== undefined || theme !== undefined) {
       res.status(422).json({ error: "Your role sets your Role Theme; neither can be changed here" });
       return;
     }
-    if (!COLOR_MODES.includes(colorMode)) {
+    if (email !== undefined && (typeof email !== "string" || !EMAIL_RE.test(email))) {
+      res.status(422).json({ error: "A valid email is required" });
+      return;
+    }
+    if (newPassword !== undefined && currentPassword === undefined) {
+      res.status(422).json({ error: "Changing your password requires your current one" });
+      return;
+    }
+    if (newPassword !== undefined && (typeof newPassword !== "string" || newPassword.length < MIN_PASSWORD_LENGTH)) {
+      res.status(422).json({ error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+      return;
+    }
+    if (currentPassword !== undefined && typeof currentPassword !== "string") {
+      res.status(422).json({ error: "Current password must be a string" });
+      return;
+    }
+    if (colorMode !== undefined && !COLOR_MODES.includes(colorMode)) {
       res.status(422).json({ error: `Colour mode must be one of: ${COLOR_MODES.join(", ")}` });
       return;
     }
 
     const user = req.user!;
-    user.colorMode = colorMode as ColorMode;
-    await userRepo().save(user);
+    // The password check runs before anything is written, so a wrong current
+    // password cannot leave a half-applied email change behind.
+    if (currentPassword !== undefined) {
+      const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!matches) {
+        res.status(401).json({ error: "Current password is incorrect" });
+        return;
+      }
+    }
+    if (email !== undefined) {
+      const normalized = normalizeEmail(email);
+      if (normalized !== user.email) {
+        const clash = await userRepo().findOneBy({ email: normalized });
+        if (clash) {
+          res.status(409).json({ error: "Email is already registered" });
+          return;
+        }
+        user.email = normalized;
+      }
+    }
+    if (newPassword !== undefined) user.passwordHash = await bcrypt.hash(newPassword, 10);
+    if (colorMode !== undefined) user.colorMode = colorMode as ColorMode;
+
+    try {
+      await userRepo().save(user);
+    } catch (err) {
+      // The pre-check answers the common case; the UNIQUE constraint remains
+      // the real guard when two renames race, so translate it rather than 500.
+      if (!isPgError(err, PG_UNIQUE_VIOLATION)) throw err;
+      res.status(409).json({ error: "Email is already registered" });
+      return;
+    }
 
     res.json(toPublicUser(user));
+  }),
+);
+
+// Deleting your own account asks for your current password, so a borrowed
+// browser tab cannot do it. Everything owned cascades at the database (briefs,
+// flashcards and their reviews and citations, watchlist rows); shared records
+// — analyses, prompt versions — only lose their attribution.
+authRouter.delete(
+  "/auth/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { currentPassword } = req.body ?? {};
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      res.status(422).json({ error: "Your current password is required to delete your account" });
+      return;
+    }
+    const user = req.user!;
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      res.status(401).json({ error: "Current password is incorrect" });
+      return;
+    }
+    if (await wouldStrandTheInstall(user, { deleted: true })) {
+      res.status(409).json({ error: LAST_ADMIN_REFUSAL });
+      return;
+    }
+    await userRepo().remove(user);
+    res.status(204).end();
   }),
 );

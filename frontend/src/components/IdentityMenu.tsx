@@ -31,6 +31,9 @@ export default function IdentityMenu() {
         <span className="role-tag">{data.role}</span>
       </summary>
       <div className="identity-panel">
+        {/* First, because it is where the wordmark already goes: the dashboard
+            was reachable only by clicking the logo, which nobody discovers. */}
+        <Link to="/dashboard">Dashboard</Link>
         <Link to="/account">Account</Link>
         <button type="button" onClick={onLogout}>
           Sign out

@@ -9,7 +9,7 @@ export class WatchlistItem {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { onDelete: "CASCADE" })
   @JoinColumn({ name: "ownerId" })
   owner!: User;
 

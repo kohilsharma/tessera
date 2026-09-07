@@ -21,6 +21,7 @@ import { SEED_GRAPH_ARTICLES } from "./seedData/graph";
 import { LocalDiskFileStorageProvider } from "./storage/LocalDiskFileStorageProvider";
 import { invalidateComparableStoriesCache } from "./generation/evidence";
 import { leaningFor } from "./lib/publisherLeaning";
+import { closeCache } from "./lib/cache";
 import { applyCuratedTickers } from "./market/tickers";
 import { runEntityResolution } from "./graph/runEntityResolution";
 
@@ -384,6 +385,9 @@ async function main(): Promise<void> {
   await AppDataSource.initialize();
   await seedAll();
   console.log(`\nDemo login password for all seeded users: ${SEED_PASSWORD}`);
+  // The cache client is lazily constructed and never closed on its own; an open
+  // ioredis connection holds the event loop open past the work being done.
+  await closeCache();
   await AppDataSource.destroy();
 }
 

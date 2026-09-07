@@ -234,6 +234,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .confirm-popup p { max-width: none; margin: 0 0 13px; line-height: 1.55; }
 .confirm-popup p:last-of-type { margin-bottom: 0; }
 .confirm-consequence { color: var(--quiet-ink); font-size: .88rem; }
+/* The typed confirmation's box: the form field's own treatment, so the dialog's
+   one input is not a second invention. An email is long, so it takes the width
+   and breaks nowhere. */
+.confirm-popup .confirm-type { display: block; width: 100%; border: 1px solid var(--quiet-ink); background: var(--stock-paper); padding: 10px 12px; color: var(--bureau-ink); font: 400 .92rem var(--font-ui); margin: 0 0 13px; }
+.confirm-popup .confirm-type:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 13px 16px; margin-top: 24px; }
 .confirm-actions button { border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); padding: 9px 15px; font-size: .78rem; font-weight: 650; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
 .confirm-actions button:hover:not(:disabled) { background: var(--bureau-ink); color: var(--stock-paper); }
@@ -855,6 +860,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    is no sentence on either of these pages. */
 .stated-page .record-note { margin-top: 26px; }
 .stated-page .record-note dd { max-width: none; font: 500 .82rem/1.5 var(--font-mono); }
+/* The account page's small forms: each changes one fact of the register above
+   it, so they take the form field's own treatment at the stated page's rhythm
+   rather than a full form sheet — there is nothing here a sheet would hold
+   together. The danger zone gets the extra air a reader needs to read past it. */
+.account-form { margin-top: 28px; }
+.account-form .record-actions, .account-danger .record-actions { margin-top: 16px; }
+.account-danger { margin-top: 56px; }
 
 /* ============================================================
    STUDY — a playful, bounded Student workspace: one recall card

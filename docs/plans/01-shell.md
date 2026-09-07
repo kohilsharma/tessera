@@ -14,7 +14,7 @@ Reserved migration timestamp: `1755775000000`.
 
 ## 1. Make the navbar role-aware
 
-- [ ] Nav links branch on the signed-in role, and Timeline is dropped as a destination.
+- [x] Nav links branch on the signed-in role, and Timeline is dropped as a destination.
 
 `frontend/src/components/AppShell.tsx` holds a flat `NAV_LINKS` const with six entries
 (Stories, Search, Timeline, Graph, My Briefs, Flashcards) and no role branching
@@ -47,7 +47,7 @@ link set, including that an investor sees no Flashcards link.
 
 ## 2. Put Dashboard in the identity menu
 
-- [ ] The profile panel offers Dashboard, Account and Sign out.
+- [x] The profile panel offers Dashboard, Account and Sign out.
 
 `frontend/src/components/IdentityMenu.tsx` currently renders exactly two items, a link
 to `/account` and a sign-out button. The only route to a dashboard anywhere in the
@@ -62,7 +62,7 @@ pointing there as well; a logo going home is conventional and costs nothing.
 
 ## 3. Let a user edit their own account
 
-- [ ] Email and password are changeable from `/account`.
+- [x] Email and password are changeable from `/account`.
 
 `PATCH /auth/me` in `backend/src/routes/auth.ts` accepts `colorMode` and rejects
 everything else with a 422. There is no path to change an email or a password, which is
@@ -100,7 +100,7 @@ that a `role` in the body is still refused.
 
 ## 4. Guard the last active admin
 
-- [ ] Nobody can deactivate or delete the last active admin, including themselves.
+- [x] Nobody can deactivate or delete the last active admin, including themselves.
 
 This is the bug that locked the install out. `PATCH /admin/users/:id` in
 `backend/src/routes/auth.ts` validates field types and nothing else. There is no
@@ -129,7 +129,7 @@ paths refuse. Then a second test with two admins asserting all three succeed.
 
 ## 5. Account deletion
 
-- [ ] A user can delete their own account, an admin can delete any account, everything
+- [x] A user can delete their own account, an admin can delete any account, everything
       owned goes with it, and it is confirmed by typing the email.
 
 There is no delete endpoint anywhere today, and `AdminUsers.tsx` states "there is no
@@ -173,7 +173,7 @@ on a constraint.
 
 ## 6. Confirm destructive admin actions
 
-- [ ] Role change and deactivate ask once before firing.
+- [x] Role change and deactivate ask once before firing.
 
 `frontend/src/pages/AdminUsers.tsx` fires `update.mutate({ role })` directly from the
 select's `onChange`, so a mis-click changes somebody's role with no confirmation, and
@@ -193,7 +193,7 @@ select still shows the original role.
 
 ## 7. One pagination control, page size 20
 
-- [ ] Every list over 20 items paginates, using one shared component.
+- [x] Every list over 20 items paginates, using one shared component.
 
 The backend already has `DEFAULT_PAGE_SIZE = 10` and `MAX_PAGE_SIZE = 50` in
 `backend/src/lib/listQuery.ts`, and `/stories`, `/search`, `/briefs`, `/study`,
@@ -230,7 +230,7 @@ of the extracted control on its own.
 
 ## 8. Make `npm run seed` exit
 
-- [ ] The seed process terminates when it finishes.
+- [x] The seed process terminates when it finishes.
 
 `main()` in `backend/src/seed.ts` does call `AppDataSource.destroy()`, so Postgres is
 not what is holding the process open. The culprit is Redis: `seedAll()` ends with

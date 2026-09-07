@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cacheDelete, cacheGet, cacheSet, setCacheClientForTests, type CacheClient } from "../src/lib/cache";
+import { cacheDelete, cacheGet, cacheSet, closeCache, setCacheClientForTests, type CacheClient } from "../src/lib/cache";
 import { AppDataSource } from "../src/data-source";
 import { comparableStories, invalidateComparableStoriesCache } from "../src/generation/evidence";
 import { fakeRedis } from "./fakeCache";
@@ -36,6 +36,14 @@ describe("Redis cache seam", () => {
     await expect(cacheGet("key")).resolves.toBeNull();
     await expect(cacheSet("key", { answer: 42 }, 30)).resolves.toBeUndefined();
     await expect(cacheDelete("key")).resolves.toBeUndefined();
+  });
+
+  // The teardown a short-lived script (seed) calls after its work: quitting a
+  // client that was never constructed must be a no-op, and calling it twice
+  // must not throw, so callers never have to track whether one existed.
+  it("closes without complaint when no client was ever constructed", async () => {
+    await expect(closeCache()).resolves.toBeUndefined();
+    await expect(closeCache()).resolves.toBeUndefined();
   });
 
   it("serves comparable Stories from Redis after the first computation", async () => {

@@ -134,6 +134,23 @@ export function updateColorMode(colorMode: ColorMode): Promise<User> {
   return sendJson("PATCH", "/api/v1/auth/me", { colorMode }, "Could not save your appearance");
 }
 
+// The other two halves of the same endpoint. Separate functions rather than one
+// "updateAccount", because they are separate forms with separate errors — a
+// refused password change must not read as a refused email change.
+export function updateEmail(email: string): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { email }, "Could not save your email");
+}
+
+export function updatePassword(currentPassword: string, newPassword: string): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { currentPassword, newPassword }, "Could not change your password");
+}
+
+// Ends the session on success: the token the deletion just orphaned must not
+// survive in localStorage, and the theme must fall back to the signed-out one.
+export function deleteAccount(currentPassword: string): Promise<void> {
+  return sendJson("DELETE", "/api/v1/auth/me", { currentPassword }, "Could not delete your account").then(logout);
+}
+
 // ADR-0004: distinct shapes per role, not one endpoint with a lens flag — mirrors
 // backend/src/routes/dashboard.ts.
 // Named *DashboardData, not *Dashboard: the components of that name live in
@@ -376,6 +393,10 @@ export function getAdminUser(id: string): Promise<AdminUser | null> {
 
 export function updateAdminUser(id: string, input: Partial<Pick<AdminUser, "role" | "active">>): Promise<AdminUser> {
   return sendJson("PATCH", `/api/v1/admin/users/${id}`, input, "Could not update this user");
+}
+
+export function deleteAdminUser(id: string): Promise<void> {
+  return sendJson("DELETE", `/api/v1/admin/users/${id}`, undefined, "Could not delete this account");
 }
 
 // Keyed exactly as the three dashboard pages key their own query, so what login

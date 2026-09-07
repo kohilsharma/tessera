@@ -5,6 +5,9 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { AppDataSource } from "../src/data-source";
 import { User } from "../src/entities/User";
+import { IntelligenceBrief } from "../src/entities/IntelligenceBrief";
+import { Flashcard } from "../src/entities/Flashcard";
+import { WatchlistItem } from "../src/entities/WatchlistItem";
 import { signToken } from "../src/auth/jwt";
 import { setupTestDb } from "./setupTestDb";
 
@@ -279,15 +282,17 @@ describe("PATCH /api/v1/auth/me", () => {
   });
 });
 
-describe("Admin user management", () => {
-  async function createUser(email: string, role: "student" | "investor" | "admin" = "student") {
-    return AppDataSource.getRepository(User).save({
-      email,
-      passwordHash: await bcrypt.hash("correct-horse", 4),
-      role,
-    });
-  }
+// Shared by the admin-management, deletion and guard describes: a row saved
+// straight through the repository, at a cost bcrypt can live with in tests.
+async function createUser(email: string, role: "student" | "investor" | "admin" = "student") {
+  return AppDataSource.getRepository(User).save({
+    email,
+    passwordHash: await bcrypt.hash("correct-horse", 4),
+    role,
+  });
+}
 
+describe("Admin user management", () => {
   async function adminToken() {
     const admin = await createUser(`admin-${Date.now()}-${Math.random()}@example.com`, "admin");
     return signToken({ sub: admin.id, role: admin.role });
@@ -350,11 +355,207 @@ describe("Admin user management", () => {
     expect((await request(app()).post("/api/v1/auth/login").send({ email: target.email, password: "correct-horse" })).status).toBe(200);
   });
 
-  it("refuses malformed updates and has no hard-delete path", async () => {
+  it("refuses malformed updates", async () => {
     const admin = await adminToken();
     const target = await createUser("invalid-target@example.com");
     expect((await request(app()).patch(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${admin}`).send({ role: "nope" })).status).toBe(422);
     expect((await request(app()).patch(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${admin}`).send({ active: "no" })).status).toBe(422);
-    expect((await request(app()).delete(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${admin}`)).status).toBe(404);
+  });
+});
+
+describe("PATCH /api/v1/auth/me — email and password", () => {
+  async function accountFor(email: string) {
+    const res = await request(app())
+      .post("/api/v1/auth/register")
+      .send({ email, password: "correct-horse" });
+    return res.body.token as string;
+  }
+
+  it("changes the email, normalized to lowercase, and reads it back", async () => {
+    const token = await accountFor("rename@example.com");
+
+    const patched = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ email: "Renamed@Example.com" });
+
+    expect(patched.status).toBe(200);
+    expect(patched.body.email).toBe("renamed@example.com");
+    const me = await request(app()).get("/api/v1/auth/me").set("Authorization", `Bearer ${token}`);
+    expect(me.body.email).toBe("renamed@example.com");
+    // The old address no longer logs in; the new one does. The token still
+    // works, because it carries sub and role and neither changed.
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "rename@example.com", password: "correct-horse" })).status).toBe(401);
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "renamed@example.com", password: "correct-horse" })).status).toBe(200);
+  });
+
+  it("answers an email collision with 409, not a constraint 500", async () => {
+    const token = await accountFor("rename-clash@example.com");
+    await request(app())
+      .post("/api/v1/auth/register")
+      .send({ email: "rename-taken@example.com", password: "correct-horse" });
+
+    const res = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ email: "rename-taken@example.com" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("Email is already registered");
+  });
+
+  it("rejects a malformed email with 422", async () => {
+    const token = await accountFor("rename-bad@example.com");
+    expect((await request(app()).patch("/api/v1/auth/me").set("Authorization", `Bearer ${token}`).send({ email: "not-an-email" })).status).toBe(422);
+  });
+
+  it("changes the password when the current one verifies, and only then", async () => {
+    const token = await accountFor("repass@example.com");
+
+    const res = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "correct-horse", newPassword: "a-better-horse" });
+
+    expect(res.status).toBe(200);
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "repass@example.com", password: "correct-horse" })).status).toBe(401);
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "repass@example.com", password: "a-better-horse" })).status).toBe(200);
+  });
+
+  it("answers a wrong current password with 401, leaving both secrets alone", async () => {
+    const token = await accountFor("repass-wrong@example.com");
+
+    const res = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "wrong-password", newPassword: "a-better-horse", email: "moved@example.com" });
+
+    expect(res.status).toBe(401);
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "repass-wrong@example.com", password: "correct-horse" })).status).toBe(200);
+    expect((await request(app()).post("/api/v1/auth/login").send({ email: "moved@example.com", password: "correct-horse" })).status).toBe(401);
+  });
+
+  it("refuses a new password sent without the current one", async () => {
+    const token = await accountFor("repass-missing@example.com");
+    const res = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ newPassword: "a-better-horse" });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toBe("Changing your password requires your current one");
+  });
+
+  it("refuses a too-short new password with 422", async () => {
+    const token = await accountFor("repass-short@example.com");
+    const res = await request(app())
+      .patch("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "correct-horse", newPassword: "short" });
+
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("Account deletion", () => {
+  it("deletes the caller's account with their password, and everything owned goes with it", async () => {
+    const user = await createUser("self-delete@example.com");
+    const briefs = AppDataSource.getRepository(IntelligenceBrief);
+    const flashcards = AppDataSource.getRepository(Flashcard);
+    const watchlist = AppDataSource.getRepository(WatchlistItem);
+    await briefs.save({ title: "Owned brief", category: "technology", ownerId: user.id });
+    await flashcards.save({ ownerId: user.id, question: "Who owns this card?", dueAt: new Date() });
+    await watchlist.save({ ownerId: user.id, kind: "ticker", value: "NVDA" });
+    const token = signToken({ sub: user.id, role: user.role });
+
+    expect((await request(app()).delete("/api/v1/auth/me").set("Authorization", `Bearer ${token}`).send({ currentPassword: "wrong-password" })).status).toBe(401);
+    expect((await request(app()).delete("/api/v1/auth/me").set("Authorization", `Bearer ${token}`).send({})).status).toBe(422);
+
+    const res = await request(app())
+      .delete("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "correct-horse" });
+
+    expect(res.status).toBe(204);
+    // All four rows gone, and nothing threw on a constraint.
+    expect(await AppDataSource.getRepository(User).count({ where: { email: "self-delete@example.com" } })).toBe(0);
+    expect(await briefs.count({ where: { ownerId: user.id } })).toBe(0);
+    expect(await flashcards.count({ where: { ownerId: user.id } })).toBe(0);
+    expect(await watchlist.count({ where: { ownerId: user.id } })).toBe(0);
+    // The token the deleted account still holds is now worthless.
+    expect((await request(app()).get("/api/v1/auth/me").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+  });
+
+  it("lets an admin delete another account, but not their own through the admin route", async () => {
+    const admin = await createUser("deleting-admin@example.com", "admin");
+    const adminTokenValue = signToken({ sub: admin.id, role: admin.role });
+    const target = await createUser("admin-deleted@example.com");
+
+    const selfRefusal = await request(app())
+      .delete(`/api/v1/admin/users/${admin.id}`)
+      .set("Authorization", `Bearer ${adminTokenValue}`);
+    expect(selfRefusal.status).toBe(422);
+
+    const res = await request(app())
+      .delete(`/api/v1/admin/users/${target.id}`)
+      .set("Authorization", `Bearer ${adminTokenValue}`);
+    expect(res.status).toBe(204);
+    expect(await AppDataSource.getRepository(User).count({ where: { email: "admin-deleted@example.com" } })).toBe(0);
+    expect((await request(app()).delete(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${adminTokenValue}`)).status).toBe(404);
+  });
+
+  it("requires an admin, and a valid id", async () => {
+    const admin = await createUser("delete-guard-admin@example.com", "admin");
+    const token = signToken({ sub: admin.id, role: admin.role });
+    const student = await createUser("delete-guard-student@example.com");
+    const studentToken = signToken({ sub: student.id, role: student.role });
+
+    expect((await request(app()).delete(`/api/v1/admin/users/${student.id}`).set("Authorization", `Bearer ${studentToken}`)).status).toBe(403);
+    expect((await request(app()).delete("/api/v1/admin/users/not-a-uuid").set("Authorization", `Bearer ${token}`)).status).toBe(404);
+  });
+});
+
+describe("The last active admin guard", () => {
+  it("refuses every path that would strand an install with one active admin", async () => {
+    // Earlier describes leave their admins behind, so the solo state is made
+    // rather than assumed: every other active admin is deactivated first.
+    await AppDataSource.getRepository(User).update({ role: "admin", active: true }, { active: false });
+    const solo = await createUser("solo-admin@example.com", "admin");
+    const token = signToken({ sub: solo.id, role: solo.role });
+
+    const demote = await request(app())
+      .patch(`/api/v1/admin/users/${solo.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ role: "student" });
+    expect(demote.status).toBe(409);
+    expect(demote.body.error).toContain("last active admin");
+
+    const deactivate = await request(app())
+      .patch(`/api/v1/admin/users/${solo.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ active: false });
+    expect(deactivate.status).toBe(409);
+
+    const selfDelete = await request(app())
+      .delete("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "correct-horse" });
+    expect(selfDelete.status).toBe(409);
+
+    // Nothing was written by any of the refusals.
+    const after = await AppDataSource.getRepository(User).findOneByOrFail({ id: solo.id });
+    expect(after).toMatchObject({ role: "admin", active: true });
+  });
+
+  it("allows all three once a second active admin exists", async () => {
+    const caller = await createUser("paired-admin@example.com", "admin");
+    const callerToken = signToken({ sub: caller.id, role: caller.role });
+    const target = await createUser("paired-target@example.com", "admin");
+    const targetToken = signToken({ sub: target.id, role: target.role });
+
+    expect((await request(app()).patch(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${callerToken}`).send({ role: "student" })).status).toBe(200);
+    expect((await request(app()).patch(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${callerToken}`).send({ role: "admin", active: false })).status).toBe(200);
+    expect((await request(app()).patch(`/api/v1/admin/users/${target.id}`).set("Authorization", `Bearer ${callerToken}`).send({ active: true })).status).toBe(200);
+    expect((await request(app()).delete("/api/v1/auth/me").set("Authorization", `Bearer ${targetToken}`).send({ currentPassword: "correct-horse" })).status).toBe(204);
   });
 });

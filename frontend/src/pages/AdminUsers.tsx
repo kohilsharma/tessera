@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ApiError, getAdminUser, getAdminUsers, updateAdminUser, USER_ROLES, type AdminUser, type UserRole } from "../api/client";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ApiError, deleteAdminUser, getAdminUser, getAdminUsers, updateAdminUser, USER_ROLES, type AdminUser, type UserRole } from "../api/client";
 import { DateStamp, Entry, EntryRegister, FilterRegister, IndexPage } from "../components/indexArchetype";
+import { ConfirmDialog } from "../components/confirmDialog";
 import { EmptyState, ErrorState, PendingState, RefusedState, RetryableError } from "../components/uiStates";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 
@@ -49,8 +51,26 @@ function AdminUserIndex() {
 
 function AdminUserDetail({ id }: { id: string }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const query = useQuery({ queryKey: ["admin-user", id], queryFn: () => getAdminUser(id) });
   const update = useMutation({ mutationFn: (input: Partial<Pick<AdminUser, "role" | "active">>) => updateAdminUser(id, input), onSuccess: (user) => queryClient.setQueryData(["admin-user", id], user) });
+  const remove = useMutation({
+    mutationFn: () => deleteAdminUser(id),
+    onSuccess: () => {
+      // The register behind this record is what changed, so it refetches; the
+      // record itself is gone and the reader goes back to the list.
+      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      navigate("/admin/users");
+    },
+  });
+  // A pending command, not a fired one: the select's onChange and both buttons
+  // open a confirmation rather than mutating, so a misclick asks before it
+  // acts. The select stays showing the stored role until the mutation succeeds
+  // — a cancelled confirm must not leave it claiming a role the user does not
+  // have.
+  const [confirmRole, setConfirmRole] = useState<UserRole | null>(null);
+  const [confirmActive, setConfirmActive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   if (query.isPending) return <main><PendingState>Loading this user…</PendingState></main>;
   if (query.isError) return <main>{query.error instanceof ApiError && query.error.status === 403 ? <RefusedState role="your role">{query.error.message}</RefusedState> : <RetryableError message={query.error.message} onRetry={() => query.refetch()} retrying={query.isFetching} />}</main>;
   const user = query.data;
@@ -60,12 +80,59 @@ function AdminUserDetail({ id }: { id: string }) {
       <RecordMasthead folio="User account" back={{ to: "/admin/users", label: "All users" }} title={user.email} dek={user.active ? "This account can authenticate." : "This account is deactivated and cannot authenticate."} ledger={[{ term: "Role", value: roleLabels[user.role] }, { term: "Status", value: user.active ? "Active" : "Deactivated" }, { term: "Created", value: <DateStamp iso={user.createdAt} withTime /> }]} />
       <RecordSection heading="Account controls">
         {update.error && (update.error instanceof ApiError && update.error.status === 403 ? <RefusedState role="Admin"><p>{update.error.message}</p></RefusedState> : <ErrorState><p>{update.error.message}</p><button type="button" onClick={() => update.variables && update.mutate(update.variables)} disabled={update.isPending}>Retry</button></ErrorState>)}
+        {update.isSuccess && confirmRole === null && !confirmActive && <p className="record-prose" role="status">Saved.</p>}
         <div className="record-actions">
-          <label className="filter-field">Role <select value={user.role} disabled={update.isPending} onChange={(e) => update.mutate({ role: e.target.value as UserRole })}>{USER_ROLES.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}</select></label>
-          <button type="button" disabled={update.isPending} onClick={() => update.mutate({ active: !user.active })}>{user.active ? "Deactivate account" : "Reactivate account"}</button>
+          <label className="filter-field">Role <select value={user.role} disabled={update.isPending} onChange={(e) => setConfirmRole(e.target.value as UserRole)}>{USER_ROLES.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}</select></label>
+          <button type="button" disabled={update.isPending} onClick={() => setConfirmActive(true)}>{user.active ? "Deactivate account" : "Reactivate account"}</button>
+          <button type="button" className="confirm-destroy" disabled={remove.isPending} onClick={() => setConfirmDelete(true)}>Delete account</button>
         </div>
-        <p className="record-prose">Deactivation is reversible. Tessera keeps the account and its owned records; there is no delete action.</p>
+        <p className="record-prose">Deactivation is reversible and keeps the account with its owned records. Deletion removes the account and everything it owns — Briefs, Flashcards, study history, watchlist.</p>
       </RecordSection>
+
+      {confirmRole !== null && (
+        <ConfirmDialog
+          open
+          title={`Change role to ${roleLabels[confirmRole]}?`}
+          confirmLabel={`Make ${roleLabels[confirmRole]}`}
+          pending={update.isPending && update.variables?.role !== undefined}
+          onConfirm={() => {
+            update.mutate({ role: confirmRole });
+            setConfirmRole(null);
+          }}
+          onCancel={() => setConfirmRole(null)}
+        >
+          The Role Theme and the surfaces this account can reach follow the role, so a demoted admin loses the Admin areas until somebody promotes them again.
+        </ConfirmDialog>
+      )}
+
+      <ConfirmDialog
+        open={confirmActive}
+        title={user.active ? "Deactivate this account?" : "Reactivate this account?"}
+        confirmLabel={user.active ? "Deactivate" : "Reactivate"}
+        pending={update.isPending && update.variables?.active !== undefined}
+        onConfirm={() => {
+          update.mutate({ active: !user.active });
+          setConfirmActive(false);
+        }}
+        onCancel={() => setConfirmActive(false)}
+      >
+        {user.active
+          ? "The account stops authenticating immediately. Its records are kept, and reactivating restores everything as it stands."
+          : "The account can authenticate again, with everything it owned still in place."}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this account"
+        confirmLabel="Delete this account"
+        pending={remove.isPending}
+        error={remove.isError ? remove.error.message : null}
+        requireTyping={user.email}
+        onConfirm={() => remove.mutate()}
+        onCancel={() => setConfirmDelete(false)}
+      >
+        Everything this account owns is deleted with it: Briefs, Flashcards and their study history, and watchlist entries. Analyses and prompt versions it triggered are kept, unattributed. There is no way back.
+      </ConfirmDialog>
     </main>
   );
 }
