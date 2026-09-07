@@ -42,7 +42,7 @@ every `DESIGN.md` edit regardless.
 
 ## 1. Build the rail
 
-- [ ] A two-column page grid exists, is shared, and behaves at every breakpoint.
+- [x] A two-column page grid exists, is shared, and behaves at every breakpoint.
 
 Today there is one container, `.page-ground { max-width: 1600px }`, and inside it every
 page is a single column capped by measure: `.record-prose` at 68ch, `.record-mast h1` at
@@ -87,7 +87,7 @@ document order after the main content.
 
 ## 2. Give index titles display type
 
-- [ ] Story and article titles on index pages carry the theme's display face.
+- [x] Story and article titles on index pages carry the theme's display face.
 
 `.entry-title` in `styles.css` is `font-size: 1.1rem` with no family override, so it
 inherits `--font-ui`. Meanwhile `.index h1` and `.record-mast h1` both use
@@ -111,7 +111,7 @@ meaningful automated check for this one; say so rather than inventing a snapshot
 
 ## 3. Build the motion vocabulary
 
-- [ ] Six named motions exist, are defined in one place, and are used everywhere.
+- [x] Six named motions exist, are defined in one place, and are used everywhere.
 
 `motion` is in `frontend/package.json` at `^13.2.0` with **zero imports anywhere in
 `src/`**. The only movement in the whole application is three CSS keyframes: the login
@@ -142,7 +142,7 @@ using `enter` renders at its final state immediately.
 
 ## 4. Route transitions
 
-- [ ] Navigating between pages animates rather than cutting.
+- [x] Navigating between pages animates rather than cutting.
 
 Wrap the route outlet in `frontend/src/App.tsx` with `AnimatePresence` and a shared
 page transition using `enter` and `exit` from item 3.
@@ -167,7 +167,7 @@ header never moves.
 
 ## 5. Rewrite `DESIGN.md` §7
 
-- [ ] The motion section describes a vocabulary rather than a prohibition.
+- [x] The motion section describes a vocabulary rather than a prohibition.
 
 §7 currently reads "**Motion carries information or it doesn't ship.** An element that
 appears should say where it came from; a list that reorders should let you follow a row.
@@ -199,7 +199,7 @@ changed.
 
 ## 6. Rewrite the citation chip
 
-- [ ] `DESIGN.md` describes a citation labelled by publisher and date.
+- [x] `DESIGN.md` describes a citation labelled by publisher and date.
 
 §8 currently specifies "**Citation chip** — mono, `A1 · Publisher`, always openable."
 §4's measurement rule names "evidence ids (`A1`)" as the first example of what mono is

@@ -2,6 +2,9 @@
 
 Date: 2026-09-03
 Status: Accepted
+Rewritten: 2026-09-08, by chapter 02 of `docs/plans/`. The Decision below is the current one; a
+note at the head of that section says exactly what changed and what did not. The Context is
+untouched — it is the measurement the rewrite rests on.
 Withdraws: the "Evidence Registration Bureau" design system — `DESIGN.md` as it stood before this
 date, and the rollout that carried it across the app in #28–#37. No ADR ever recorded that system,
 which is part of what went wrong: its rules were never argued anywhere they could be re-read.
@@ -58,6 +61,21 @@ component trees, which is a far worse trade than the austerity it replaces. The 
 palettes with their measured contrast ratios, the type scale and the component rules are in
 `DESIGN.md`; the libraries that draw them are in ADR-0030.
 
+**Motion is a vocabulary, not a prohibition** — *changed 2026-09-08, chapter 02 of `docs/plans/`*.
+The original form of this decision let Bureau's motion prohibition survive into the new
+`DESIGN.md` §7 as a duration table governed by "motion carries information or it doesn't ship": a
+rule that could only remove a candidate and never generate one, which is the exact failure the
+Context above diagnoses in Bureau. `motion` sat in `frontend/package.json` with zero imports, and
+the application's entire repertoire was three CSS keyframes. §7 now specifies six named motions —
+enter, exit, reorder, expand, press, count — in one module that wires
+`prefers-reduced-motion: reduce` once so no call site can forget it, plus route transitions that
+animate the main content without moving the header, without re-animating the rail, and without
+delaying a query. What survives of the prohibition is one narrow limit, held as a limit rather than
+a system: no ambient or decorative motion on reader surfaces, and the landing page is the exception.
+Also from that chapter, and part of this decision's typography: **index entry titles carry the
+theme's display face** at 1.35rem (a step less in Studio), where they were UI-face 1.1rem while
+every page heading was already display. No new family was added.
+
 **Deleted here** (#73): the `.design-bureau` block, `src/versions/BureauPrototype.tsx`,
 `src/versions/bureau.tsx`, the hardcoded fixtures in `src/data.ts`, and the `/design-prototype`
 route. The four bureau-only keyframes and the `evidence-morph` view-transition rules went with them,
@@ -94,3 +112,7 @@ same as having been sloppy.
   surface to get wrong, and role-conditional theming can drift into role-conditional *behaviour*,
   which is a permission model, not a palette. The token contract is the guard — same components,
   same words, same layouts; only the values change.
+- Since the 2026-09-08 rewrite, a second risk is admitted on purpose: a motion vocabulary is
+  licence, and licence drifts toward decoration. The guard is that the vocabulary is closed at six
+  and named — a page reaches for `enter` or it does not animate, and a seventh motion is a design
+  decision this ADR has to hear about, not a constant a component can quietly add.

@@ -177,7 +177,59 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    keeps its own layout untouched. The archetypes (index, record, form,
    dashboard) refine their interiors; this is only the measure and the breathing
    room they share, so no page's content meets the viewport edge. */
-.page-ground { max-width: 1600px; margin: 0 auto; padding: 38px 3.5vw 80px; }
+.page-ground { max-width: 1600px; margin: 0 auto; padding: 38px 3.5vw 80px; position: relative; }
+/* Positioned (above) because the exiting page in a route transition is popped
+   out of flow by Motion, and an absolutely positioned element anchors to the
+   nearest positioned ancestor — without this that is the viewport, and the old
+   page jumps as it fades. */
+
+/* ============================================================
+   THE RAIL — the two-column layout DESIGN.md §6 specifies and
+   nothing had built (chapter 02). Above 1050px: content at
+   roughly two-thirds, rail at one-third with a 360px floor.
+   Below: one column, the rail stacking after the content it
+   supports. The DOM is main-then-rail at every width; the grid
+   places the columns, so the stacked order a narrow screen reads
+   is the order a screen reader already got.
+   ============================================================ */
+.page-rail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 34%); gap: 0 clamp(28px, 3.5vw, 56px); align-items: start; margin-top: 22px; }
+/* A record's sections open 44px under the mast, and the rail's first panel sits
+   beside the first of them — so the rail takes the record's rhythm, not the
+   index's. */
+.record-mast + .page-rail { margin-top: 44px; }
+/* Both columns start at the grid's top edge: a first child's own top margin
+   (a state's 22px, a section's 44px) would otherwise sit differently in the two
+   columns, since margins collapse through one wrapper and not the other. */
+.page-rail > * > :first-child { margin-top: 0; }
+.rail-main { min-width: 0; }
+/* Sticky under the shell's 62px bar, and only while the viewport is tall enough
+   to hold what it sticks (DESIGN.md §6: off below 780px, where a sticky rail
+   eats the content it was helping). A grid of the panels the rail stacks, so
+   gaps between them come from one place. */
+.rail-aside { min-width: 0; position: sticky; top: 84px; display: grid; gap: 22px; align-content: start; }
+
+@media (max-width: 1050px) {
+  .page-rail { grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+  .rail-aside { position: static; }
+}
+@media (max-height: 779px) {
+  .rail-aside { position: static; }
+}
+
+/* An entry drawn in the rail is narrow whatever the viewport is: the mobile
+   rules that stack a ledger under its title fire on viewport width, and a
+   360px rail beside a 1400px viewport never reaches them. The same three
+   declarations the 560px block makes, scoped to the rail, so a name in the
+   graph's rail reads as the same row it is on a phone. */
+.rail-aside .entry { grid-template-columns: minmax(0, 1fr); }
+.rail-aside .entry-register { justify-self: start; }
+.rail-aside .entry-register > div, .rail-aside .entry-register > div:last-child { border-left: 0; padding: 0 24px 0 0; }
+/* The study desk's make-a-set form is a four-column grid on a full-width page;
+   in the rail it takes the one column the rail has — the same collapse the
+   560px block gives it, for the same reason as the entry rules above. */
+.rail-aside .study-create { margin-top: 0; }
+.rail-aside .study-create-form { grid-template-columns: 1fr; }
+.rail-aside .study-search-field, .rail-aside .study-create-form > button { grid-column: auto; }
 
 /* ============================================================
    UI STATES — pending, error, empty, populated: one treatment each,
@@ -358,8 +410,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .entry { display: grid; grid-template-columns: minmax(min(16ch, 100%), 1fr) minmax(0, auto); gap: 12px 34px; align-items: baseline; }
 /* Ten rules under ten titles would read as noise, and in a register of nothing
    but links the underline earns nothing — weight and scale already mark the
-   entry's name. It returns on hover and focus, where it means "this one". */
-.entry-title { font-size: 1.1rem; line-height: 1.35; max-width: 60ch; overflow-wrap: anywhere; text-decoration: none; }
+   entry's name. It returns on hover and focus, where it means "this one".
+   The display face and weight are the theme's (#74) — the same choice .index h1
+   and .record-mast h1 already make — because an entry's title is the index's
+   display type at the register's scale: the one line in a row that is the
+   record, rather than a fact about it. Instrument Serif, IBM Plex 700 and
+   Bricolage 800 carry 1.35rem very differently, so Studio takes a step less
+   (its 800 is the heaviest thing in the product at this size); check all three
+   themes after touching this. */
+.entry-title { font-family: var(--font-display); font-weight: var(--w-display); font-size: 1.35rem; line-height: 1.25; max-width: 60ch; overflow-wrap: anywhere; text-decoration: none; }
+[data-theme="studio"] .entry-title { font-size: 1.25rem; }
 .entry-title:hover, .entry-title:focus-visible { text-decoration: underline; }
 .entry-register { display: flex; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-self: end; margin: 0; row-gap: 12px; }
 .entry-register > div { min-width: 0; padding: 0 17px; border-left: 1px solid var(--registration-rule); }

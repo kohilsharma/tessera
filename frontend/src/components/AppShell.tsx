@@ -1,8 +1,11 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
 import Wordmark from "./Wordmark";
 import IdentityMenu from "./IdentityMenu";
 import { getMe, type UserRole } from "../api/client";
+import { useMotions } from "./motion";
 import {
   Article,
   Binoculars,
@@ -62,6 +65,16 @@ export default function AppShell() {
   // request: the query is shared, and the nav settles with the identity.
   const { data } = useQuery({ queryKey: ["me"], queryFn: getMe });
   const links = data ? [...CORE_LINKS, ...ROLE_LINKS[data.role]] : CORE_LINKS;
+  const location = useLocation();
+  const motions = useMotions();
+  // Before the entering page draws, not on it: the reader asked for a different
+  // page, and the scroll position of the one they left is not information about
+  // the one they arrived at. useLayoutEffect so the reset happens before the
+  // first paint of the enter animation — resetting afterwards would animate the
+  // rise from wherever the last page was scrolled to.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [location.pathname]);
 
   return (
     <>
@@ -77,7 +90,27 @@ export default function AppShell() {
         <IdentityMenu />
       </header>
       <div className="page-ground">
-        <Outlet />
+        {/* The route transition (chapter 02): only the page moves, never the
+            chrome — the header above and the rail inside each page arrive with
+            the content they belong to, so a navigation is one thing changing
+            rather than three. `popLayout` rather than `wait` so the new page
+            mounts immediately and its queries start on navigation, not after
+            the old page's exit finishes: a transition that delays data is a
+            transition the reader pays for. The exiting page is popped out of
+            flow, which is why .page-ground is its positioned ancestor. */}
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={location.pathname}
+            {...motions.enter}
+            {...motions.exit}
+            // flow-root so the page's own top margins (a state's 22px, a
+            // section's 44px) start inside this wrapper rather than collapsing
+            // through it into the ground, where the two would disagree.
+            style={{ display: "flow-root" }}
+          >
+            <Outlet />
+          </motion.div>
+        </AnimatePresence>
       </div>
     </>
   );

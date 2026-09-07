@@ -26,6 +26,7 @@ import {
 } from "../api/client";
 import { AnalysisRegister } from "../components/analysisRegister";
 import { ArticleEntry } from "../components/indexArchetype";
+import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { TimelineRegister } from "../components/timelineRegister";
 import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "../components/uiStates";
@@ -250,10 +251,19 @@ export default function StoryDetail() {
         ]}
       />
 
-      <RecordSection heading="Coverage spectrum">
-        <CoverageSpectrum spectrum={story.coverageSpectrum} />
-      </RecordSection>
-
+      {/* The rail (chapter 02): the spectrum a reader scans the coverage by,
+          beside the reading rather than above it. The ledger facts stay in the
+          mast and the market panel and timeline summary stay in the body until
+          chapters 04 and 06 rebuild this page into the rail properly — the
+          slots are the plan's content list, and one of them filled is enough
+          for the layout to be real. */}
+      <Rail
+        aside={
+          <RecordSection heading="Coverage spectrum">
+            <CoverageSpectrum spectrum={story.coverageSpectrum} />
+          </RecordSection>
+        }
+      >
       {me.data?.role === "student" && <RecordSection heading="Your desk"><StudentStoryPanel story={story} analysis={produced} /></RecordSection>}
       {me.data?.role === "admin" && story.adminPanel && <RecordSection heading="Operator panel"><AdminStoryPanel story={story.adminPanel} storyId={story.id} onRefresh={() => query.refetch()} /></RecordSection>}
 
@@ -383,6 +393,7 @@ export default function StoryDetail() {
             <TimelineRegister timeline={timeline.data} />
           ))}
       </RecordSection>
+      </Rail>
     </main>
   );
 }

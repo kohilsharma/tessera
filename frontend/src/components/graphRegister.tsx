@@ -38,6 +38,14 @@ export type GraphPicture = { nodes: GraphNode[]; edges: GraphEdge[] };
 // one name, or on one link — so every one of them reads as the same unit.
 export const reports = (count: number) => `${count} report${count === 1 ? "" : "s"}`;
 
+// The rail's find-a-name box, narrowed the same way on both pages that hold one. Client-side
+// over the drawn names, because the endpoint takes no parameters and the bound is its decision
+// (ADR-0028's bounded read seam) — narrowing what is *listed* is not narrowing what is *drawn*.
+export const namesMatching = (nodes: GraphNode[], query: string) => {
+  const needle = query.trim().toLowerCase();
+  return nodes.filter((node) => node.canonicalName.toLowerCase().includes(needle));
+};
+
 // The corpus every graph surface reads, and the rule that bounds half of it, in one wording
 // for both. AGENTS.md's membership invariant exempts this seam on the condition that it states
 // its corpus on screen — so the statement is shared with the picture rather than written per

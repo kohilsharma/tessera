@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { search, type SearchSortField } from "../api/client";
-import { Entry, EntryRegister, FilterRegister, IndexPage } from "../components/indexArchetype";
+import { Entry, FilterRegister, IndexPage } from "../components/indexArchetype";
 import {
   CategoryFilter,
   DateRangeFilter,
+  Pagination,
   SearchTermFilter,
   SortDirectionFilter,
   SortFieldFilter,
   useListQueryParams,
 } from "../components/listControls";
-import { EmptyState, PendingState, RetryableError } from "../components/uiStates";
+import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
 // The third page on the Index archetype (#32). A result is an Article in the
 // corpus, so it is registered like one: its Publisher and its Story in the
@@ -36,6 +37,8 @@ export default function Search() {
     enabled: q.trim().length > 0,
   });
 
+  const page = query.isSuccess && query.data.items.length > 0 ? query.data : null;
+
   return (
     <IndexPage
       title="Search"
@@ -46,32 +49,36 @@ export default function Search() {
           Read as a timeline
         </Link>
       }
+      rail={
+        <>
+          {/* The term sits in the register with the filters, as the one control that is not a
+              filter (listControls.tsx). */}
+          <FilterRegister label="Search and filter Articles">
+            <SearchTermFilter value={q} onChange={(value) => list.updateFilter("q", value)} />{" "}
+            <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
+            <SortFieldFilter
+              value={sortField}
+              options={[
+                { value: "relevance", label: "Relevance" },
+                { value: "publishedAt", label: "Date published" },
+              ]}
+              onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
+            />{" "}
+            <SortDirectionFilter
+              value={list.sortDir}
+              onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
+            />{" "}
+            <DateRangeFilter
+              label="Published from"
+              from={list.dateFrom}
+              to={list.dateTo}
+              onChange={list.updateFilter}
+            />
+          </FilterRegister>
+          {page && <Pagination envelope={page} onGoToPage={list.goToPage} />}
+        </>
+      }
     >
-      {/* The term sits in the register with the filters, as the one control that is not a
-          filter (listControls.tsx). */}
-      <FilterRegister label="Search and filter Articles">
-        <SearchTermFilter value={q} onChange={(value) => list.updateFilter("q", value)} />{" "}
-        <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
-        <SortFieldFilter
-          value={sortField}
-          options={[
-            { value: "relevance", label: "Relevance" },
-            { value: "publishedAt", label: "Date published" },
-          ]}
-          onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
-        />{" "}
-        <SortDirectionFilter
-          value={list.sortDir}
-          onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
-        />{" "}
-        <DateRangeFilter
-          label="Published from"
-          from={list.dateFrom}
-          to={list.dateTo}
-          onChange={list.updateFilter}
-        />
-      </FilterRegister>
-
       {/* Three empty states, all distinct: nothing asked for yet, a term that
           matched nothing, and a term whose filters matched nothing. */}
       {!q.trim() && <EmptyState>Enter a search term to find Articles across the corpus.</EmptyState>}
@@ -93,9 +100,9 @@ export default function Search() {
           )}
         </EmptyState>
       )}
-      {query.isSuccess && query.data.items.length > 0 && (
-        <EntryRegister envelope={query.data} onGoToPage={list.goToPage}>
-          {query.data.items.map((article) => (
+      {page && (
+        <EntryList total={page.total}>
+          {page.items.map((article) => (
             <Entry
               key={article.id}
               to={`/articles/${article.id}`}
@@ -117,7 +124,7 @@ export default function Search() {
               ]}
             />
           ))}
-        </EntryRegister>
+        </EntryList>
       )}
     </IndexPage>
   );

@@ -2,15 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { getBriefs, type BriefSortField } from "../api/client";
 import { BriefCoverThumbnail } from "../components/coverImage";
-import { Entry, EntryRegister, FilterRegister, IndexPage } from "../components/indexArchetype";
+import { Entry, FilterRegister, IndexPage } from "../components/indexArchetype";
 import {
   CategoryFilter,
   DateRangeFilter,
+  Pagination,
   SortDirectionFilter,
   SortFieldFilter,
   useListQueryParams,
 } from "../components/listControls";
-import { EmptyState, PendingState, RetryableError } from "../components/uiStates";
+import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
 // Story 34's advanced controls, now on the Index archetype (#32): the owned list
 // reads in the same vocabulary as the corpus it draws from, so a reader learns
@@ -34,6 +35,8 @@ export default function Briefs() {
       }),
   });
 
+  const page = query.isSuccess && query.data.items.length > 0 ? query.data : null;
+
   return (
     <IndexPage
       title="My Briefs"
@@ -42,25 +45,29 @@ export default function Briefs() {
           New Brief
         </Link>
       }
+      rail={
+        <>
+          <FilterRegister label="Filter your Briefs">
+            <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
+            <SortFieldFilter
+              value={sortField}
+              options={[
+                { value: "createdAt", label: "Date created" },
+                { value: "updatedAt", label: "Last updated" },
+                { value: "title", label: "Title" },
+              ]}
+              onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
+            />{" "}
+            <SortDirectionFilter
+              value={list.sortDir}
+              onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
+            />{" "}
+            <DateRangeFilter label="Created from" from={list.dateFrom} to={list.dateTo} onChange={list.updateFilter} />
+          </FilterRegister>
+          {page && <Pagination envelope={page} onGoToPage={list.goToPage} />}
+        </>
+      }
     >
-      <FilterRegister label="Filter your Briefs">
-        <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
-        <SortFieldFilter
-          value={sortField}
-          options={[
-            { value: "createdAt", label: "Date created" },
-            { value: "updatedAt", label: "Last updated" },
-            { value: "title", label: "Title" },
-          ]}
-          onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
-        />{" "}
-        <SortDirectionFilter
-          value={list.sortDir}
-          onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
-        />{" "}
-        <DateRangeFilter label="Created from" from={list.dateFrom} to={list.dateTo} onChange={list.updateFilter} />
-      </FilterRegister>
-
       {query.isPending && <PendingState>Loading your Briefs…</PendingState>}
       {query.isError && (
         <RetryableError
@@ -88,9 +95,9 @@ export default function Briefs() {
           )}
         </EmptyState>
       )}
-      {query.isSuccess && query.data.items.length > 0 && (
-        <EntryRegister envelope={query.data} onGoToPage={list.goToPage}>
-          {query.data.items.map((brief) => (
+      {page && (
+        <EntryList total={page.total}>
+          {page.items.map((brief) => (
             <Entry
               key={brief.id}
               to={`/briefs/${brief.id}`}
@@ -111,7 +118,7 @@ export default function Briefs() {
               ]}
             />
           ))}
-        </EntryRegister>
+        </EntryList>
       )}
     </IndexPage>
   );

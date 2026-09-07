@@ -17,6 +17,7 @@ import {
 import { EmptyState, ErrorState, PendingState, RefusedState, RetryableError } from "../components/uiStates";
 import { CitationRow } from "../components/analysisRegister";
 import { EntryRegister, FilterRegister } from "../components/indexArchetype";
+import { Rail } from "../components/rail";
 import { ArrowClockwise, Cards, ClockCounterClockwise, Eye, MagnifyingGlass, PencilSimple, Trash } from "@phosphor-icons/react";
 
 // The Student's study surface (#58, ADR-0021). One card at a time, not a list: a
@@ -193,20 +194,38 @@ export default function Study() {
           <h1>Flashcards</h1>
           <p className="record-prose">Recall first, then check the cited answer. Your grade decides when each card returns.</p>
         </div>
-        <div className="study-count" aria-label={`${deck.totalCount} cards in deck`}><strong>{deck.totalCount}</strong><span>in deck</span></div>
       </header>
 
-      <section className="study-create" aria-labelledby="create-cards-heading">
-        <div className="study-section-heading"><div><h2 id="create-cards-heading">Make a new set</h2><p>Search accepted reporting and freeze the results into your own cited cards.</p></div></div>
-        <form className="study-create-form" onSubmit={(event) => { event.preventDefault(); if (search.trim()) generate.mutate(); }}>
-          <label className="study-search-field"><span>Search reporting</span><span className="study-input-wrap"><MagnifyingGlass aria-hidden size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Try a topic, place, or person" /></span></label>
-          <label><span>Cards</span><select value={count} onChange={(event) => setCount(Number(event.target.value) as 5 | 10 | 20)} aria-label="Card count"><option value={5}>5 cards</option><option value={10}>10 cards</option><option value={20}>20 cards</option></select></label>
-          <label><span>Answer length</span><select value={answerLength} onChange={(event) => setAnswerLength(event.target.value as typeof answerLength)} aria-label="Answer length"><option value="one_word">One word</option><option value="one_line">One line</option><option value="full">Full answer</option></select></label>
-          <button type="submit" disabled={generate.isPending || !search.trim()}>{generate.isPending ? <><ArrowClockwise className="study-spin" aria-hidden size={18} /> Making cards…</> : "Generate cards"}</button>
-        </form>
-        {generate.isError && <ErrorState>{generate.error.message}</ErrorState>}
-        {generate.isSuccess && <p className="study-success" role="status">Cards added to your deck.</p>}
-      </section>
+      {/* The rail (chapter 02): deck settings and progress, so the desk the reader
+          is working at — one card, then the whole deck — takes the full column and
+          the controls that govern it stand beside it. */}
+      <Rail
+        aside={
+          <>
+            {/* Progress, said as the numbers the schedule actually holds: how big the
+                deck is, how much of it is due now, and when the rest returns. */}
+            <div className="study-count" aria-label={`${deck.totalCount} cards in deck, ${deck.dueCount} due now`}>
+              <strong>{deck.totalCount}</strong>
+              <span>in deck</span>
+              <span>{deck.dueCount} due now</span>
+              {deck.nextDueAt && (
+                <span>next due {new Date(deck.nextDueAt).toLocaleDateString()}</span>
+              )}
+            </div>
+            <section className="study-create" aria-labelledby="create-cards-heading">
+              <div className="study-section-heading"><div><h2 id="create-cards-heading">Make a new set</h2><p>Search accepted reporting and freeze the results into your own cited cards.</p></div></div>
+              <form className="study-create-form" onSubmit={(event) => { event.preventDefault(); if (search.trim()) generate.mutate(); }}>
+                <label className="study-search-field"><span>Search reporting</span><span className="study-input-wrap"><MagnifyingGlass aria-hidden size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Try a topic, place, or person" /></span></label>
+                <label><span>Cards</span><select value={count} onChange={(event) => setCount(Number(event.target.value) as 5 | 10 | 20)} aria-label="Card count"><option value={5}>5 cards</option><option value={10}>10 cards</option><option value={20}>20 cards</option></select></label>
+                <label><span>Answer length</span><select value={answerLength} onChange={(event) => setAnswerLength(event.target.value as typeof answerLength)} aria-label="Answer length"><option value="one_word">One word</option><option value="one_line">One line</option><option value="full">Full answer</option></select></label>
+                <button type="submit" disabled={generate.isPending || !search.trim()}>{generate.isPending ? <><ArrowClockwise className="study-spin" aria-hidden size={18} /> Making cards…</> : "Generate cards"}</button>
+              </form>
+              {generate.isError && <ErrorState>{generate.error.message}</ErrorState>}
+              {generate.isSuccess && <p className="study-success" role="status">Cards added to your deck.</p>}
+            </section>
+          </>
+        }
+      >
       {deck.totalCount === 0 ? (
         <EmptyState>
           <p>No flashcards yet. A deck is made from an analysis of a Story you are studying.</p>
@@ -240,9 +259,10 @@ export default function Study() {
           <label>Show <select value={allFilter} onChange={(event) => { setAllFilter(event.target.value as typeof allFilter); setAllPage(1); }}><option value="all">All cards</option><option value="due">Due now</option><option value="upcoming">Upcoming</option></select></label>
           <label>Find <input value={allSearch} onChange={(event) => { setAllSearch(event.target.value); setAllPage(1); }} placeholder="Question or answer" /></label>
         </FilterRegister>
-        {allCards.length && allEnvelope ? <EntryRegister envelope={allEnvelope} onGoToPage={setAllPage}>{allCards.map((item) => <ManagedCard key={item.id} card={item} onSaved={() => all.refetch()} onDeleted={() => { query.refetch(); all.refetch(); }} />)}</EntryRegister> : <EmptyState><p>{allFilter === "all" && !allSearch ? "Your deck is empty. Generate cards above or from a completed analysis." : "No cards match this filter."}</p></EmptyState>}
+        {allCards.length && allEnvelope ? <EntryRegister envelope={allEnvelope} onGoToPage={setAllPage}>{allCards.map((item) => <ManagedCard key={item.id} card={item} onSaved={() => all.refetch()} onDeleted={() => { query.refetch(); all.refetch(); }} />)}</EntryRegister> : <EmptyState><p>{allFilter === "all" && !allSearch ? "Your deck is empty. Generate cards beside this or from a completed analysis." : "No cards match this filter."}</p></EmptyState>}
         </>}
       </section>
+      </Rail>
     </main>
   );
 }

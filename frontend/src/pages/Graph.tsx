@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { ENTITY_KIND_LABELS, getGraphView, type GraphEdge, type GraphNode, type GraphView } from "../api/client";
@@ -10,11 +11,13 @@ import {
   GraphKey,
   GraphLedger,
   GraphPlot,
+  namesMatching,
   otherEnd,
   reports,
   strongestOf,
 } from "../components/graphRegister";
-import { DateStamp, IndexPage } from "../components/indexArchetype";
+import { DateStamp, FilterRegister, IndexPage } from "../components/indexArchetype";
+import { SearchTermFilter } from "../components/listControls";
 import { peakOf } from "../components/scale";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
@@ -98,15 +101,54 @@ export default function Graph() {
   const query = useQuery({ queryKey: ["graph"], queryFn: getGraphView });
   const navigate = useNavigate();
   const view = query.data;
+  // The rail's name list is the picture in words, and a reader looking for one
+  // name in it should not have to scan it — so the rail also holds the box that
+  // narrows it (namesMatching, shared with the neighbourhood's rail).
+  const [nameQuery, setNameQuery] = useState("");
   const busiest = peakOf(view?.nodes.map((node) => node.articleCount) ?? []);
   // Degree a reader can count off the picture, and the heaviest line each name is on: a
   // link's weight is drawn as line width and nowhere else, and a line cannot be measured by
   // a screen reader, so the strongest one is stated in words beside the name it belongs to.
   const links = edgesOn(view?.edges ?? []);
   const names = new Map(view?.nodes.map((node) => [node.id, node.canonicalName]) ?? []);
+  const shown = namesMatching(view?.nodes ?? [], nameQuery);
 
   return (
-    <IndexPage title="Knowledge graph">
+    <IndexPage
+      title="Knowledge graph"
+      rail={
+        view && view.nodes.length > 0 ? (
+          <>
+            <FilterRegister label="Find a name in the graph">
+              <SearchTermFilter value={nameQuery} onChange={setNameQuery} placeholder="Find a name…" />
+            </FilterRegister>
+            {/* The same graph in words: every name the picture draws, in the order the view
+                ranked them, with the two measurements the picture encodes as size and width.
+                This is the reading a keyboard or a screen reader gets, and the reading anyone
+                gets who needs a name rather than a shape — so it is also where clicking a
+                node is reachable without a canvas, each name opening its neighbourhood (#69).
+                In the rail (chapter 02), so the canvas takes the centre and the names it
+                draws stand beside it rather than under it. */}
+            <DashboardRegister
+              heading="Names in the graph"
+              folio={`${shown.length} of ${view.nodes.length} drawn · most reported first`}
+            >
+              <EntryList total={view.entityCount}>
+                {shown.map((node) => (
+                  <RegisterRow
+                    key={node.id}
+                    name={node.canonicalName}
+                    to={`/graph/entities/${node.id}`}
+                    measure={node.articleCount / busiest}
+                    meta={metaFor(node, links, names)}
+                  />
+                ))}
+              </EntryList>
+            </DashboardRegister>
+          </>
+        ) : undefined
+      }
+    >
       {query.isPending && <PendingState>Reading the graph…</PendingState>}
       {query.isError && (
         <RetryableError
@@ -160,27 +202,6 @@ export default function Graph() {
             onOpen={(entityId) => navigate(`/graph/entities/${entityId}`)}
             onOpenEdge={(entityAId, entityBId) => navigate(`/graph/entities/${entityAId}?link=${entityBId}`)}
           />
-          {/* The same graph in words: every name the picture draws, in the order the view
-              ranked them, with the two measurements the picture encodes as size and width.
-              This is the reading a keyboard or a screen reader gets, and the reading anyone
-              gets who needs a name rather than a shape — so it is also where clicking a
-              node is reachable without a canvas, each name opening its neighbourhood (#69). */}
-          <DashboardRegister
-            heading="Names in the graph"
-            folio={`${view.nodes.length} drawn · most reported first`}
-          >
-            <EntryList total={view.entityCount}>
-              {view.nodes.map((node) => (
-                <RegisterRow
-                  key={node.id}
-                  name={node.canonicalName}
-                  to={`/graph/entities/${node.id}`}
-                  measure={node.articleCount / busiest}
-                  meta={metaFor(node, links, names)}
-                />
-              ))}
-            </EntryList>
-          </DashboardRegister>
         </>
       )}
     </IndexPage>

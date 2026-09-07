@@ -80,15 +80,24 @@ const filterFieldClass = (applied: boolean) =>
 
 // The term the results are *of*, rather than a filter on them — which is why it wears a plain
 // pill and why clearing filters keeps it (above). One component because both readings of a
-// search carry the same control: the ranked list and its timeline (#65).
-export function SearchTermFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+// search carry the same control: the ranked list and its timeline (#65). The placeholder is
+// the caller's noun — the graph's rail searches names, not Articles.
+export function SearchTermFilter({
+  value,
+  onChange,
+  placeholder = "Search Articles…",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
   return (
     <label className="filter-field">
       Search{" "}
       <input
         type="search"
         value={value}
-        placeholder="Search Articles…"
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
     </label>

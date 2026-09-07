@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ENTITY_KIND_LABELS,
   getEdgeCitations,
@@ -15,12 +17,15 @@ import {
   graphRule,
   GraphKey,
   GraphPlot,
+  namesMatching,
   otherEnd,
   reports,
 } from "../components/graphRegister";
 import { DateStamp, Entry, FilterRegister } from "../components/indexArchetype";
-import { ThemeFacetFilter } from "../components/listControls";
+import { SearchTermFilter, ThemeFacetFilter } from "../components/listControls";
+import { useMotions } from "../components/motion";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
+import { Rail } from "../components/rail";
 import { peakOf } from "../components/scale";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
@@ -133,6 +138,10 @@ export default function EntityNeighbourhood() {
   // so a line tapped between two neighbours has somewhere to land (see `onOpenEdge`). One at
   // a time: the drawer answers "was this pair really reported together", about one pair.
   const openLink = searchParams.get("link");
+  // The rail's name list narrowed to the one name a reader is looking for, as on the
+  // global graph (namesMatching, shared with its rail).
+  const [nameQuery, setNameQuery] = useState("");
+  const motions = useMotions();
   const navigate = useNavigate();
   const query = useQuery({
     queryKey: ["graph", "entity", entityId, theme],
@@ -176,6 +185,7 @@ export default function EntityNeighbourhood() {
   const view = query.data;
   const { focus, themes, neighbourCount } = view;
   const neighbours = view.nodes.filter((node) => node.id !== focus.id);
+  const shown = namesMatching(neighbours, nameQuery);
   // Every drawn line each name is on, and from it the tie each neighbour is on the page for.
   // Read from the edges in view rather than from a count the endpoint could send, so the
   // numbers stated in words are the ones this page's own picture encodes.
@@ -246,17 +256,97 @@ export default function EntityNeighbourhood() {
         ]}
       />
 
+      {/* The rail (chapter 02): the names and the facet that narrows them stand beside
+          the picture, so the canvas takes the centre — as on the global graph, whose
+          register moved into its rail for the same reason. */}
+      <Rail
+        aside={
+          <>
+            {/* Themes narrow the reading and are never drawn (ADR-0028). The vocabulary is this
+                name's own head of it, counted over its whole reporting rather than the filtered
+                slice, so switching facets is never a dead end — and it stays on screen when the
+                facet has emptied the neighbourhood, because clearing it is the way back. */}
+            {(themes.length > 0 || theme) && (
+              <FilterRegister label="Narrow this neighbourhood by Theme">
+                <ThemeFacetFilter value={theme} facets={themes} onChange={selectTheme} />
+              </FilterRegister>
+            )}
+            {neighbourCount > 0 && (
+              <FilterRegister label="Find a name alongside this one">
+                <SearchTermFilter value={nameQuery} onChange={setNameQuery} placeholder="Find a name…" />
+              </FilterRegister>
+            )}
+            {neighbourCount > 0 && (
+              // The same neighbourhood in words: the reading a keyboard and a screen reader
+              // get, and the only place a link's evidence can be opened — a canvas has
+              // nowhere to put it. The register carries its own heading and folio, so it
+              // needs no record section around it.
+              <DashboardRegister
+                heading="Reported alongside"
+                folio={`${shown.length} of ${neighbours.length} drawn · most reported together first`}
+              >
+                <EntryList total={neighbourCount}>
+                  {shown.map((node) => {
+                    const weight = ties.get(node.id) ?? 0;
+                    // The interlinks this neighbour carries: the lines the picture draws from it to
+                    // another neighbour rather than to the focus. Counted, not weighed — an interlink
+                    // is stated as reporting on the page it is a tie on, which is one tap away.
+                    const interlinks = (linkedTo.get(node.id) ?? []).filter(
+                      (edge) => otherEnd(edge, node.id) !== focus.id,
+                    ).length;
+                    const open = openLink === node.id;
+                    // Deterministic rather than `useId`, which cannot be called per row: the button
+                    // names the evidence it opens through `aria-controls`, which is what says which
+                    // is which — beside it in a wide register, stacked beneath it in the rail.
+                    const panelId = `edge-evidence-${node.id}`;
+                    return (
+                      <RegisterRow
+                        key={node.id}
+                        name={node.canonicalName}
+                        to={walkTo(node.id)}
+                        measure={weight / heaviest}
+                        meta={[
+                          { term: "Kind", value: ENTITY_KIND_LABELS[node.kind] },
+                          { term: "Reported together", value: reports(weight) },
+                          { term: "Reporting", value: reports(node.articleCount) },
+                          { term: "Other links drawn", value: interlinks },
+                        ]}
+                        body={
+                          // Always present, empty until opened: `aria-controls` below has to name an
+                          // element that exists, and a reference into nothing is a reference a screen
+                          // reader cannot follow. The opening is the vocabulary's `expand` — the
+                          // drawer says where its reporting came from, and collapses to nothing
+                          // under reduced motion.
+                          <div id={panelId}>
+                            <AnimatePresence initial={false}>
+                              {open && (
+                                <motion.div {...motions.expand}>
+                                  <EdgeEvidence focus={focus} neighbour={node} theme={theme} />
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        }
+                        action={
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-controls={panelId}
+                            onClick={() => openEvidence(open ? null : node.id)}
+                          >
+                            {open ? "Hide reporting" : "Show reporting"}
+                          </button>
+                        }
+                      />
+                    );
+                  })}
+                </EntryList>
+              </DashboardRegister>
+            )}
+          </>
+        }
+      >
       <RecordSection heading="Neighbourhood">
-        {/* Themes narrow the reading and are never drawn (ADR-0028). The vocabulary is this
-            name's own head of it, counted over its whole reporting rather than the filtered
-            slice, so switching facets is never a dead end — and it stays on screen when the
-            facet has emptied the neighbourhood, because clearing it is the way back. */}
-        {(themes.length > 0 || theme) && (
-          <FilterRegister label="Narrow this neighbourhood by Theme">
-            <ThemeFacetFilter value={theme} facets={themes} onChange={selectTheme} />
-          </FilterRegister>
-        )}
-
         {neighbourCount === 0 ? (
           <EmptyState>
             {theme ? (
@@ -309,65 +399,7 @@ export default function EntityNeighbourhood() {
           </>
         )}
       </RecordSection>
-
-      {neighbourCount > 0 && (
-        // The same neighbourhood in words: the reading a keyboard and a screen reader get, and
-        // the only place a link's evidence can be opened — a canvas has nowhere to put it. The
-        // register carries its own heading and folio, so it needs no record section around it.
-        <DashboardRegister
-          heading="Reported alongside"
-          folio={`${neighbours.length} drawn · most reported together first`}
-        >
-          <EntryList total={neighbourCount}>
-            {neighbours.map((node) => {
-              const weight = ties.get(node.id) ?? 0;
-              // The interlinks this neighbour carries: the lines the picture draws from it to
-              // another neighbour rather than to the focus. Counted, not weighed — an interlink
-              // is stated as reporting on the page it is a tie on, which is one tap away.
-              const interlinks = (linkedTo.get(node.id) ?? []).filter(
-                (edge) => otherEnd(edge, node.id) !== focus.id,
-              ).length;
-              const open = openLink === node.id;
-              // Deterministic rather than `useId`, which cannot be called per row: the button
-              // sits in the register's third column, so the evidence it opens is beside it
-              // rather than after it, and `aria-controls` is what says which is which.
-              const panelId = `edge-evidence-${node.id}`;
-              return (
-                <RegisterRow
-                  key={node.id}
-                  name={node.canonicalName}
-                  to={walkTo(node.id)}
-                  measure={weight / heaviest}
-                  meta={[
-                    { term: "Kind", value: ENTITY_KIND_LABELS[node.kind] },
-                    { term: "Reported together", value: reports(weight) },
-                    { term: "Reporting", value: reports(node.articleCount) },
-                    { term: "Other links drawn", value: interlinks },
-                  ]}
-                  body={
-                    // Always present, empty until opened: `aria-controls` below has to name an
-                    // element that exists, and a reference into nothing is a reference a screen
-                    // reader cannot follow.
-                    <div id={panelId}>
-                      {open && <EdgeEvidence focus={focus} neighbour={node} theme={theme} />}
-                    </div>
-                  }
-                  action={
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      aria-controls={panelId}
-                      onClick={() => openEvidence(open ? null : node.id)}
-                    >
-                      {open ? "Hide reporting" : "Show reporting"}
-                    </button>
-                  }
-                />
-              );
-            })}
-          </EntryList>
-        </DashboardRegister>
-      )}
+      </Rail>
     </main>
   );
 }

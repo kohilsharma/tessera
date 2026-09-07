@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { getStories, type StorySortField } from "../api/client";
-import { Entry, EntryRegister, FilterRegister, IndexPage } from "../components/indexArchetype";
+import { Entry, FilterRegister, IndexPage } from "../components/indexArchetype";
 import {
   CategoryFilter,
   DateRangeFilter,
+  Pagination,
   SortDirectionFilter,
   SortFieldFilter,
   useListQueryParams,
 } from "../components/listControls";
-import { EmptyState, PendingState, RetryableError } from "../components/uiStates";
+import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 import { CoverageSpectrum } from "../components/primitives";
 
 // The first page on the Index archetype (#31): filter register, ruled entries,
@@ -29,30 +30,41 @@ export default function Stories() {
       }),
   });
 
-  return (
-    <IndexPage title="Stories">
-      <FilterRegister label="Filter Stories">
-        <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
-        <SortFieldFilter
-          value={sortField}
-          options={[
-            { value: "firstSeenAt", label: "Date first seen" },
-            { value: "title", label: "Title" },
-          ]}
-          onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
-        />{" "}
-        <SortDirectionFilter
-          value={list.sortDir}
-          onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
-        />{" "}
-        <DateRangeFilter
-          label="First seen from"
-          from={list.dateFrom}
-          to={list.dateTo}
-          onChange={list.updateFilter}
-        />
-      </FilterRegister>
+  // The rail's pagination needs the envelope whether or not the list is drawn,
+  // and the two read the same success, so it is decided once here rather than
+  // asserted twice below.
+  const page = query.isSuccess && query.data.items.length > 0 ? query.data : null;
 
+  return (
+    <IndexPage
+      title="Stories"
+      rail={
+        <>
+          <FilterRegister label="Filter Stories">
+            <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
+            <SortFieldFilter
+              value={sortField}
+              options={[
+                { value: "firstSeenAt", label: "Date first seen" },
+                { value: "title", label: "Title" },
+              ]}
+              onChange={(value) => list.updateFilter("sort", `${value}:${list.sortDir}`)}
+            />{" "}
+            <SortDirectionFilter
+              value={list.sortDir}
+              onChange={(value) => list.updateFilter("sort", `${sortField}:${value}`)}
+            />{" "}
+            <DateRangeFilter
+              label="First seen from"
+              from={list.dateFrom}
+              to={list.dateTo}
+              onChange={list.updateFilter}
+            />
+          </FilterRegister>
+          {page && <Pagination envelope={page} onGoToPage={list.goToPage} />}
+        </>
+      }
+    >
       {query.isPending && <PendingState>Loading Stories…</PendingState>}
       {query.isError && (
         <RetryableError
@@ -81,9 +93,9 @@ export default function Stories() {
           )}
         </EmptyState>
       )}
-      {query.isSuccess && query.data.items.length > 0 && (
-        <EntryRegister envelope={query.data} onGoToPage={list.goToPage}>
-          {query.data.items.map((story) => (
+      {page && (
+        <EntryList total={page.total}>
+          {page.items.map((story) => (
             <Entry
               key={story.id}
               to={`/stories/${story.id}`}
@@ -104,7 +116,7 @@ export default function Stories() {
               ]}
             />
           ))}
-        </EntryRegister>
+        </EntryList>
       )}
     </IndexPage>
   );

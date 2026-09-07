@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import EntityNeighbourhood from "./EntityNeighbourhood";
 import type { EdgeCitations, Neighbourhood } from "../api/client";
@@ -436,7 +436,11 @@ describe("An Entity's neighbourhood — the reporting under one link", () => {
 
     await userEvent.click(within(row).getByRole("button", { name: "Hide reporting" }));
 
-    expect(screen.queryByRole("link", { name: "Rates held for a third meeting" })).not.toBeInTheDocument();
+    // The drawer's close is the vocabulary's `expand` exit (240ms), so the reporting
+    // leaves through it rather than vanishing on the click.
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Rates held for a third meeting" })).not.toBeInTheDocument(),
+    );
   });
 
   // The open drawer is a reading a reader can share, which is why it is in the address bar

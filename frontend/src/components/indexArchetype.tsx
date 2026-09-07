@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { ArticleSummary } from "../api/client";
 import { Pagination, type PaginationEnvelope } from "./listControls";
+import { Rail } from "./rail";
 import { EntryList } from "./uiStates";
 
 // The Index archetype: a filter register above a ruled entry list above
@@ -16,13 +17,21 @@ import { EntryList } from "./uiStates";
 // `action` is the one thing an index can offer besides its list — Briefs' "New
 // Brief". It sits with the title rather than floating above the register,
 // because the register is about narrowing what is already there.
+//
+// `rail` is the page's one-third column (chapter 02): filters and the paging
+// control on an index, so the first result sits at the top of the content
+// column rather than below a filter register. A page with no rail content yet
+// (the timeline reading, until chapter 05) passes none and stays one column —
+// an empty rail beside a full-width list is worse than no rail.
 export function IndexPage({
   title,
   action,
+  rail,
   children,
 }: {
   title: string;
   action?: ReactNode;
+  rail?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -31,7 +40,7 @@ export function IndexPage({
         <h1>{title}</h1>
         {action}
       </div>
-      {children}
+      {rail !== undefined ? <Rail aside={rail}>{children}</Rail> : children}
     </main>
   );
 }
@@ -48,11 +57,11 @@ export function FilterRegister({ label, children }: { label: string; children: R
   );
 }
 
-// The list's populated frame and its pagination in one place, in the order the
-// archetype names: entries above the control that says where in the result set
-// they fall. Kept together so the three indexes can't order them differently.
-// (EntryList alone is still right for a list with no pages — a Story's
-// Articles.)
+// The list's populated frame and its pagination in one place, for the lists
+// whose paging control sits under them — the Admin console's (chapter 02 moved
+// the reader indexes' filters and paging into their rails, so they compose
+// EntryList and Pagination themselves). EntryList alone is still right for a
+// list with no pages — a Story's Articles.
 export function EntryRegister({
   envelope,
   onGoToPage,

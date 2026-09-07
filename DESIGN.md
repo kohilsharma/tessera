@@ -9,6 +9,12 @@ Origin: the direction study at `docs/design-brief.md`, realised as the design ca
 `docs/Tessera Directions.html`. All six palettes below are the designer's own, with every value
 re-measured for contrast here.
 
+> 2026-09-08 — §7 was rewritten from a table of durations into a vocabulary of six named motions.
+> The durations said how fast and never what moved, so nothing below them could be checked against
+> them. §8's citation chip and §4's mono examples lost the visible evidence id at the same time
+> (the label change itself lands with chapter 04's implementation), and §10's motion don't now
+> names what motion must not do to the reader. Chapter 02 of `docs/plans/`.
+
 ---
 
 ## 1. North star
@@ -195,8 +201,7 @@ differently; the rest are shared.
 ```
 
 **The measurement rule.** Mono is reserved for values whose alignment or fixed identity matters:
-evidence ids (`A1`), hashes, tickers, prices, indicator readouts, timestamps, run counts. Never for
-prose.
+hashes, tickers, prices, indicator readouts, timestamps, run counts. Never for prose.
 
 **The reading rule.** Claims and excerpts stay in the UI face at a measure of ~68 characters.
 Metadata may compress; it never replaces prose hierarchy.
@@ -232,21 +237,35 @@ make a narrow layout fit — it moves, it does not disappear.
 
 ## 7. Motion
 
-| Purpose | Duration | Easing |
-|---|---|---|
-| Micro (hover, focus, press) | 140ms | `ease` |
-| Enter / exit, list transitions | 320ms | `cubic-bezier(.16,1,.3,1)` |
-| Sign-in transition | ~700ms | `cubic-bezier(.16,1,.3,1)` |
+The vocabulary is **six named motions** (`frontend/src/components/motion.ts`), each with one job,
+one duration, one easing. A page uses them by name; it does not invent a seventh.
 
-**Motion carries information or it doesn't ship.** An element that appears should say where it came
-from; a list that reorders should let you follow a row. No ambient drift, no parallax, no looping
-decoration.
+| Motion | What it is | Duration | Easing |
+|---|---|---|---|
+| **enter** | fade with an 8px rise | 320ms | `cubic-bezier(.16,1,.3,1)` |
+| **exit** | fade with a 4px fall | 180ms | `cubic-bezier(.16,1,.3,1)` |
+| **reorder** | a row follows its new place in a list | 320ms | `cubic-bezier(.16,1,.3,1)` |
+| **expand** | height and opacity, a drawer or panel opening | 240ms | `cubic-bezier(.16,1,.3,1)` |
+| **press** | scale 0.98 under a tap | 90ms | `cubic-bezier(.16,1,.3,1)` |
+| **count** | a value tweens to its new total | 600ms | linear — no easing drama |
+
+Micro-feedback (hover, focus) stays at 140ms, in CSS.
+
+**Route transitions.** Navigating runs enter and exit on the main content and on nothing else. The
+header never moves; the rail arrives with the page it belongs to rather than persisting across
+navigations. The new page mounts immediately, with the old one's exit running beside it rather than
+before it, so no transition ever delays a query — and the scroll position resets to the top before
+the enter animation starts, not after it.
 
 The one piece of theatre is **the sign-in transition**: the page paints in signed-out Newsroom, then
 a single sweep retints the tokens — rules, then washes, then accents — with the wordmark the only
 fixed element, resolving onto a dashboard whose data has been loading underneath. The token change
 *is* the animation; there is no spinner, no logo bounce, no particles. Once per login, never on
 navigation.
+
+One limit stands beyond the vocabulary: **no ambient or decorative motion on reader surfaces.**
+Nothing drifts, nothing parallaxs, nothing loops in the periphery of something being read. The
+landing page is the one surface with licence for more.
 
 `prefers-reduced-motion: reduce` collapses every duration above to an instant state change. That
 includes the sign-in transition.
@@ -275,8 +294,9 @@ Recurring components and the tokens they own:
   the shape of the bar.
 - **Claim** — grouped by type, tinted by `--wash-*`, labelled in `--*-text`. A contradiction renders
   as **two opposed sides**, never a flat list.
-- **Citation chip** — mono, `A1 · Publisher`, always openable. If a citation cannot open, that is a
-  bug, not a style.
+- **Citation chip** — `Publisher · 4 Sep`, in the UI face, always openable. The evidence id rides along as a link
+  target or data attribute, never as visible text: it is a key into the frozen EvidenceSet, not a
+  word a reader says. If a citation cannot open, that is a bug, not a style.
 - **Register row** — a name, a measure bar, and its metadata; the shared vocabulary behind every
   dashboard and admin list.
 - **Role panel** — the block inside a Record that only one role sees. Marked as such, so a reader
@@ -301,7 +321,8 @@ icon-free surfaces are the specific failure this replaces.
 - Don't use Inter, Roboto, Arial or Fraunces.
 - Don't add a number, badge or stat tile because a layout looked empty.
 - Don't let colour carry meaning alone.
-- Don't animate something that isn't telling the reader anything.
+- Don't let motion fight the reader: nothing that delays content arriving, and nothing that loops
+  in the periphery of something being read.
 - Don't imply source completeness or factual verdicts the product can't support. A publisher's
   leaning is shown **only** as a sourced third-party rating with its attribution — a cited claim
   about a publisher, never our inference.
