@@ -22,12 +22,13 @@ import {
   type MergeProposalDecision,
   type MergeProposalSide,
   type PromptTemplateSummary,
+  type StorySummary,
 } from "../api/client";
 import { GraphLedger } from "../components/graphRegister";
 import { DateStamp } from "../components/indexArchetype";
 import { DashboardRegister, RegisterRow } from "../components/dashboardArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "../components/uiStates";
-import { Pagination } from "../components/listControls";
+import { Pagination, SearchablePicker } from "../components/listControls";
 
 // The operator registers Phase 3 added, each one its own component beside the console
 // that lays them out (#49, #50, #52, #57, #66, #67). They are here rather than in
@@ -112,7 +113,16 @@ export function ClusteringRunsRegister({ runs }: { runs: ClusteringRunSummary[] 
                 { term: "Assigned", value: clusteringRun.assigned },
                 { term: "Held", value: clusteringRun.heldForReview },
                 { term: "Seeded", value: clusteringRun.seeded },
-                { term: "New Stories", value: clusteringRun.storiesCreated },
+                // Chapter 07 item 4: lands on the Stories this run seeded, filtered
+                // server-side by the run id the Story already carries.
+                {
+                  term: "New Stories",
+                  value: clusteringRun.storiesCreated > 0 ? (
+                    <Link to={`/stories?clusteringRunId=${clusteringRun.id}`}>{clusteringRun.storiesCreated}</Link>
+                  ) : (
+                    clusteringRun.storiesCreated
+                  ),
+                },
                 { term: "Unclustered", value: clusteringRun.unclustered },
               ]}
             />
@@ -455,38 +465,29 @@ export function EntityMergeReviewRegister() {
   );
 }
 
-// The merge picker's reach (#52), which is the list endpoint's own page-size ceiling: an
-// operator merges Stories they have just read about, and the picker is ordered by when a
-// Story was first seen, so those are the ones it offers.
-//
-// ponytail: two selects over the most recently opened Stories, so an older pair cannot
-// be merged from here. The upgrade path is the Index archetype's filters on the picker,
-// or a merge control on Story detail — worth it once someone needs a pair this misses.
-const MERGE_PICKER_STORIES = 50;
-
 // #52: the correction the review queue cannot make. A proposal is about one Article;
 // this is about two Stories an operator has read and judged to be one event. A command
 // form rather than a register of rows, because the thing being acted on is a pair the
 // operator chooses — there is no row to hang it on.
+//
+// The picker is the shared SearchablePicker (chapter 07 item 6) rather than the two
+// bare selects this form used to draw over the 50 newest Stories: a merge involving an
+// older Story could not be expressed at all, which was a functional gap and not only a
+// pagination one. Results page server-side through the stories route, typed to filter
+// by title, and the chosen Story shows as a chip.
 export function StoryMergeRegister() {
   const refresh = useConsoleRefresh();
   const queryClient = useQueryClient();
-  const [survivorStoryId, setSurvivorStoryId] = useState("");
-  const [mergedStoryId, setMergedStoryId] = useState("");
-  // Its own request: a list of Stories is not part of the console payload, and it is
-  // refetched after a merge because one of the two it offered has stopped existing.
-  const storyPicker = useQuery({
-    queryKey: ["stories", "merge-picker"],
-    queryFn: () => getStories({ pageSize: MERGE_PICKER_STORIES, sort: "firstSeenAt:desc" }),
-  });
+  const [survivor, setSurvivor] = useState<StorySummary | null>(null);
+  const [merged, setMerged] = useState<StorySummary | null>(null);
   // A merge changes the Stories the picker offers, the counts the console states, and
   // any proposal that named the Story that is gone — so all three are refetched. The
   // Story merged away is cleared from the selection because it no longer exists; the
   // survivor stays selected, since it does.
   const merge = useMutation({
-    mutationFn: () => mergeStories(survivorStoryId, mergedStoryId),
+    mutationFn: () => mergeStories(survivor!.id, merged!.id),
     onSuccess: () => {
-      setMergedStoryId("");
+      setMerged(null);
       void queryClient.invalidateQueries({ queryKey: ["stories"] });
       void queryClient.invalidateQueries({ queryKey: ["clustering", "pending"] });
       void refresh();
@@ -496,16 +497,8 @@ export function StoryMergeRegister() {
   return (
     <DashboardRegister
       heading="Story merge"
-      folio={storyPicker.data ? `${storyPicker.data.total} Stories` : "Two Stories, one event"}
+      folio="Two Stories, one event"
     >
-      {storyPicker.isPending && <PendingState>Loading Stories…</PendingState>}
-      {storyPicker.isError && (
-        <RetryableError
-          message={storyPicker.error.message}
-          onRetry={() => void storyPicker.refetch()}
-          retrying={storyPicker.isFetching}
-        />
-      )}
       {merge.error && <ErrorState>{merge.error.message}</ErrorState>}
       {/* Done, not queued — a merge is executed in the request, unlike every other
           command on this console. Same stated-note treatment because it is the same kind
@@ -517,63 +510,42 @@ export function StoryMergeRegister() {
           {merge.data.movedArticles === 1 ? "" : "s"} moved to the surviving Story, and the emptied Story is gone.
         </PendingState>
       )}
-      {storyPicker.data &&
-        (storyPicker.data.items.length < 2 ? (
-          <EmptyState>
-            <p>
-              Fewer than two Stories, so there is no pair to merge. Clustering creates Stories from ingested
-              reporting.
-            </p>
-          </EmptyState>
-        ) : (
-          <form
-            className="filter-register"
-            aria-label="Merge two Stories"
-            onSubmit={(event) => {
-              event.preventDefault();
-              merge.mutate();
-            }}
+      <form
+        className="filter-register"
+        aria-label="Merge two Stories"
+        onSubmit={(event) => {
+          event.preventDefault();
+          merge.mutate();
+        }}
+      >
+        {/* The survivor first, in reading order: what is kept, then what is folded
+            into it. Both pickers search the same index — the server refuses the pair
+            that names one Story twice, and the button does not offer it. */}
+        <SearchablePicker<StorySummary>
+          label="Surviving Story"
+          placeholder="Type a Story title…"
+          selected={survivor}
+          onSelected={setSurvivor}
+          fetchPage={(q, page) => getStories({ q, page, sort: "lastUpdatedAt:desc" })}
+          describe={(story) => story.title}
+        />{" "}
+        <SearchablePicker<StorySummary>
+          label="Merged into it"
+          placeholder="Type a Story title…"
+          selected={merged}
+          onSelected={setMerged}
+          fetchPage={(q, page) => getStories({ q, page, sort: "lastUpdatedAt:desc" })}
+          describe={(story) => story.title}
+        />{" "}
+        <div className="entry-action">
+          <button
+            type="submit"
+            disabled={merge.isPending || !survivor || !merged || survivor.id === merged.id}
           >
-            {/* The survivor first, in reading order: what is kept, then what is folded
-                into it. Both lists are the same Stories — the server refuses the pair
-                that names one Story twice, and the button does not offer it. */}
-            <label className="filter-field">
-              Surviving Story{" "}
-              <select value={survivorStoryId} onChange={(e) => setSurvivorStoryId(e.target.value)}>
-                <option value="">Choose…</option>
-                {storyPicker.data.items.map((story) => (
-                  <option key={story.id} value={story.id}>
-                    {story.title}
-                  </option>
-                ))}
-              </select>
-            </label>{" "}
-            <label className="filter-field">
-              Merged into it{" "}
-              <select value={mergedStoryId} onChange={(e) => setMergedStoryId(e.target.value)}>
-                <option value="">Choose…</option>
-                {storyPicker.data.items.map((story) => (
-                  <option key={story.id} value={story.id}>
-                    {story.title}
-                  </option>
-                ))}
-              </select>
-            </label>{" "}
-            <div className="entry-action">
-              <button
-                type="submit"
-                disabled={
-                  merge.isPending ||
-                  survivorStoryId === "" ||
-                  mergedStoryId === "" ||
-                  survivorStoryId === mergedStoryId
-                }
-              >
-                {merge.isPending ? "Merging…" : "Merge"}
-              </button>
-            </div>
-          </form>
-        ))}
+            {merge.isPending ? "Merging…" : "Merge"}
+          </button>
+        </div>
+      </form>
     </DashboardRegister>
   );
 }
@@ -592,6 +564,75 @@ function tuningSummary(template: PromptTemplateSummary): string {
   ].join(" · ");
 }
 
+// Chapter 07 item 7: one version's detail sheet. Opened from the row rather than
+// being a page of its own, because a version is read where it is operated, beside
+// the runs it produced. Shows all four params in full, which version is current,
+// when it was created, and how many GenerationRuns reference it — the number that
+// says what tuning reaches. It offers no edit control, deliberately: immutability
+// is what makes a past run's version resolve to the parameters that actually
+// wrote it, so an edit would silently rewrite the provenance of every run citing
+// it. Tuning is creating a version.
+function PromptVersionSheet({
+  template,
+  onClose,
+  onDuplicate,
+}: {
+  template: PromptTemplateSummary;
+  onClose: () => void;
+  onDuplicate: () => void;
+}) {
+  const { tone, lensEmphasis, claimCount, surfacedClaimTypes } = template.params;
+  return (
+    <div className="prompt-sheet" role="region" aria-label={`Prompt version ${template.version}`}>
+      <div className="prompt-sheet-head">
+        <h3>{template.version}</h3>
+        <button type="button" onClick={onClose}>Close</button>
+      </div>
+      <dl className="entry-register">
+        <div>
+          <dt>Status</dt>
+          <dd>{template.isCurrent ? "Current" : "Retained"}</dd>
+        </div>
+        <div>
+          <dt>Created</dt>
+          <dd>{new Date(template.createdAt).toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Generation runs</dt>
+          <dd>{template.generationRunCount ?? 0}</dd>
+        </div>
+        <div>
+          <dt>Tone</dt>
+          <dd>{tone || "not set"}</dd>
+        </div>
+        <div>
+          <dt>Lens emphasis</dt>
+          <dd>{lensEmphasis || "not set"}</dd>
+        </div>
+        <div>
+          <dt>Claim count</dt>
+          <dd>
+            {claimCount.min}–{claimCount.max}
+          </dd>
+        </div>
+        <div>
+          <dt>Surfaced claim types</dt>
+          <dd>{surfacedClaimTypes.join(", ")}</dd>
+        </div>
+      </dl>
+      {/* The one mutation a version offers besides activation: start a new version
+          from this one's parameters, so tuning is "change one thing" rather than
+          retype four fields. It writes the form below, not the row — the version
+          itself never changes. */}
+      <div className="entry-action">
+        <button type="button" onClick={onDuplicate}>
+          Duplicate as a new version
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // #57: prompt tuning. A register of the versions that exist, and a form that writes a
 // new one — a version is created, never edited, so the only command on a row is making
 // it current, and there is no way to leave the table with nothing current.
@@ -606,16 +647,15 @@ export function PromptVersionsRegister({
   // The tuning form's own state. It starts at the shipped defaults rather than at
   // whatever is current, because a version is created, never edited — so this is a new
   // version being written, not a form over an existing row.
-  //
-  // ponytail: an Admin tuning away from an already-tuned version retypes it. Prefilling
-  // from the current row is the upgrade, and it wants the form to live below the query
-  // rather than beside it.
   const [version, setVersion] = useState("");
   const [tone, setTone] = useState("");
   const [lensEmphasis, setLensEmphasis] = useState("");
   const [claimMin, setClaimMin] = useState(3);
   const [claimMax, setClaimMax] = useState(6);
   const [surfacedClaimTypes, setSurfacedClaimTypes] = useState<CoreClaimType[]>([...CORE_CLAIM_TYPES]);
+  // Chapter 07 item 7: the version whose sheet is open. One at a time, opened from
+  // the row and closed from the sheet.
+  const [openSheet, setOpenSheet] = useState<PromptTemplateSummary | null>(null);
 
   // Creating a version or making one current refetches this register. Prompt
   // configuration affects only the next analysis request.
@@ -677,9 +717,14 @@ export function PromptVersionsRegister({
                 { term: "Created", value: new Date(template.createdAt).toLocaleString() },
               ]}
               action={
-                // Only a version that is not current carries a command: the current one
-                // is superseded by activating another, not switched off (#57).
-                template.isCurrent ? undefined : (
+                <>
+                  {/* The row's name opens the sheet rather than a record page: a
+                      version has no route of its own, and the sheet is where its
+                      four params are read in full. */}
+                  <button type="button" onClick={() => setOpenSheet(template)}>
+                    Open
+                  </button>
+                  {template.isCurrent ? undefined : (
                   <button
                     type="button"
                     disabled={current.isPending && current.variables === template.id}
@@ -687,11 +732,31 @@ export function PromptVersionsRegister({
                   >
                     {current.isPending && current.variables === template.id ? "Activating…" : "Make current"}
                   </button>
-                )
+                  )}
+                </>
               }
             />
           ))}
         </EntryList>
+      )}
+
+      {/* Chapter 07 item 7: the open version's detail sheet, directly under the
+          register list it was opened from. */}
+      {openSheet && (
+        <PromptVersionSheet
+          template={openSheet}
+          onClose={() => setOpenSheet(null)}
+          onDuplicate={() => {
+            // Prefills the create form below rather than writing anything: the
+            // duplicate does not exist until an operator labels and submits it.
+            setTone(openSheet.params.tone);
+            setLensEmphasis(openSheet.params.lensEmphasis);
+            setClaimMin(openSheet.params.claimCount.min);
+            setClaimMax(openSheet.params.claimCount.max);
+            setSurfacedClaimTypes([...openSheet.params.surfacedClaimTypes]);
+            setOpenSheet(null);
+          }}
+        />
       )}
 
       {/* Tuning is writing a version, so this is a form rather than controls on a row.

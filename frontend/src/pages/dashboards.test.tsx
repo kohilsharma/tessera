@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AdminDashboard from "./AdminDashboard";
 import InvestorDashboard from "./InvestorDashboard";
@@ -258,9 +258,60 @@ describe("Investor dashboard", () => {
 });
 
 describe("Admin dashboard", () => {
+  // Chapter 07 item 5: the publishers register is a page of the corpus, not the
+  // whole array — one envelope the register's search and pagination read.
+  const publisherItems = [
+    // #85: one rated and one not, because both are ordinary states of this
+    // register — AllSides rates nationally prominent outlets, so an invented
+    // demo domain having no rating is the norm rather than missing data.
+    { id: "p1", name: "The Ledger", domain: "ledger.example", termsClass: "internal_only", articleCount: 7, leaning: null },
+    {
+      id: "p2",
+      name: "Fox News",
+      domain: "foxnews.com",
+      termsClass: "licensed",
+      articleCount: 3,
+      leaning: {
+        rating: "right",
+        label: "Right",
+        band: "right",
+        source: {
+          name: "AllSides",
+          attribution: "AllSides Media Bias Ratings™. AllSides Technologies, Inc. Retrieved September 2026.",
+          url: "https://www.allsides.com/media-bias/media-bias-ratings",
+          licence: "CC BY-NC 4.0",
+          licenceUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+        },
+      },
+    },
+  ];
+
   const adminPayload = (overrides: Record<string, unknown> = {}) => ({
     role: "admin",
     userCounts: { student: 4, investor: 2, admin: 1 },
+    // Chapter 07 item 8: the corpus as counts. Two modes and a story split, so
+    // the panel's rows and its two labelled answers have something to state.
+    corpusCounts: {
+      analysisModes: [
+        { mode: "metadata_only", articleCount: 40106, clusteredCount: 0 },
+        { mode: "feed_excerpt", articleCount: 180, clusteredCount: 4 },
+        { mode: "api_content", articleCount: 499, clusteredCount: 61 },
+        { mode: "licensed_full_text", articleCount: 0, clusteredCount: 0 },
+        { mode: "manual_fixture", articleCount: 32, clusteredCount: 27 },
+      ],
+      stories: { total: 30, curated: 12, insideRecencyWindow: 16 },
+      assignments: { autoAccepted: 75, pendingReview: 17, unassigned: 40725 },
+      publishers: 4540,
+      entities: 412,
+      entityEdges: 3306,
+      mergeProposalsOutstanding: 724,
+      users: [
+        { role: "student", active: 4, inactive: 1 },
+        { role: "investor", active: 2, inactive: 0 },
+        { role: "admin", active: 1, inactive: 0 },
+      ],
+      recencyWindowHours: 168,
+    },
     connectors: [
       {
         id: "c1",
@@ -288,31 +339,15 @@ describe("Admin dashboard", () => {
         createdAt: "2026-08-29T09:00:00.000Z",
       },
     ],
-    publishers: [
-      // #85: one rated and one not, because both are ordinary states of this
-      // register — AllSides rates nationally prominent outlets, so an invented
-      // demo domain having no rating is the norm rather than missing data.
-      { id: "p1", name: "The Ledger", domain: "ledger.example", termsClass: "internal_only", articleCount: 7, leaning: null },
-      {
-        id: "p2",
-        name: "Fox News",
-        domain: "foxnews.com",
-        termsClass: "licensed",
-        articleCount: 3,
-        leaning: {
-          rating: "right",
-          label: "Right",
-          band: "right",
-          source: {
-            name: "AllSides",
-            attribution: "AllSides Media Bias Ratings™. AllSides Technologies, Inc. Retrieved September 2026.",
-            url: "https://www.allsides.com/media-bias/media-bias-ratings",
-            licence: "CC BY-NC 4.0",
-            licenceUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
-          },
-        },
-      },
-    ],
+    publishers: {
+      page: 1,
+      pageSize: 20,
+      total: 2,
+      totalPages: 1,
+      corpusWidestArticleCount: 7,
+      q: "",
+      items: publisherItems,
+    },
     ...overrides,
   });
 
@@ -732,8 +767,18 @@ describe("Admin dashboard", () => {
     const form = screen.getByRole("form", { name: "Create connector" });
     await userEvent.type(within(form).getByLabelText("Name"), "Guardian world");
     await userEvent.type(within(form).getByLabelText("Endpoint"), "https://guardian.example/rss");
-    // The RSS-only policy field appears for the kind it belongs to and no other.
-    await userEvent.click(within(form).getByLabelText(/Feed supplies full text/));
+    // Chapter 07 item 1: the create form offers RSS only. The select has one
+    // option and cannot leave it, so the kind is never chosen at all.
+    expect(within(form).getByLabelText("Kind")).toHaveValue("rss");
+    // Chapter 07 item 2: the checkbox reads as what it does — "fetch the page" —
+    // and is bound to the *inverse* of the stored field. The create form's
+    // default is the stored default (`false`), which renders as "fetch the page"
+    // on: a new feed is an extraction candidate until an operator says its feed
+    // carries full bodies.
+    const fetch = within(form).getByLabelText(/Fetch the full article page/);
+    expect(fetch).toBeChecked();
+    // Turning it off states the feed supplies its own bodies.
+    await userEvent.click(fetch);
     await userEvent.click(within(form).getByRole("button", { name: "Create connector" }));
 
     const call = callTo("/api/v1/ingestion/connectors");
@@ -743,6 +788,44 @@ describe("Admin dashboard", () => {
       kind: "rss",
       endpoint: "https://guardian.example/rss",
       feedProvidesFullText: true,
+    });
+  });
+
+  // Chapter 07 item 2's own check: the inverse binding, in both directions. An
+  // unchecked box on an excerpt-only feed (stored `false`) checks and sends
+  // `false`; a checked one on a full-text feed (stored `true`) renders unchecked.
+  // Getting this backwards silently is the whole risk of the item.
+  it("binds the extraction checkbox to the inverse of the stored field in both directions", async () => {
+    mockConsole({
+      payload: adminPayload({
+        connectors: [
+          { id: "c1", name: "Excerpt feed", kind: "rss", endpoint: "https://excerpt.example/feed.xml", feedProvidesFullText: false, enabled: true },
+          { id: "c2", name: "Full text feed", kind: "rss", endpoint: "https://full.example/feed.xml", feedProvidesFullText: true, enabled: true },
+        ],
+      }),
+    });
+
+    renderWithProviders(<AdminDashboard />);
+
+    // Excerpt feed: stored false, so "fetch the page" is on.
+    await screen.findAllByRole("button", { name: "Edit" });
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    const excerptForm = screen.getByRole("form", { name: "Edit connector" });
+    expect(within(excerptForm).getByLabelText(/Fetch the full article page/)).toBeChecked();
+    await userEvent.click(within(excerptForm).getByRole("button", { name: "Cancel" }));
+
+    // Full-text feed: stored true, so "fetch the page" is off.
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+    const fullForm = screen.getByRole("form", { name: "Edit connector" });
+    expect(within(fullForm).getByLabelText(/Fetch the full article page/)).not.toBeChecked();
+    // Flipping it on sends the stored field as false: the operator is asking
+    // for extraction, and `feedProvidesFullText: false` is what schedules it.
+    await userEvent.click(within(fullForm).getByLabelText(/Fetch the full article page/));
+    await userEvent.click(within(fullForm).getByRole("button", { name: "Save connector" }));
+
+    const call = callTo("/api/v1/ingestion/connectors/c2");
+    expect(JSON.parse(String((call?.[1] as RequestInit).body))).toMatchObject({
+      feedProvidesFullText: false,
     });
   });
 
@@ -1188,15 +1271,24 @@ describe("Admin dashboard", () => {
   });
 
   // #52: the merge, the one command here that is not an enqueue — so unlike the run
-  // triggers it reports what it did, not what it queued.
+  // triggers it reports what it did, not what it queued. Chapter 07 item 6: the
+  // pickers are searchable rather than selects over the 50 newest Stories, so
+  // the pair is chosen by typing and a Story the first page never held is
+  // reachable.
+  async function pickStory(register: HTMLElement, label: RegExp, title: string) {
+    const input = await within(register).findByLabelText(label);
+    await userEvent.type(input, title.slice(0, 8));
+    await userEvent.click(await within(register).findByRole("option", { name: new RegExp(title) }));
+  }
+
   it("merges the pair an operator chooses, naming the survivor first", async () => {
     mockConsole({ command: jsonResponse({ survivorStoryId: "s1", mergedStoryId: "s2", movedArticles: 4 }) });
 
     renderWithProviders(<AdminDashboard />);
 
     const register = await screen.findByRole("region", { name: "Story merge" });
-    await userEvent.selectOptions(await within(register).findByLabelText(/Surviving Story/), "s1");
-    await userEvent.selectOptions(within(register).getByLabelText(/Merged into it/), "s2");
+    await pickStory(register, /Surviving Story/, "Grid interconnector delayed");
+    await pickStory(register, /Merged into it/, "Interconnector timetable slips");
     await userEvent.click(within(register).getByRole("button", { name: "Merge" }));
 
     expect(callTo("/api/v1/clustering/merges")?.[1]).toMatchObject({
@@ -1217,37 +1309,81 @@ describe("Admin dashboard", () => {
     const command = await within(register).findByRole("button", { name: "Merge" });
     expect(command).toBeDisabled();
 
+    await pickStory(register, /Surviving Story/, "Grid interconnector delayed");
     // The same Story on both sides is the one pair the command must never send: it
-    // would delete the Story it was asked to keep.
-    await userEvent.selectOptions(within(register).getByLabelText(/Surviving Story/), "s1");
-    await userEvent.selectOptions(within(register).getByLabelText(/Merged into it/), "s1");
+    // would delete the Story it was asked to keep. Picking it for the second slot
+    // keeps the button refused.
+    await pickStory(register, /Merged into it/, "Grid interconnector delayed");
     expect(command).toBeDisabled();
 
-    await userEvent.selectOptions(within(register).getByLabelText(/Merged into it/), "s2");
+    await userEvent.click(within(register).getAllByRole("button", { name: /Merged into it/ })[0]);
+    await pickStory(register, /Merged into it/, "Interconnector timetable slips");
     expect(command).toBeEnabled();
   });
 
-  it("states a refused merge in its own register, and says when there is no pair to merge", async () => {
+  it("states a refused merge in its own register", async () => {
     mockConsole({ command: jsonResponse({ error: "A Story in the Curated Corpus cannot be merged" }, 422) });
 
-    const { unmount } = renderWithProviders(<AdminDashboard />);
+    renderWithProviders(<AdminDashboard />);
 
     const register = await screen.findByRole("region", { name: "Story merge" });
-    await userEvent.selectOptions(await within(register).findByLabelText(/Surviving Story/), "s1");
-    await userEvent.selectOptions(within(register).getByLabelText(/Merged into it/), "s2");
+    await pickStory(register, /Surviving Story/, "Grid interconnector delayed");
+    await pickStory(register, /Merged into it/, "Interconnector timetable slips");
     await userEvent.click(within(register).getByRole("button", { name: "Merge" }));
 
     expect(within(register).getByRole("alert")).toHaveTextContent("Curated Corpus");
     expect(screen.getByRole("region", { name: "Publishers" })).toBeInTheDocument();
-    unmount();
+  });
 
-    // And the empty state: one Story is not a pair, which is a different thing from
-    // a picker that would not load.
-    mockConsole({ stories: [storySummary("s1", "Grid interconnector delayed")] });
+  // Chapter 07 item 6's own check: a merge is possible for a Story that is not
+  // in the first page of results. The picker pages server-side through the
+  // stories route, so page 2 is where an older Story lives.
+  it("reaches a Story on the picker's second page and merges it", async () => {
+    const older = storySummary("s-old", "A merger from three weeks ago");
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const method = (init as RequestInit | undefined)?.method;
+      if (method === "POST") {
+        return Promise.resolve(jsonResponse({ survivorStoryId: "s1", mergedStoryId: "s-old", movedArticles: 1 }));
+      }
+      if (String(input).startsWith("/api/v1/clustering/pending")) {
+        return Promise.resolve(jsonResponse(listEnvelope([])));
+      }
+      if (String(input).startsWith("/api/v1/graph/merge-proposals")) {
+        return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
+      }
+      if (String(input).startsWith("/api/v1/stories")) {
+        // Page 1 holds the newest; page 2, fetched by the picker's More pager,
+        // holds the older Story the merge is actually about. Keyed on the URL's
+        // own page param — both pickers fetch, so call order is not a fact.
+        const page = new URL(String(input), "https://console.test").searchParams.get("page") ?? "1";
+        return Promise.resolve(
+          jsonResponse(
+            page === "1"
+              ? listEnvelope([storySummary("s1", "Grid interconnector delayed")], { total: 3, totalPages: 2 })
+              : listEnvelope([older], { page: 2, total: 3, totalPages: 2 }),
+          ),
+        );
+      }
+      return Promise.resolve(jsonResponse(adminPayload()));
+    });
+
     renderWithProviders(<AdminDashboard />);
 
-    const alone = await screen.findByRole("region", { name: "Story merge" });
-    expect(await within(alone).findByText(/Fewer than two Stories/)).toBeInTheDocument();
+    const register = await screen.findByRole("region", { name: "Story merge" });
+    await pickStory(register, /Surviving Story/, "Grid interconnector delayed");
+    const mergedInput = await within(register).findByLabelText(/Merged into it/);
+    await userEvent.type(mergedInput, "merger");
+    // The first page does not hold it: the pager is what reaches it.
+    expect(await within(register).findByRole("option", { name: /Grid interconnector/ })).toBeInTheDocument();
+    expect(within(register).queryByRole("option", { name: /three weeks ago/ })).toBeNull();
+    await userEvent.click(within(register).getByRole("button", { name: /More \(page 1 of 2\)/ }));
+    await userEvent.click(await within(register).findByRole("option", { name: /three weeks ago/ }));
+    await userEvent.click(within(register).getByRole("button", { name: "Merge" }));
+
+    expect(callTo("/api/v1/clustering/merges")?.[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ survivorStoryId: "s1", mergedStoryId: "s-old" }),
+    });
   });
 
   // #57, ADR-0021: an Admin shapes what every reader gets by writing a version and
@@ -1354,6 +1490,211 @@ describe("Admin dashboard", () => {
     // tuning that cannot produce a publishable analysis is refused above the prompt,
     // not silently accepted and failed below it.
     expect(within(register).getByRole("alert")).toHaveTextContent(/must include consensus/);
+  });
+
+  // Chapter 07 item 3: an endpoint is clickable and opens in a new tab — except
+  // the extraction pass's internal pseudo-endpoint, which is not an address.
+  it("links http(s) endpoints out and leaves the internal one as text", async () => {
+    mockConsole({
+      payload: adminPayload({
+        connectors: [
+          { id: "c1", name: "GDELT GKG", kind: "gdelt_gkg", endpoint: "http://data.gdeltproject.org/gdeltv2/lastupdate.txt", enabled: true },
+          { id: "c2", name: "Extraction pass", kind: "readability", endpoint: "internal:readability", enabled: true },
+        ],
+      }),
+    });
+
+    renderWithProviders(<AdminDashboard />);
+
+    const connectors = await screen.findByRole("region", { name: "Ingestion connectors" });
+    const feed = within(connectors).getByRole("link", { name: "http://data.gdeltproject.org/gdeltv2/lastupdate.txt" });
+    expect(feed).toHaveAttribute("target", "_blank");
+    expect(feed).toHaveAttribute("rel", "noopener noreferrer");
+    // Branch on the scheme, not the kind: the readability endpoint stays plain
+    // text because `internal:` is not an address, and a future pseudo-endpoint
+    // behaves the same without another change here.
+    expect(within(connectors).queryByRole("link", { name: "internal:readability" })).toBeNull();
+    expect(within(connectors).getByText("internal:readability")).toBeInTheDocument();
+  });
+
+  // Chapter 07 item 7: a version opens into a readable detail sheet — all four
+  // params, the current flag, the run count — and offers duplicate rather than
+  // edit. Duplicate prefills the create form from the version's parameters.
+  it("opens a prompt version's sheet, and duplicate prefills the create form from it", async () => {
+    mockConsole({
+      payload: adminPayload({
+        promptTemplates: [
+          {
+            id: "t2",
+            version: "2026-10-01-plainer",
+            params: {
+              tone: "plain, unhurried sentences",
+              claimCount: { min: 2, max: 4 },
+              lensEmphasis: "Explain the terms first.",
+              surfacedClaimTypes: ["consensus", "source_specific"],
+            },
+            isCurrent: false,
+            createdAt: "2026-09-04T09:00:00.000Z",
+            generationRunCount: 7,
+          },
+          ...adminPayload().promptTemplates,
+        ],
+      }),
+    });
+
+    renderWithProviders(<AdminDashboard />);
+
+    const register = await screen.findByRole("region", { name: "Prompt versions" });
+    await userEvent.click(within(register).getAllByRole("button", { name: "Open" })[0]);
+
+    const sheet = within(register).getByRole("region", { name: "Prompt version 2026-10-01-plainer" });
+    // All four params, in full.
+    expect(within(sheet).getByText("plain, unhurried sentences")).toBeInTheDocument();
+    expect(within(sheet).getByText("Explain the terms first.")).toBeInTheDocument();
+    expect(within(sheet).getByText("2–4")).toBeInTheDocument();
+    expect(within(sheet).getByText("consensus, source_specific")).toBeInTheDocument();
+    expect(within(sheet).getByText("Retained")).toBeInTheDocument();
+    // The run count, stated nowhere before this sheet existed.
+    expect(within(sheet).getAllByText("7").length).toBeGreaterThan(0);
+    // And no edit control: immutability is what makes a past run's version
+    // resolve to the parameters that wrote it.
+    expect(within(sheet).queryByRole("button", { name: /save|edit/i })).toBeNull();
+
+    await userEvent.click(within(sheet).getByRole("button", { name: "Duplicate as a new version" }));
+
+    // The create form below is prefilled from the version's parameters, so
+    // tuning is "start from what exists and change one thing".
+    expect(within(register).getByLabelText(/Version label/)).toHaveValue("");
+    expect(within(register).getByLabelText(/Tone/)).toHaveValue("plain, unhurried sentences");
+    expect(within(register).getByLabelText(/Lens emphasis/)).toHaveValue("Explain the terms first.");
+    expect(within(register).getByLabelText(/Fewest claims/)).toHaveValue(2);
+    expect(within(register).getByLabelText(/Most claims/)).toHaveValue(4);
+    expect(within(register).getByRole("checkbox", { name: "contradiction" })).not.toBeChecked();
+    // The sheet closes: one version open at a time.
+    expect(within(register).queryByRole("region", { name: "Prompt version 2026-10-01-plainer" })).toBeNull();
+  });
+
+  // Chapter 07 item 8: the counts panel states what is actually in the corpus,
+  // and its two labelled answers read as answers — the articles that can never
+  // cluster, and the Stories outside the recency window.
+  it("states the corpus counts, with the two surprises labelled as answers", async () => {
+    mockConsole();
+
+    renderWithProviders(<AdminDashboard />);
+
+    const counts = await screen.findByRole("region", { name: "Corpus counts" });
+    // The ladder, each rung with its articles and its clustered share.
+    expect(within(counts).getByText("Metadata only")).toBeInTheDocument();
+    expect(within(counts).getByText("Extracted text")).toBeInTheDocument();
+    expect(within(counts).getByText("Manual fixture")).toBeInTheDocument();
+    // The two answers, stated in words rather than left as trivia.
+    expect(within(counts).getByText(/40,106 Articles hold metadata only and can never cluster/)).toBeInTheDocument();
+    expect(within(counts).getByText(/14 of 30 Stories sit outside the 168-hour recency window/)).toBeInTheDocument();
+    // The standing totals, as plates — raw values, the plates' own vocabulary.
+    expect(within(counts).getByText("Publishers")).toBeInTheDocument();
+    expect(within(counts).getByText("4540")).toBeInTheDocument();
+    expect(within(counts).getByText("724")).toBeInTheDocument();
+    // Users by role, active and inactive — the last rung of the panel's list.
+    expect(within(counts).getByText("student accounts")).toBeInTheDocument();
+    expect(within(counts).getAllByText("1").length).toBeGreaterThan(0);
+  });
+
+  // Chapter 07 item 4: a run's counts are clickable and land on the rows they
+  // counted; an unattributable run says so rather than linking.
+  it("links a run's inserted and enriched counts to the article index, and states unattributable runs", async () => {
+    mockConsole({
+      payload: adminPayload({
+        ingestionRuns: [
+          { ...ingestionRun(), articlesLinked: true },
+          ingestionRun({ id: "r0", articlesLinked: false, inserted: 4, enriched: 2 }),
+        ],
+      }),
+    });
+
+    renderWithProviders(<AdminDashboard />);
+
+    const runs = await screen.findByRole("region", { name: "Ingestion runs" });
+    const [linked, old] = within(runs).getAllByRole("listitem");
+    expect(within(linked).getByRole("link", { name: "2" })).toHaveAttribute(
+      "href",
+      `/admin/ingestion-runs/${ingestionRun().id}?kind=inserted`,
+    );
+    expect(within(linked).getByRole("link", { name: "3" })).toHaveAttribute(
+      "href",
+      `/admin/ingestion-runs/${ingestionRun().id}?kind=enriched`,
+    );
+    // A run whose articles are unattributable — every run before the linkage
+    // migration — states that on its note line rather than linking to a list
+    // that shows nothing.
+    expect(within(old).queryByRole("link")).toBeNull();
+    expect(within(old).getByText(/articles unattributable/)).toBeInTheDocument();
+  });
+
+  // Chapter 07 item 5: the register pages through the corpus server-side, and
+  // typing narrows it by name.
+  it("pages the publishers register and narrows it by typing", async () => {
+    let page = 1;
+    let q = "";
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const method = (init as RequestInit | undefined)?.method;
+      if (method && method !== "GET") return Promise.resolve(jsonResponse({ status: "accepted" }, 202));
+      if (String(input).startsWith("/api/v1/clustering/pending")) {
+        return Promise.resolve(jsonResponse(listEnvelope([])));
+      }
+      if (String(input).startsWith("/api/v1/graph/merge-proposals")) {
+        return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
+      }
+      if (String(input).startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
+      const url = new URL(String(input), "https://console.test");
+      page = Number(url.searchParams.get("publishersPage") ?? 1);
+      q = url.searchParams.get("publishersQ") ?? "";
+      return Promise.resolve(
+        jsonResponse(
+          adminPayload({
+            publishers: {
+              page,
+              pageSize: 20,
+              total: q ? 0 : 41,
+              totalPages: q ? 1 : 3,
+              corpusWidestArticleCount: 7,
+              q,
+              items: q ? [] : publisherItems,
+            },
+          }),
+        ),
+      );
+    });
+
+    renderWithProviders(<AdminDashboard />);
+
+    const publishers = await screen.findByRole("region", { name: "Publishers" });
+    expect(await within(publishers).findByText("Entries 1–20 of 41 · Page 1 of 3")).toBeInTheDocument();
+
+    // A page turn rides the console payload, so the refetch unmounts and
+    // remounts the registers — the region captured above is detached. Re-query
+    // the live region for what the new page says.
+    await userEvent.click(within(publishers).getByRole("button", { name: "Next" }));
+    const refreshed = await screen.findByRole("region", { name: "Publishers" });
+    expect(await within(refreshed).findByText(/Page 2 of 3/)).toBeInTheDocument();
+    expect(
+      vi.mocked(fetch).mock.calls.find(([input]) => String(input).includes("publishersPage=2")),
+    ).toBeDefined();
+
+    // Typing narrows by name server-side, and the empty search state says what
+    // it is rather than "run npm run seed". Screen-level queries for the same
+    // reason as above: the refetch remounts the register.
+    const live = () => screen.getByRole("region", { name: "Publishers" });
+    const search = within(live()).getByRole("searchbox");
+    await userEvent.type(search, "zzz");
+    await waitFor(
+      () => {
+        expect(
+          vi.mocked(fetch).mock.calls.find(([input]) => String(input).includes("publishersQ=zzz")),
+        ).toBeDefined();
+      },
+      { timeout: 2000 },
+    );
+    expect(await within(live()).findByText(/No publisher matches that name/i)).toBeInTheDocument();
   });
 });
 

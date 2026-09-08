@@ -22,6 +22,7 @@ import BriefForm from "./pages/BriefForm";
 import BriefDetail from "./pages/BriefDetail";
 import Study from "./pages/Study";
 import AdminUsers from "./pages/AdminUsers";
+import AdminIngestionRun from "./pages/AdminIngestionRun";
 
 // The route table, and nothing else. Chrome comes from AppShell (authenticated
 // routes) and Masthead (sign-in/register/status), applied once here per
@@ -58,6 +59,11 @@ function App() {
         <Route path="/dashboard/:role" element={<RoleDashboard />} />
         <Route path="/admin/users" element={<AdminUsers />} />
         <Route path="/admin/users/:id" element={<AdminUsers />} />
+        {/* Chapter 07 item 4: one ingestion run's articles, reached from the
+            console's clickable Inserted/Enriched counts. Under /admin because it
+            reads the run's own rows with no membership filter — an operator
+            surface, not a reader index. */}
+        <Route path="/admin/ingestion-runs/:runId" element={<AdminIngestionRun />} />
         <Route path="/stories" element={<Stories />} />
         <Route path="/stories/:id" element={<StoryDetail />} />
         <Route path="/articles" element={<Articles />} />

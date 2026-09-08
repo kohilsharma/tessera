@@ -2,11 +2,15 @@ import { Router } from "express";
 import { AppDataSource } from "../data-source";
 import { CONNECTOR_KINDS, IngestionConnector, type ConnectorKind } from "../entities/IngestionConnector";
 import { IngestionRun } from "../entities/IngestionRun";
+import { Article } from "../entities/Article";
 import { enqueueConnectorRun } from "../ingestion/queue";
 import { asyncHandler } from "../middleware/asyncHandler";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireRole } from "../middleware/requireRole";
 import { isUuid } from "../lib/uuid";
+import { paginate, parsePositiveInt } from "../lib/listQuery";
+import { toPublicIngestionRun } from "../lib/ingestionRunView";
+import { ACCEPTED_ASSIGNMENT } from "../lib/storyMembership";
 import { isPgError, PG_UNIQUE_VIOLATION } from "../lib/pgError";
 
 export const ingestionRouter = Router();
@@ -50,6 +54,89 @@ function connectorPayload(connector: IngestionConnector) {
   };
 }
 
+// Chapter 07 item 4: the drill-down a run's `inserted` / `enriched` counts land
+// on. Its own admin-only route rather than a filter on `/articles`, because the
+// chapter's rule is that a clickable number lands on *exactly* the rows it
+// counted: most of a run's rows are unclustered, and the reader index's
+// accepted-membership join (correctly) hides them, so a count linked there would
+// open a shorter list than the number states. This route reads the run's own
+// linkage with no membership filter — the same operator-surface precedent as
+// `/clustering/pending`, which serves pending (non-member) articles to an
+// Admin. Membership still runs, but only to *label* a row: it decides whether a
+// row can open its Article record or only its publisher's page, the rule the
+// graph's citation drawer follows.
+const RUN_ARTICLES_PAGE_SIZE = 20;
+
+ingestionRouter.get(
+  "/ingestion/runs/:id/articles",
+  ...adminOnly,
+  asyncHandler(async (req, res) => {
+    if (!isUuid(req.params.id)) {
+      res.status(404).json({ error: "Ingestion run not found" });
+      return;
+    }
+    const run = await AppDataSource.getRepository(IngestionRun).findOneBy({ id: req.params.id });
+    if (!run) {
+      res.status(404).json({ error: "Ingestion run not found" });
+      return;
+    }
+
+    const kind =
+      req.query.kind === undefined
+        ? "inserted"
+        : req.query.kind === "inserted" || req.query.kind === "enriched"
+          ? req.query.kind
+          : null;
+    if (!kind) {
+      res.status(422).json({ error: "kind must be 'inserted' or 'enriched'" });
+      return;
+    }
+    const errors: string[] = [];
+    const page = parsePositiveInt(req.query.page, 1, errors, "page");
+    if (errors.length > 0) {
+      res.status(422).json({ error: errors.join("; ") });
+      return;
+    }
+
+    const qb = AppDataSource.getRepository(Article)
+      .createQueryBuilder("article")
+      .innerJoinAndSelect("article.publisher", "publisher")
+      .leftJoinAndSelect("article.story", "story")
+      .orderBy("article.createdAt", "DESC");
+    if (kind === "enriched") {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM "ingestion_run_enrichments" ire
+                  WHERE ire."articleId" = article.id AND ire."runId" = :runId)`,
+        { runId: run.id },
+      );
+    } else {
+      qb.andWhere(`article."ingestionRunId" = :runId`, { runId: run.id });
+    }
+
+    const { items, total } = await paginate(qb, page, RUN_ARTICLES_PAGE_SIZE);
+    res.json({
+      run: toPublicIngestionRun(run),
+      kind,
+      items: items.map((article) => ({
+        id: article.id,
+        title: article.title,
+        url: article.url,
+        publishedAt: article.publishedAt,
+        analysisTextMode: article.analysisTextMode,
+        publisher: { id: article.publisher.id, name: article.publisher.name },
+        story:
+          article.story && article.storyAssignmentStatus === ACCEPTED_ASSIGNMENT
+            ? { id: article.story.id, slug: article.story.slug, title: article.story.title }
+            : null,
+      })),
+      page,
+      pageSize: RUN_ARTICLES_PAGE_SIZE,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / RUN_ARTICLES_PAGE_SIZE)),
+    });
+  }),
+);
+
 ingestionRouter.post(
   "/ingestion/connectors",
   ...adminOnly,
@@ -61,6 +148,19 @@ ingestionRouter.post(
       return;
     }
     const kind = body.kind as ConnectorKind;
+    // Only an operator creates an RSS feed. The GKG firehose and the DOC API are
+    // one seeded connector each — a second is a duplicate source, not a new one —
+    // and `readability` is not a source at all. Refused here with the reason
+    // rather than only in the form, because a frontend-only restriction is a
+    // suggestion (chapter 07 item 1). PATCH stays open to every kind: editing a
+    // DOC query or disabling the firehose is the one control over the seeded
+    // connectors an operator has.
+    if (kind !== "rss") {
+      res.status(422).json({
+        error: `Connectors can only be created with kind "rss": the GDELT connectors are seeded once each and "readability" is not a source`,
+      });
+      return;
+    }
     const connector = AppDataSource.getRepository(IngestionConnector).create({
       name: (body.name as string).trim(),
       kind,

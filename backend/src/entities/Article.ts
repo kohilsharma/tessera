@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 import { IngestionConnector } from "./IngestionConnector";
+import { IngestionRun } from "./IngestionRun";
 import { Publisher } from "./Publisher";
 import { Story } from "./Story";
 
@@ -158,6 +159,19 @@ export class Article {
 
   @Column({ type: "uuid", nullable: true })
   discoveredByConnectorId!: string | null;
+
+  // The run that inserted this row (chapter 07 item 4). Null for every row the
+  // migration found — no run record can honestly claim them — and for seeded
+  // fixtures. Enrichment sightings do not touch it: an article keeps the run that
+  // created it, and the runs that enriched it are listed in
+  // ingestion_run_enrichments instead. ON DELETE SET NULL, so an article outlives
+  // a deleted run the way a run outlives its deleted connector.
+  @ManyToOne(() => IngestionRun)
+  @JoinColumn({ name: "ingestionRunId" })
+  ingestionRun!: IngestionRun | null;
+
+  @Column({ type: "uuid", nullable: true })
+  ingestionRunId!: string | null;
 
   // Deliberately not mapped here: pgvector's `vector` type is not one TypeORM's
   // postgres driver recognises, and nothing in Foundation queries it — filtering/

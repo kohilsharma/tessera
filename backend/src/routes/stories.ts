@@ -63,6 +63,20 @@ storiesRouter.get(
       }
     }
 
+    // Chapter 07 item 4: the run drill-down. A clustering run's `storiesCreated`
+    // lands on the Stories it seeded, through the run id the Story already
+    // carries. Admin-facing in practice, but a Story the filter matches is one
+    // every reader can already reach, so no gate is needed beyond membership.
+    let clusteringRunId: string | undefined;
+    if (req.query.clusteringRunId !== undefined) {
+      const raw = String(req.query.clusteringRunId);
+      if (isUuid(raw)) clusteringRunId = raw;
+      else {
+        res.status(422).json({ error: "clusteringRunId must be a clustering run id" });
+        return;
+      }
+    }
+
     const qb = storyRepo()
       .createQueryBuilder("story")
       // Accepted members only (#50): a pending assignment is invisible to browse,
@@ -79,6 +93,7 @@ storiesRouter.get(
     if (q) qb.andWhere("story.title ILIKE :q", { q: `%${q}%` });
 
     if (category) qb.andWhere("story.category = :category", { category });
+    if (clusteringRunId) qb.andWhere("story.clusteringRunId = :clusteringRunId", { clusteringRunId });
     // Both bounds test firstSeenAt — a Story is dated by when its coverage began
     // (see Story.firstSeenAt), so the range filters story starts, not overlap.
     if (dateFrom) qb.andWhere(`story."firstSeenAt" >= :dateFrom`, { dateFrom });

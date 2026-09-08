@@ -65,6 +65,7 @@ import { PreserveIngestionRunsOnConnectorDelete1755774000000 } from "./migration
 import { AddStoryLastUpdatedAt1755776000000 } from "./migrations/1755776000000-AddStoryLastUpdatedAt";
 import { RebuildBriefsOnStories1755777000000 } from "./migrations/1755777000000-RebuildBriefsOnStories";
 import { RecordMergedBriefs1755778000000 } from "./migrations/1755778000000-RecordMergedBriefs";
+import { LinkIngestionRunsToArticles1755779000000 } from "./migrations/1755779000000-LinkIngestionRunsToArticles";
 
 const url = process.env.DATABASE_URL;
 
@@ -149,6 +150,7 @@ export const AppDataSource = new DataSource({
     AddStoryLastUpdatedAt1755776000000,
     RebuildBriefsOnStories1755777000000,
     RecordMergedBriefs1755778000000,
+    LinkIngestionRunsToArticles1755779000000,
   ],
   synchronize: false,
   logging: false,

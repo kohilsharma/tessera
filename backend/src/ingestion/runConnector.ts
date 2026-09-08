@@ -553,6 +553,27 @@ type HeldArticle = {
   discoveredByConnectorId: string | null;
 };
 
+// The run-scoped attribution an enrichment writes (chapter 07 item 4): one row
+// per article this run's sighting actually contributed something to, at the same
+// moment the `enriched` counter moves. Written here rather than in the run loop
+// so the count and the list the drill-down reads cannot disagree — the whole rule
+// of this chapter is that a clickable number lands on exactly the rows it
+// counted.
+// ponytail: the counter counts sightings while the table keys articles, so two
+// same-run sightings that both enrich one article would count 2 and list 1. Not
+// reachable today — one run's items are distinct canonical URLs, and a second
+// sighting of a URL its run already lifted contributes nothing. Revisit only if
+// a connector ever reconciles several URLs onto one held Article per run.
+async function recordEnrichment(manager: EntityManager, runId: string, articleId: string): Promise<void> {
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into("ingestion_run_enrichments")
+    .values({ runId, articleId })
+    .orIgnore()
+    .execute();
+}
+
 // A same-URL sighting enriches when it persists any new contribution: stronger
 // text, GKG tone, or GKG's authoritative source Publisher. Equal or weaker
 // sightings that add nothing are duplicates, regardless of which connector saw
@@ -569,6 +590,7 @@ async function reconcileWithHeld(
   tone: number | null,
   sourcePublisherId: string | null,
   publisherName: string | null,
+  runId: string,
 ): Promise<ItemOutcome> {
   const articles = manager.getRepository(Article);
   const publishers = manager.getRepository(Publisher);
@@ -655,6 +677,7 @@ async function reconcileWithHeld(
         [current.id, PENDING_ASSIGNMENT],
       );
       await improvePublisherName(current.publisherId);
+      await recordEnrichment(manager, runId, current.id);
       return "enriched";
     }
 
@@ -664,7 +687,10 @@ async function reconcileWithHeld(
     });
   }
   const nameUpdated = await improvePublisherName(current.publisherId);
-  return toneUpdate?.affected === 1 || publisherUpdated || nameUpdated ? "enriched" : "duplicate";
+  const outcome: ItemOutcome =
+    toneUpdate?.affected === 1 || publisherUpdated || nameUpdated ? "enriched" : "duplicate";
+  if (outcome === "enriched") await recordEnrichment(manager, runId, current.id);
+  return outcome;
 }
 
 // CONTEXT.md "GKG Annotation": stage the occurrences GKG already extracted
@@ -706,6 +732,7 @@ async function reconcileAndStage(
   connectorId: string,
   text: string | null,
   sourcePublisherId: string | null,
+  runId: string,
 ): Promise<ItemOutcome> {
   const outcome = await reconcileWithHeld(
     manager,
@@ -716,6 +743,7 @@ async function reconcileAndStage(
     item.tone,
     sourcePublisherId,
     item.publisherName,
+    runId,
   );
   // An item declined on rights grounds must leave no derived rows behind. Nothing
   // declines one today (ADR-0032) — this is the shape a re-tightening returns to.
@@ -723,6 +751,7 @@ async function reconcileAndStage(
   const staged = await stageAnnotations(manager, existing.id, item.annotations);
   // A sighting that staged occurrences nobody held contributed something, so it
   // is an Enrichment even with nothing else to add (CONTEXT.md "Enrichment").
+  if (outcome === "duplicate" && staged > 0) await recordEnrichment(manager, runId, existing.id);
   return outcome === "duplicate" && staged > 0 ? "enriched" : outcome;
 }
 
@@ -1016,7 +1045,7 @@ async function discover(connector: IngestionConnector, deps: RunConnectorDeps): 
 // itself that makes it unstorable — a feed and a GKG window are both untrusted
 // input, so a missing link, an unparseable date or a row with no title is an
 // expected outcome that fails the item and not the run.
-async function ingestItem(item: DiscoveredItem, connector: IngestionConnector): Promise<ItemOutcome> {
+async function ingestItem(item: DiscoveredItem, connector: IngestionConnector, runId: string): Promise<ItemOutcome> {
   // Discovery already knows this one cannot be stored (#47), and says why.
   if (item.failure) fail(item.failure);
   // Bound to locals, not read off `item` twice: narrowing a parameter's property
@@ -1079,7 +1108,7 @@ async function ingestItem(item: DiscoveredItem, connector: IngestionConnector): 
     if (held) {
       const sourcePublisher =
         sourceDomain === null ? null : await resolvePublisher(manager, sourceDomain, item.publisherName ?? sourceDomain);
-      return reconcileAndStage(manager, held, item, connector.id, text, sourcePublisher?.id ?? null);
+      return reconcileAndStage(manager, held, item, connector.id, text, sourcePublisher?.id ?? null, runId);
     }
 
     if (await findDuplicateId(manager, domain, title, publishedAt)) return "duplicate";
@@ -1094,6 +1123,9 @@ async function ingestItem(item: DiscoveredItem, connector: IngestionConnector): 
         storyId: null,
         publisherId: publisher.id,
         discoveredByConnectorId: connector.id,
+        // Chapter 07 item 4: the run that created this row, so the `inserted`
+        // count on the run lands on exactly the rows it counted.
+        ingestionRunId: runId,
         title,
         url,
         analysisText: text,
@@ -1117,7 +1149,7 @@ async function ingestItem(item: DiscoveredItem, connector: IngestionConnector): 
       select: { id: true, publisherId: true, analysisTextMode: true, discoveredByConnectorId: true },
     });
     if (!raced) throw new Error(`Article insert was ignored without a canonical URL conflict: ${url}`);
-    return reconcileAndStage(manager, raced, item, connector.id, text, sourceDomain === null ? null : publisher.id);
+    return reconcileAndStage(manager, raced, item, connector.id, text, sourceDomain === null ? null : publisher.id, runId);
   });
 }
 
@@ -1159,7 +1191,7 @@ export async function runConnector(
 
     for (const item of discovery.items) {
       try {
-        counters[await ingestItem(item, connector)] += 1;
+        counters[await ingestItem(item, connector, run.id)] += 1;
       } catch (err) {
         if (!(err instanceof ItemFailure)) throw err;
         counters.failed += 1;

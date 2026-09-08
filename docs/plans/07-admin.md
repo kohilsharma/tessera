@@ -10,7 +10,7 @@ Reserved migration timestamp: `1755779000000`.
 
 ## 1. Restrict connector creation to RSS
 
-- [ ] The create form offers RSS and nothing else.
+- [x] The create form offers RSS and nothing else.
 
 `AdminDashboard.tsx` puts all four kinds in the select: `rss`, `gdelt_gkg`, `gdelt_doc`,
 `readability`. Nothing restricts creation. But three of those four are not things an
@@ -37,7 +37,7 @@ on an existing DOC connector still succeeds.
 
 ## 2. Relabel "feed supplies full text"
 
-- [ ] The checkbox says what it does.
+- [x] The checkbox says what it does.
 
 `feedProvidesFullText` on `IngestionConnector` is read in exactly one place:
 `isExtractionEligibleFeed` in `backend/src/ingestion/runConnector.ts`, and the SQL beneath
@@ -65,7 +65,7 @@ in both directions. Getting this backwards silently is the whole risk of the ite
 
 ## 3. Link connector endpoints
 
-- [ ] An endpoint URL is clickable and opens in a new tab.
+- [x] An endpoint URL is clickable and opens in a new tab.
 
 `AdminDashboard.tsx` renders `note={connector.endpoint}` as plain text.
 
@@ -82,7 +82,7 @@ without another change here.
 
 ## 4. Run drill-down
 
-- [ ] The numbers on a run are clickable and land on the rows they count.
+- [x] The numbers on a run are clickable and land on the rows they count.
 
 This splits into a cheap half and an expensive half, and the expensive half is the reason
 this chapter has a migration.
@@ -128,7 +128,7 @@ the length of the drill-down list are equal, for both inserted and enriched.
 
 ## 5. Paginate the publishers list
 
-- [ ] The admin dashboard stops shipping 4,540 rows.
+- [x] The admin dashboard stops shipping 4,540 rows.
 
 `backend/src/routes/dashboard.ts` loads **every** publisher with a per-row relation count
 and no limit, serializes all of them, and `AdminDashboard.tsx` maps the whole array and
@@ -158,7 +158,7 @@ corpus-wide max is present in the payload.
 
 ## 6. Fix the story merge picker
 
-- [ ] Merging is possible for a Story that is not one of the 50 newest.
+- [x] Merging is possible for a Story that is not one of the 50 newest.
 
 `adminRegisters.tsx` renders the merge picker as two bare `<select>` elements over
 `MERGE_PICKER_STORIES = 50`, the newest Stories only. So a merge involving an older Story
@@ -181,7 +181,7 @@ membership genuinely changed.
 
 ## 7. Prompt versions
 
-- [ ] A version opens into a readable detail sheet, and can be duplicated.
+- [x] A version opens into a readable detail sheet, and can be duplicated.
 
 The mental model here does not match the entity, so read this before building anything.
 
@@ -220,7 +220,7 @@ control, and that duplicate prefills the create form.
 
 ## 8. Database counts panel
 
-- [ ] The admin dashboard states what is actually in the corpus.
+- [x] The admin dashboard states what is actually in the corpus.
 
 New register on the admin dashboard, because the numbers in `00-index.md` were only
 discoverable by opening psql, and they explain most of what looks wrong about the product:

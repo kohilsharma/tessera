@@ -364,7 +364,9 @@ describe("dashboard RBAC", () => {
     expect(res.body.connectors).toContainEqual(
       expect.objectContaining({ name: "Operator RSS", kind: "rss", enabled: false }),
     );
-    expect(res.body.publishers).toContainEqual({
+    // Chapter 07 item 5: publishers arrive as a page of the corpus rather than
+    // the whole array, so the register's rows live in `items`.
+    expect(res.body.publishers.items).toContainEqual({
       id: publisher.id,
       name: "Operator Press",
       domain: "operator-press.example",
@@ -391,7 +393,7 @@ describe("dashboard RBAC", () => {
     const res = await request(app()).get("/api/v1/dashboard/admin").set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    const served = res.body.publishers.find((row: { id: string }) => row.id === publisher.id);
+    const served = res.body.publishers.items.find((row: { id: string }) => row.id === publisher.id);
     expect(served.leaning).toEqual({
       rating: "right",
       label: "Right",

@@ -350,6 +350,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .typeahead button { display: block; width: 100%; padding: 7px 9px; border: 0; background: none; color: var(--bureau-ink); font: 400 .8rem/1.35 var(--font-ui); text-align: left; cursor: pointer; }
 .typeahead button:hover, .typeahead button:focus-visible { background: var(--bench-stock); outline: none; }
 .typeahead-clear { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+/* The searchable picker's pager row and its empty word (chapter 07): the same
+   ruled list, one row that states where the results end rather than offering a
+   record. */
+.typeahead-empty { padding: 7px 9px; color: var(--quiet-ink); font: 400 .8rem/1.35 var(--font-ui); }
+.typeahead-more button { color: var(--quiet-ink); font-weight: 500; }
+.typeahead-more button:disabled { color: var(--quiet-ink); background: none; cursor: default; }
 .filter-field input[type="checkbox"] { accent-color: var(--bureau-ink); }
 
 .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 0; padding-top: 15px; border-top: 1px solid var(--registration-rule); }
@@ -406,6 +412,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    (neutral rule, stock fill on hover) rather than the command's Proof Magenta offset —
    sharing that band's hover rule below rather than restating it here. */
 .index-switch { border: 1px solid var(--registration-rule); padding: 11px 16px; color: var(--bureau-ink); font-size: .78rem; font-weight: 700; text-decoration: none; text-underline-offset: 3px; transition: background-color 140ms ease; }
+/* The switch that names the reading in force (chapter 07's run drill-down uses
+   the same vocabulary): ink fill, so the current one of the pair is told apart
+   before it is read — the applied-pill signal on the switch's own geometry. */
+.index-switch[aria-current="page"] { background: var(--bureau-ink); color: var(--stock-paper); color-scheme: dark; }
 
 /* The register reads as one band on the bench rather than fields floating on
    paper: ink edge because a registered band is ruled in ink (the neutral dashed
@@ -903,6 +913,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .dash-counts > div { border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 15px 17px 17px; }
 .dash-counts dt { margin: 0 0 9px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .dash-counts dd { margin: 0; font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+
+/* The prompt version's detail sheet (chapter 07 item 7): one registered sheet
+   on the bench under the register list it opened from — the record's own
+   vocabulary, because the sheet is a record read, not a dialog interrupting.
+   Its ledger reuses .entry-register; the head band carries the label and the
+   close, and the duplicate command takes the row action's treatment. */
+.prompt-sheet { margin: 18px 0 0; border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 17px 19px; }
+.prompt-sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+.prompt-sheet-head h3 { margin: 0; font: 650 1.05rem/1.2 var(--font-display); letter-spacing: -.01em; }
+.prompt-sheet-head button { border: 0; background: none; padding: 0; color: var(--quiet-ink); font: 500 .7rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; text-decoration: underline; cursor: pointer; }
+.prompt-sheet .entry-register { margin-top: 14px; }
+.prompt-sheet .entry-action { margin-top: 14px; }
 
 /* The way off the surface: ruled destinations under everything the dashboard
    registers, not a line of links separated by interpuncts. */

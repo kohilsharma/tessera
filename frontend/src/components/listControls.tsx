@@ -393,6 +393,129 @@ export function DateRangeFilter({
   );
 }
 
+// A typed fragment arrives at reading speed, and a request per keystroke is
+// neither what the reader meant nor what an API wants. Debounced once for the
+// publisher typeahead, the searchable picker (chapter 07) and the publishers
+// register's search — the shared half of every "type to filter" control.
+export function useDebounced(value: string, ms = 250): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
+
+// The searchable picker chapter 07 builds once and uses twice — the Story merge
+// form's two pickers (item 6) and the publishers register's search (item 5).
+// Type to filter, results fetched server-side through the caller's list
+// endpoint, the chosen record shown as a chip rather than a select option.
+//
+// A select cannot serve either surface: the merge picker was two bare selects
+// over the 50 newest Stories, so an older pair could not be merged at all, and
+// the publishers list is 4,540 rows. The fetch is the caller's function so the
+// two uses stay typed to their own endpoints.
+export function SearchablePicker<T extends { id: string }>({
+  label,
+  placeholder = "Type to search…",
+  selected,
+  onSelected,
+  fetchPage,
+  describe,
+}: {
+  label: string;
+  placeholder?: string;
+  selected: T | null;
+  onSelected: (next: T | null) => void;
+  // One page of results for a typed fragment — the caller decides the endpoint,
+  // the page size, and how the fragment narrows.
+  fetchPage: (q: string, page: number) => Promise<ListEnvelope<T>>;
+  // The words a result row and the selected chip carry, so the control knows a
+  // thing by its name without knowing what kind of thing it is.
+  describe: (item: T) => string;
+}) {
+  const [text, setText] = useState("");
+  const debounced = useDebounced(text);
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  // A new fragment starts over from page 1: results are ordered by the endpoint,
+  // and page 3 of one term is nothing in particular under another.
+  useEffect(() => {
+    setPage(1);
+  }, [debounced]);
+  const results = useQuery({
+    queryKey: ["searchable-picker", label, debounced, page],
+    queryFn: () => fetchPage(debounced, page),
+    enabled: open,
+  });
+
+  if (selected) {
+    return (
+      <label className="filter-field filter-field--applied">
+        {label}{" "}
+        <button type="button" className="typeahead-clear" onClick={() => onSelected(null)}>
+          {describe(selected)} — clear
+        </button>
+      </label>
+    );
+  }
+  return (
+    <div className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
+      <label>
+        {label}{" "}
+        <input
+          type="search"
+          value={text}
+          placeholder={placeholder}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setOpen(true);
+          }}
+        />
+      </label>
+      {open && results.data && (
+        // onMouseDown beats the blur: the click that picks a result is the same
+        // event that would close the list.
+        <ul className="typeahead" role="listbox" aria-label={`${label} results`}>
+          {results.data.items.length === 0 && <li className="typeahead-empty">No matches.</li>}
+          {results.data.items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onSelected(item);
+                  setText("");
+                  setOpen(false);
+                }}
+              >
+                {describe(item)}
+              </button>
+            </li>
+          ))}
+          {results.data.totalPages > 1 && (
+            <li className="typeahead-more">
+              <button
+                type="button"
+                disabled={page >= results.data.totalPages}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                {page >= results.data.totalPages
+                  ? `End of ${results.data.totalPages} pages`
+                  : `More (page ${page} of ${results.data.totalPages})`}
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // Takes the list envelope whole rather than four loose numbers: the page size is
 // what turns "page 2 of 5" into the reader's actual position in the result set,
 // and every caller already has the envelope in hand. Derived from the API's own

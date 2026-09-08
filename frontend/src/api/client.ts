@@ -269,6 +269,10 @@ export type IngestionRunSummary = {
   rejectedByPolicy: number;
   failed: number;
   errorSummary: string | null;
+  // Chapter 07 item 4: false where this run's counts have no rows to land on —
+  // every run before the linkage migration, or one whose articles are all still
+  // unclustered. The console states that rather than linking.
+  articlesLinked?: boolean;
 };
 
 // #49: mirrors backend/src/entities/ClusteringRun.ts. CONTEXT.md "Clustering Run"
@@ -337,18 +341,52 @@ export type PromptTemplateSummary = {
   params: PromptParams;
   isCurrent: boolean;
   createdAt: string;
+  // Chapter 07 item 7: how many GenerationRuns reference this version — what a
+  // detail sheet states, and the number that says what tuning reaches.
+  generationRunCount?: number;
+};
+
+export type PublisherPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  // The corpus-wide article-count max the measure bars are sized against, so a
+  // bar's length means the same thing on every page (chapter 07 item 5).
+  corpusWidestArticleCount: number;
+  q: string;
+  items: PublisherSummary[];
+};
+
+// Chapter 07 item 8: what is actually in the corpus, as counts. Mirrors
+// backend/src/lib/corpusCounts.ts. The two counts that explain a surprise —
+// how many articles can never cluster, and how many Stories are outside the
+// recency window — are labelled as answers on the console, not as trivia.
+export type CorpusCounts = {
+  analysisModes: { mode: AnalysisTextMode; articleCount: number; clusteredCount: number }[];
+  stories: { total: number; curated: number; insideRecencyWindow: number };
+  assignments: { autoAccepted: number; pendingReview: number; unassigned: number };
+  publishers: number;
+  entities: number;
+  entityEdges: number;
+  mergeProposalsOutstanding: number;
+  // Users by role, active and inactive (chapter 07 item 8).
+  users: { role: UserRole; active: number; inactive: number }[];
+  recencyWindowHours: number;
 };
 
 export type AdminDashboardData = {
   role: "admin";
   userCounts: Record<UserRole, number>;
+  corpusCounts: CorpusCounts;
   connectors: ConnectorSummary[];
   ingestionRuns: IngestionRunSummary[];
   clusteringRuns: ClusteringRunSummary[];
   entityResolutionRuns: EntityResolutionRunSummary[];
   promptClaimCountRange: { min: number; max: number };
   promptTemplates: PromptTemplateSummary[];
-  publishers: PublisherSummary[];
+  // Chapter 07 item 5: a page of the corpus rather than all 4,540 rows.
+  publishers: PublisherPage;
 };
 
 // Every list endpoint takes the same optional filter/sort/page params, so they
@@ -395,8 +433,16 @@ export function removeFromWatchlist(id: string): Promise<void> {
   return sendJson("DELETE", `/api/v1/watchlist/${id}`, undefined, "Could not remove this from your watchlist");
 }
 
-export function getAdminDashboard(): Promise<AdminDashboardData> {
-  return getJson("/api/v1/dashboard/admin", "Could not load this dashboard");
+// The publishers register's search and page ride the console request (chapter
+// 07 item 5), so what would be a filter on a list endpoint is a query param on
+// the dashboard here.
+export function getAdminDashboard(
+  params: { publishersQ?: string; publishersPage?: number } = {},
+): Promise<AdminDashboardData> {
+  return getJson(
+    `/api/v1/dashboard/admin${toQueryString(params)}`,
+    "Could not load this dashboard",
+  );
 }
 
 export type AdminUserListParams = { page?: number; pageSize?: number; role?: UserRole; active?: boolean; q?: string };
@@ -603,6 +649,8 @@ export type StoryListParams = {
   // A title fragment, for the Story picker in BriefForm: typing narrows the
   // index rather than browsing it.
   q?: string;
+  // Chapter 07 item 4: narrows to the Stories one clustering run seeded.
+  clusteringRunId?: string;
 };
 
 // Mirrors backend/src/lib/listQuery.ts's shared filter+sort+pagination contract.
@@ -905,6 +953,43 @@ export type ConnectorDeleteResult = { id: string; status: "deleted"; runsRetaine
 
 export function deleteIngestionConnector(connectorId: string): Promise<ConnectorDeleteResult> {
   return sendJson("DELETE", `/api/v1/ingestion/connectors/${connectorId}`, undefined, "Could not delete this connector");
+}
+
+// Chapter 07 item 4: the run drill-down. One run's articles — inserted (the rows
+// it created) or enriched (the rows its sightings contributed something to) —
+// with no Story-membership filter, because the rule is that a clickable count
+// lands on exactly the rows it counted and most of a run's rows are unclustered.
+// `story` is a membership *label* rather than a filter: it decides whether a row
+// can open its Article record or only its publisher's page. Admin-only.
+export type RunArticle = {
+  id: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+  analysisTextMode: AnalysisTextMode;
+  publisher: { id: string; name: string };
+  story: { id: string; slug: string; title: string } | null;
+};
+
+export type IngestionRunArticles = {
+  run: IngestionRunSummary;
+  kind: "inserted" | "enriched";
+  items: RunArticle[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export function getIngestionRunArticles(
+  runId: string,
+  kind: "inserted" | "enriched",
+  page: number,
+): Promise<IngestionRunArticles> {
+  return getJson(
+    `/api/v1/ingestion/runs/${runId}/articles${toQueryString({ kind, page })}`,
+    "Could not load this run's articles",
+  );
 }
 
 // #49: the Admin clustering trigger, an enqueue for the same reason the ingestion

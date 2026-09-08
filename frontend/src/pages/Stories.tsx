@@ -28,9 +28,12 @@ export default function Stories() {
     : undefined;
   const publisherId = list.get("publisher") || undefined;
   const hasAnalysis = list.get("hasAnalysis") === "true" ? true : undefined;
+  // Chapter 07 item 4: the run a drill-down landed on. Sent straight through and
+  // never a control, for the same reason the article index's run filter is not.
+  const clusteringRunId = list.get("clusteringRunId") || undefined;
 
   const query = useQuery({
-    queryKey: ["stories", { ...list, sortField, leaning, publisher: publisherId, hasAnalysis }],
+    queryKey: ["stories", { ...list, sortField, leaning, publisher: publisherId, hasAnalysis, clusteringRunId }],
     queryFn: () =>
       getStories({
         category: list.category || undefined,
@@ -41,6 +44,7 @@ export default function Stories() {
         leaning,
         publisher: publisherId,
         hasAnalysis,
+        clusteringRunId,
       }),
   });
 
