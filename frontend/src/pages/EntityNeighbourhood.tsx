@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,19 +9,17 @@ import {
 } from "../api/client";
 import { DashboardRegister, RegisterRow } from "../components/dashboardArchetype";
 import {
-  boundNote,
   corpusLedger,
   drawnOf,
   edgesOn,
-  graphRule,
   GraphKey,
   GraphPlot,
-  namesMatching,
   otherEnd,
   reports,
+  useGraphNameSearch,
 } from "../components/graphRegister";
 import { DateStamp, Entry, FilterRegister } from "../components/indexArchetype";
-import { SearchTermFilter, ThemeFacetFilter } from "../components/listControls";
+import { Pagination, SearchTermFilter, ThemeFacetFilter, useClientPage } from "../components/listControls";
 import { useMotions } from "../components/motion";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { Rail } from "../components/rail";
@@ -37,6 +34,10 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 // (backend/src/graph/loadGraphView.ts), so the two pictures cannot disagree about what is in
 // the graph. What this page owes a reader on top of #68's statement of corpus and window is
 // depth: a hop count is invisible in a layout, so it is stated in the ledger.
+
+// A page of the "Reported alongside" register, matching the global view's rail: a list a
+// reader scans, paged through chapter 01's shared control rather than drawn to its end.
+const NEIGHBOUR_PAGE_SIZE = 10;
 
 // The reporting one link was observed in, opened under the name it belongs to. Its own request
 // and its own four states: a reader who opens a link is owed either the evidence or the reason
@@ -138,9 +139,6 @@ export default function EntityNeighbourhood() {
   // so a line tapped between two neighbours has somewhere to land (see `onOpenEdge`). One at
   // a time: the drawer answers "was this pair really reported together", about one pair.
   const openLink = searchParams.get("link");
-  // The rail's name list narrowed to the one name a reader is looking for, as on the
-  // global graph (namesMatching, shared with its rail).
-  const [nameQuery, setNameQuery] = useState("");
   const motions = useMotions();
   const navigate = useNavigate();
   const query = useQuery({
@@ -148,6 +146,20 @@ export default function EntityNeighbourhood() {
     queryFn: () => getEntityNeighbourhood(entityId!, theme || null),
     enabled: !!entityId,
   });
+  // The rail's name search and its canvas half, as on the global graph (chapter 05
+  // item 4) — one hook, because it is one feature there too. Fed the neighbours
+  // rather than the whole node list: the focus is the page, not a row in its own
+  // register. `useClientPage` shares the search's query and the facet as its reset
+  // key, so either one starting a new reading starts the register on its first page.
+  const { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId } = useGraphNameSearch(
+    (query.data?.nodes ?? []).filter((node) => node.id !== entityId),
+  );
+  const { page: neighbourPage, setPage: setNeighbourPage, totalPages } = useClientPage(
+    shown.length,
+    NEIGHBOUR_PAGE_SIZE,
+    `${nameQuery}
+${theme}`,
+  );
 
   // The facet in the address bar, so a narrowed neighbourhood is a link a reader can share —
   // and an open drawer closed with it, because the link it belonged to may not survive the
@@ -185,7 +197,6 @@ export default function EntityNeighbourhood() {
   const view = query.data;
   const { focus, themes, neighbourCount } = view;
   const neighbours = view.nodes.filter((node) => node.id !== focus.id);
-  const shown = namesMatching(neighbours, nameQuery);
   // Every drawn line each name is on, and from it the tie each neighbour is on the page for.
   // Read from the edges in view rather than from a count the endpoint could send, so the
   // numbers stated in words are the ones this page's own picture encodes.
@@ -195,6 +206,10 @@ export default function EntityNeighbourhood() {
   );
   const heaviest = peakOf(neighbours.map((node) => ties.get(node.id) ?? 0));
   const drawn = drawnOf(neighbours.length, neighbourCount);
+  const pageOfNeighbours = shown.slice(
+    (neighbourPage - 1) * NEIGHBOUR_PAGE_SIZE,
+    neighbourPage * NEIGHBOUR_PAGE_SIZE,
+  );
   // The facet travels with the reader walking from name to name: a narrowed reading of the
   // graph stays narrowed until they widen it. `link` travels only where a caller names one,
   // which is a line tapped between two neighbours — the reader arrives with its evidence open.
@@ -253,6 +268,12 @@ export default function EntityNeighbourhood() {
           // which the ledger sits above.
           ...corpusLedger(view.retainedDays),
           { term: "Drawn", value: drawn },
+          // The rule and the bound the prose used to carry, as counts in the ledger where
+          // counts belong (chapter 05 item 5).
+          { term: "Names enter at", value: `${view.promotionFloor} separate reports` },
+          ...(neighbours.length < neighbourCount
+            ? [{ term: "Kept", value: `the ${neighbours.length} names most reported alongside this one` }]
+            : []),
         ]}
       />
 
@@ -285,8 +306,8 @@ export default function EntityNeighbourhood() {
                 heading="Reported alongside"
                 folio={`${shown.length} of ${neighbours.length} drawn · most reported together first`}
               >
-                <EntryList total={neighbourCount}>
-                  {shown.map((node) => {
+                <EntryList total={shown.length}>
+                  {pageOfNeighbours.map((node) => {
                     const weight = ties.get(node.id) ?? 0;
                     // The interlinks this neighbour carries: the lines the picture draws from it to
                     // another neighbour rather than to the focus. Counted, not weighed — an interlink
@@ -328,19 +349,32 @@ export default function EntityNeighbourhood() {
                           </div>
                         }
                         action={
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            aria-controls={panelId}
-                            onClick={() => openEvidence(open ? null : node.id)}
-                          >
-                            {open ? "Hide reporting" : "Show reporting"}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-controls={panelId}
+                              onClick={() => openEvidence(open ? null : node.id)}
+                            >
+                              {open ? "Hide reporting" : "Show reporting"}
+                            </button>{" "}
+                            {/* The canvas's own address for this name, where the global view
+                                has one too: the viewport moves to it, highlighted. */}
+                            <button type="button" onClick={() => setRevealId(node.id)}>
+                              Locate on the canvas
+                            </button>
+                          </>
                         }
                       />
                     );
                   })}
                 </EntryList>
+                {shown.length > NEIGHBOUR_PAGE_SIZE && (
+                  <Pagination
+                    envelope={{ page: neighbourPage, pageSize: NEIGHBOUR_PAGE_SIZE, total: shown.length, totalPages }}
+                    onGoToPage={setNeighbourPage}
+                  />
+                )}
               </DashboardRegister>
             )}
           </>
@@ -368,19 +402,25 @@ export default function EntityNeighbourhood() {
           </EmptyState>
         ) : (
           <>
+            {/* Chapter 05 item 5: the two honest facts, and nothing else — this picture
+                reads a wider and rougher corpus than the rest of Tessera, and a report
+                here will not always open onto a readable Story. The rule and the bound
+                the old paragraph also carried are counts, and counts live in the
+                masthead's ledger. */}
             <p className="record-prose">
               Names reported alongside <strong>{focus.canonicalName}</strong> in the{" "}
               <strong>retained firehose</strong> — GDELT&rsquo;s Global Knowledge Graph over the last{" "}
-              {view.retainedDays} days, together with Tessera&rsquo;s Curated Corpus.{" "}
-              {graphRule(view.promotionFloor)} Open a link to read those reports.
-              {neighbours.length < neighbourCount &&
-                boundNote(`the ${neighbours.length} names most reported alongside this one`, "neighbourhood")}
+              {view.retainedDays} days, together with Tessera&rsquo;s Curated Corpus. That is a wider
+              and rougher body of reporting than the Stories and Briefs elsewhere in Tessera, so a
+              report here will not always open onto a Story you can read.
             </p>
             <GraphKey nodes={view.nodes} />
             <GraphPlot
               view={view}
               focusId={focus.id}
-              label={`A force-directed graph of ${focus.canonicalName} and the ${neighbours.length} names reported alongside it, joined by ${view.edges.length} co-mention links. Every name it draws is listed in words below it, and opens that name's own neighbourhood.`}
+              matchIds={matchIds}
+              revealId={revealId}
+              label={`A graph of ${focus.canonicalName} and the ${neighbours.length} names reported alongside it, joined by ${view.edges.length} co-mention links. Every name it draws is listed in words beside it, and opens that name's own neighbourhood.`}
               onOpen={(id) => {
                 if (id !== focus.id) navigate(walkTo(id));
               }}

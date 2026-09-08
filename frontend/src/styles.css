@@ -567,42 +567,35 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    prose (#34's Brief attachments) or the timeline's axis (#64) — in which case the
    register has to open its own edge. One rule for both, because it is one reason. */
 .record-section .entry-list-frame { margin-top: 0; }
-.record-section :is(.record-prose, .timeline-axis) + .entry-list-frame { margin-top: 22px; }
+.record-section :is(.record-prose, .timeline-chart, .filter-register) + .entry-list-frame { margin-top: 22px; }
 .record-section .entry-list-frame .entry-list { border-top: 0; }
-.record-section :is(.record-prose, .timeline-axis) + .entry-list-frame .entry-list { border-top: 1px solid var(--registration-rule); }
+.record-section :is(.record-prose, .timeline-chart, .filter-register) + .entry-list-frame .entry-list { border-top: 1px solid var(--registration-rule); }
 
-/* #64's volume overlay: reporting per period as a row of bars on one baseline —
-   the dashboard measure's reasoning (DESIGN.md's Redundant Signal Rule) at the
-   register's scale, restating the register below it and claiming nothing more. A
-   period with no reporting draws no bar, because nothing is what happened there;
-   the baseline rule is what keeps that period on the axis rather than out of it. */
-.timeline-volume { display: flex; align-items: end; gap: 2px; height: 62px; margin: 22px 0 0; border-bottom: 1px solid var(--registration-rule); }
-.timeline-volume > * { flex: 1 1 0; min-width: 2px; }
-.timeline-volume > i { height: calc(var(--share) * 100%); background: var(--proof-blue); }
-
-/* #96: on the search timeline a bar is how a reader picks a period, so the *column* is
-   the target and not the drawn bar — a one-count bucket on a tall axis draws a sliver,
-   and a sliver is not something a hand can hit. The measurement moves into ::after so
-   the hit area and the quantity are two different rectangles.
-   The radio itself is clipped, not hidden: it is what makes the row one tab stop the
-   arrow keys move inside, so it has to stay focusable. Its ring is therefore drawn on
-   the column, which is the thing a reader can see. */
-.timeline-period { position: relative; align-self: stretch; display: block; cursor: pointer; transition: background-color 140ms ease; }
-.timeline-period input { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; opacity: 0; }
-.timeline-period::after { content: ""; position: absolute; inset: auto 0 0 0; height: calc(var(--share) * 100%); background: var(--proof-blue); transition: background-color 140ms ease; }
-.timeline-period:hover::after, .timeline-period:has(:checked)::after { background: var(--bureau-ink); }
-.timeline-period:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
-/* The column answers the pointer, not just the bar: a period with no reporting draws no
-   bar at all (above), and a target that stays blank under the cursor reads as dead. */
-.timeline-period:hover { background: var(--bench-stock); }
-/* The picked period wears the current-state mark the nav wears — a three-pixel ink rule
-   under the column — so the selection survives greyscale and does not rest on the bar's
-   colour alone. It is a *rule* and not a filled column on purpose: filled, a lull reads as
-   the loudest mark on the axis, which is the opposite of what it means. */
-.timeline-period:has(:checked) { box-shadow: inset 0 -3px var(--bureau-ink); }
-/* The axis' two ends, in the measurement face: a row of bars states a shape, and a
-   shape with no span stated under it is a picture of nothing. */
-.timeline-axis { display: flex; justify-content: space-between; gap: 12px; margin: 9px 0 0; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+/* #64 / chapter 05 item 1: the volume axis on Recharts. The charting library owns the
+   bars, ticks and tooltip; this owns the frame — the hairline the baseline rests on and
+   the scroll a sixty-bucket axis needs (DESIGN.md §6: wide content scrolls inside its
+   own container, never the page). The inner block's min-width comes from the component,
+   sized to the bucket count, so a short axis still fills its frame and a long one
+   scrolls rather than compressing. */
+.timeline-chart { margin: 22px 0 0; }
+.timeline-chart-scroll { overflow-x: auto; border-bottom: 1px solid var(--registration-rule); }
+.timeline-chart-inner { position: relative; }
+.timeline-chart .recharts-cartesian-axis-tick text { fill: var(--quiet-ink); font: 500 .66rem var(--font-mono); }
+.timeline-chart .recharts-y-axis .recharts-cartesian-axis-tick text { text-transform: uppercase; letter-spacing: .04em; }
+.timeline-chart .recharts-cartesian-grid line, .timeline-chart .recharts-reference-line line { stroke: var(--rule); }
+/* The tooltip: a stated fact on ruled stock, in the same register as the period note —
+   the count is information, not chrome, so it is not a floating glass panel. */
+.timeline-tooltip { margin: 0; border: 1px solid var(--registration-rule); background: var(--stock-paper); padding: 7px 10px; font: 500 .74rem var(--font-mono); color: var(--bureau-ink); }
+/* What the dashed rules through the axis are, one line under the chart: the marks are
+   visual ties to the event rows in the register below, and a mark nobody names is a
+   decoration. */
+.timeline-event-key { margin: 9px 0 0; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+/* A lane's compact drawing: no axes, so the frame's own rule is the baseline the whole
+   set's chart above it established. */
+.timeline-chart--lane .timeline-chart-scroll { margin-top: 15px; }
+/* The way into a lane reading (chapter 05 item 2), in the row-action treatment: a state
+   change on this page, not a navigation. */
+.timeline-lane-toggle { margin: 15px 0 0; }
 
 /* #65's lanes: one register per Story under the search timeline's shared axis. A lane is
    a register on a surface, so it takes the heading scale and the head band a dashboard
@@ -612,15 +605,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .timeline-lane { margin-top: 42px; }
 .timeline-lane h2 a { color: var(--bureau-ink); text-decoration: none; text-underline-offset: 3px; }
 .timeline-lane h2 a:hover, .timeline-lane h2 a:focus-visible { text-decoration: underline; }
-.timeline-lane .timeline-volume + .entry-list-frame .entry-list { border-top: 0; }
+.timeline-lane .timeline-chart--lane + .entry-list-frame .entry-list { border-top: 0; }
 /* #96: what a picked period did, and the way back out of it. A stated note on ruled
    stock rather than a coloured band — narrowing is a state the reader asked for, not a
    warning — and it holds its own escape, since a radio cannot be un-picked by picking it
    again. */
 .timeline-period-note { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin: 15px 0 0; border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 11px 14px; font-size: .86rem; }
-/* A lane that has nothing in the picked period keeps its bars and says so in words: a
-   quiet Story is an answer, and dropping the lane would hide it. */
-.timeline-lane-quiet { margin: 22px 0; color: var(--quiet-ink); font-size: .88rem; }
+/* A quiet answer in the register's own register: a lane with nothing in the picked period
+   keeps its bars and says so, a rail search that matched no name says so — stated in words
+   rather than as a missing block, because a quiet result is an answer. */
+.quiet-note { margin: 22px 0; color: var(--quiet-ink); font-size: .88rem; }
 
 /* The rights note is a register of stated facts, not a small-print line: ruled
    rows, term in the measurement face, value in the reading face. Also the fact

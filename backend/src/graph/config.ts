@@ -79,11 +79,13 @@ export const EDGES_PER_ENTITY = envNumber("GRAPH_EDGES_PER_ENTITY", 25, { min: 1
 // number of its own, and so `GET /graph` can take no parameters at all — a bound a
 // caller cannot name is a bound a caller cannot widen.
 //
-// 60 nodes: at ADR-0019's 200 a force layout has more labels than gaps, and the reader
-// is left panning a hairball to find the name they came for. The most present 60 of the
+// 50 names: at ADR-0019's 200 a force layout has more labels than gaps, and the reader
+// is left panning a hairball to find the name they came for. The most present 50 of the
 // working set is a picture; the page states the other number beside it, so a reader is
-// never left thinking 60 is all there is.
-export const VIEW_NODE_CAP = envNumber("GRAPH_VIEW_NODES", 60, { min: 1, max: 200 });
+// never left thinking 50 is all there is. (Chapter 05 lowered it from 60 alongside the
+// community remodel, which gives every name a group to sit in and so needs a little more
+// room per name.)
+export const VIEW_NODE_CAP = envNumber("GRAPH_VIEW_NODES", 50, { min: 1, max: 200 });
 
 // 6 neighbours: 60 nodes at 6 is at most ~180 edges, which is a graph a person reads a
 // path through. Applied from both ends, as the pass's bound is, and for the same reason

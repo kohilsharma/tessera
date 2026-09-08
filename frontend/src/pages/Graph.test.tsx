@@ -14,12 +14,28 @@ import { jsonResponse, renderWithProviders } from "../test/renderWithProviders";
 // carries nothing they cannot reach.
 //
 // `on` is captured rather than ignored: the tap handler the stub is handed is the canvas's
-// only behaviour, and calling it is the only way to check where a node opens (#69).
+// only behaviour, and calling it is the only way to check where a node opens (#69). The
+// collection is a chainable recorder, so the name search's canvas half (chapter 05 item 4)
+// is checkable too: what the search asked the canvas to emphasize is in its calls.
 const destroy = vi.fn();
 const on = vi.fn();
 const zoom = vi.fn(() => 1);
 const fit = vi.fn();
-vi.mock("cytoscape", () => ({ default: vi.fn(() => ({ destroy, on, zoom, fit })) }));
+const center = vi.fn();
+const collection = {
+  addClass: vi.fn((): typeof collection => collection),
+  removeClass: vi.fn((): typeof collection => collection),
+  connectedEdges: vi.fn((): typeof collection => collection),
+  nonempty: vi.fn(() => true),
+};
+const nodes = vi.fn(() => collection);
+const edges = vi.fn(() => collection);
+const getElementById = vi.fn(() => collection);
+vi.mock("cytoscape", () => ({
+  default: Object.assign(vi.fn(() => ({ destroy, on, zoom, fit, center, nodes, edges, getElementById })), {
+    use: vi.fn(),
+  }),
+}));
 
 const node = (id: string, canonicalName: string, kind: GraphView["nodes"][number]["kind"], articleCount: number) => ({
   id,
@@ -149,7 +165,12 @@ describe("Knowledge graph — the corpus it reads", () => {
 
     expect(await screen.findByText("Drawn")).toBeInTheDocument();
     expect(screen.getByText("Drawn").closest("div")).toHaveTextContent("3 of 5 names");
-    expect(screen.getByText(/Showing the 3 most reported names/)).toBeInTheDocument();
+    // The bound, as a count in the ledger rather than a sentence in the prose
+    // (chapter 05 item 5), beside the rule that governs what is a name at all.
+    expect(screen.getByText("Kept").closest("div")).toHaveTextContent(
+      "the 3 most reported names, and each one's strongest links",
+    );
+    expect(screen.getByText("Names enter at").closest("div")).toHaveTextContent("5 separate reports");
   });
 
   it("claims no bound when it drew the whole working set", async () => {
@@ -157,7 +178,7 @@ describe("Knowledge graph — the corpus it reads", () => {
 
     expect(await screen.findByText("Drawn")).toBeInTheDocument();
     expect(screen.getByText("Drawn").closest("div")).toHaveTextContent("All 3 names");
-    expect(screen.queryByText(/Showing the 3 most reported/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/most reported names/)).not.toBeInTheDocument();
   });
 });
 
@@ -178,7 +199,7 @@ describe("Knowledge graph — the picture and its reading in words", () => {
 
     const plot = await screen.findByRole("img");
     expect(plot).toHaveAccessibleName(
-      "A force-directed graph of 3 names joined by 2 co-mention links. Every name it draws is listed in words below it, and opens that name's own neighbourhood.",
+      "A graph of 3 names joined by 2 co-mention links, grouped so names reported together sit beside each other. Every name it draws is listed in words beside it, and opens that name's own neighbourhood.",
     );
   });
 
@@ -266,5 +287,82 @@ describe("Knowledge graph — the picture and its reading in words", () => {
     expect(zoom).toHaveBeenCalledWith(1.2);
     expect(zoom).toHaveBeenCalledWith(0.8);
     expect(fit).toHaveBeenCalledWith(undefined, 28);
+  });
+});
+
+// Chapter 05 item 4's own checks: the rail's search highlights its matches on the canvas —
+// dim the rest, keep them drawn — and a row's Locate moves the viewport to the name it
+// names. The canvas is the stub, so the classes it was asked to wear are the assertion.
+describe("Knowledge graph — the name search", () => {
+  it("narrows the names by a partial match and highlights that match on the canvas", async () => {
+    render();
+
+    await screen.findByRole("region", { name: "Names in the graph" });
+    getElementById.mockClear();
+    collection.addClass.mockClear();
+
+    await userEvent.type(screen.getByLabelText("Search"), "ada");
+
+    const register = screen.getByRole("region", { name: "Names in the graph" });
+    expect(within(register).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(register).getByRole("link", { name: "Ada Lovelace" })).toBeInTheDocument();
+    expect(getElementById).toHaveBeenCalledWith("e2");
+    expect(collection.addClass).toHaveBeenCalledWith("graph-searched");
+    // The rest are dimmed rather than removed: removing the non-matching names would
+    // destroy the neighbourhood context that makes a match mean anything.
+    expect(collection.addClass).toHaveBeenCalledWith("graph-searched-off");
+
+    // And clearing the box clears the canvas with it.
+    await userEvent.clear(screen.getByLabelText("Search"));
+    expect(collection.removeClass).toHaveBeenCalledWith("graph-searched graph-searched-off");
+  });
+
+  it("says so when no name matches what was typed, and keeps the picture drawn", async () => {
+    render();
+
+    await userEvent.type(await screen.findByLabelText("Search"), "zeppelin");
+
+    const register = screen.getByRole("region", { name: "Names in the graph" });
+    expect(register).toHaveTextContent(/No name matches/);
+    expect(screen.getByRole("img")).toBeInTheDocument();
+  });
+
+  it("moves the viewport to a name whose row asked for it", async () => {
+    render();
+
+    const register = await screen.findByRole("region", { name: "Names in the graph" });
+    getElementById.mockClear();
+    await userEvent.click(within(register).getAllByRole("button", { name: "Locate on the canvas" })[0]);
+
+    expect(getElementById).toHaveBeenCalledWith("e1");
+    expect(zoom).toHaveBeenCalledWith(1.3);
+    expect(center).toHaveBeenCalledWith(collection);
+  });
+});
+
+// Chapter 05 item 4: the rail's name list is bounded like every long list, through the
+// shared paging control, client-side over the names the payload already holds.
+describe("Knowledge graph — the rail's name list pages", () => {
+  it("shows a page of names at a time and steps through them", async () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      node(`e${i + 1}`, `Name number ${i + 1}`, "person", 20 - i),
+    );
+    render({ nodes: many, edges: [], entityCount: 12, articleCount: 40 });
+
+    const register = await screen.findByRole("region", { name: "Names in the graph" });
+    expect(within(register).getAllByRole("listitem")).toHaveLength(10);
+    expect(screen.getByText(/Entries 1–10 of 12/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(within(register).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText(/Entries 11–12 of 12/)).toBeInTheDocument();
+
+    // And typing starts the list over on its first page, wherever it was — and a match
+    // set that fits one page draws no paging control at all.
+    await userEvent.click(screen.getByRole("button", { name: "Previous" }));
+    await userEvent.type(screen.getByLabelText("Search"), "number 1");
+    expect(within(register).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.queryByText(/Entries/)).not.toBeInTheDocument();
   });
 });

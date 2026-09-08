@@ -307,12 +307,17 @@ what it is showing ("5 of 31"). No page grows without limit; no page scrolls hor
 
 ## 9. Libraries
 
-See ADR-0030. Behaviour comes from **Base UI**, charts from **Recharts**, the graph from
-**Cytoscape**, motion from **Motion**, icons from **Phosphor**, tables from **TanStack Table**.
-Styling is **CSS Modules** over the token contract — no utility-class framework.
+See ADR-0030, which names where each of these lives in the code — kept true as of chapter 05.
+Behaviour comes from **Base UI**, charts from **Recharts**, the graph from **Cytoscape** with
+**fcose**, motion from **Motion**, icons from **Phosphor**. Styling is **CSS Modules** over the
+token contract — no utility-class framework. TanStack Table is the pick for the first surface that
+needs client-side column sorting; none has arrived, so it is not installed.
 
 Nothing is hand-rolled that a library does properly. The previous system's hand-drawn CSS bars and
-icon-free surfaces are the specific failure this replaces.
+icon-free surfaces are the specific failure this replaces. One examined exception: a **meter** — a
+register row's measure or a dashboard measure bar, one filled span stating one value with the
+number printed beside it — is not a chart, and Recharts has no meter; the reasoning and the
+upgrade trigger are recorded in ADR-0030.
 
 ## 10. Don'ts
 

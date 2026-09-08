@@ -40,7 +40,7 @@ here. Leave the constant and make the page state the depth it drew, which it alr
 
 ## 1. One timeline component, on Recharts
 
-- [ ] Both timelines are the same component, drawn with Recharts, and interactive.
+- [x] Both timelines are the same component, drawn with Recharts, and interactive.
 
 Today there are two drawings from one data source. `TimelineRegister` calls
 `TimelineVolume` **without** `periods`, so the story view renders `role="img"` and nothing
@@ -83,7 +83,7 @@ text, not only in `aria-label`.
 
 ## 2. Search timeline: collapsible lanes
 
-- [ ] The search view reads as one timeline until you open a lane.
+- [x] The search view reads as one timeline until you open a lane.
 
 `SearchTimeline.tsx` draws the shared axis once plus one bar row per Story lane, so a
 search matching eight Stories draws nine things. That is what made the page feel busy.
@@ -107,7 +107,7 @@ expanding reveals the lanes.
 
 ## 3. Remodel the graph
 
-- [ ] Names are grouped by community, and the picture is readable.
+- [x] Names are grouped by community, and the picture is readable.
 
 Kind already drives shape and colour, so grouping by kind would only restate what the
 shape says. Group by **community** instead: run a clustering pass over the edges so names
@@ -141,7 +141,7 @@ still passing.
 
 ## 4. Search the graph
 
-- [ ] Names are searchable and a match highlights on the canvas.
+- [x] Names are searchable and a match highlights on the canvas.
 
 There is no name search anywhere in `graphRegister.tsx`, `Graph.tsx` or
 `EntityNeighbourhood.tsx`. This is the item you asked for most directly.
@@ -164,7 +164,7 @@ matching node carries a highlighted class.
 
 ## 5. Rewrite the graph prose
 
-- [ ] The paragraphs under the graph and the neighbourhood are a few plain lines.
+- [x] The paragraphs under the graph and the neighbourhood are a few plain lines.
 
 Current text under the knowledge graph:
 
@@ -203,7 +203,7 @@ who did not ask, cut it.
 
 ## 6. Close out `DESIGN.md` §9 and ADR-0030
 
-- [ ] The libraries section states where each library is used, and it is true.
+- [x] The libraries section states where each library is used, and it is true.
 
 Deferred here from chapter 02 item 7. §9 claims "nothing is hand-rolled that a library
 does properly". After items 1 and 3 that is nearly true; finish it by checking the

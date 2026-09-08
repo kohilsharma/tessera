@@ -124,13 +124,73 @@ describe("Search timeline — UI states", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    expect(await screen.findByRole("link", { name: "Semiconductor alliance" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Alliance moves to fabrication" })).toBeInTheDocument();
+  });
+});
+
+// Chapter 05 item 2: the lanes sit behind a toggle, collapsed by default — a search
+// matching eight Stories used to draw nine bar rows on arrival. What a jsdom render can
+// count is the one thing each chart always draws: its hidden radio group. One on first
+// paint, one per lane after expanding.
+const expandLanes = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: "Show one lane per Story" }));
+};
+
+describe("Search timeline — lanes behind a toggle", () => {
+  it("draws exactly one chart on first paint, whatever the query matched", async () => {
+    render();
+
+    expect(await screen.findAllByRole("radiogroup")).toHaveLength(1);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+
+  it("lists the whole match set under the one chart while the lanes are closed", async () => {
+    render();
+
+    const list = await screen.findByRole("list");
+    expect(within(list).getAllByRole("link", { name: /Alliance|Tariff|fab|site/ })).toHaveLength(3);
+  });
+
+  it("reveals the lanes on expanding, and closes them again", async () => {
+    render();
+    await expandLanes();
+
+    const lanes = await screen.findAllByRole("region");
+    expect(lanes).toHaveLength(2);
+    expect(lanes[0]).toHaveAccessibleName("Semiconductor alliance");
+    expect(screen.getByRole("button", { name: "Hide the lanes" })).toHaveAttribute("aria-expanded", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide the lanes" }));
+    // The lanes leave through the vocabulary's exit, so they are gone once it finishes
+    // rather than in the same tick as the click.
+    await waitFor(() => expect(screen.queryByRole("region")).not.toBeInTheDocument());
+  });
+
+  // A lane is a chart of its own, so a broad query is never thirty drawings at once:
+  // the page is a page of lanes through chapter 01's shared control.
+  it("pages the lanes rather than drawing them all", async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      story: { id: `s${i}`, slug: `story-${i}`, title: `Story number ${i}` },
+      volume: [1, 0, 0],
+    }));
+    render({ lanes: many });
+
+    await expandLanes();
+
+    expect(screen.getAllByRole("region")).toHaveLength(4);
+    expect(screen.getByText(/Entries 1–4 of 9/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getAllByRole("region")).toHaveLength(4);
+    expect(screen.getByText(/Entries 5–8 of 9/)).toBeInTheDocument();
   });
 });
 
 describe("Search timeline — one lane per Story", () => {
   it("gives each Story its own lane, in the order its coverage began", async () => {
     render();
+    await expandLanes();
 
     const lanes = await screen.findAllByRole("region");
     expect(lanes).toHaveLength(2);
@@ -140,6 +200,7 @@ describe("Search timeline — one lane per Story", () => {
 
   it("lists a lane's own matching reporting under it, and nobody else's", async () => {
     render();
+    await expandLanes();
 
     const lane = within(await screen.findByRole("region", { name: "Semiconductor alliance" }));
     const rows = lane.getAllByRole("listitem").map((row) => row.textContent);
@@ -157,6 +218,7 @@ describe("Search timeline — one lane per Story", () => {
 
   it("routes a lane into the Story it is a lane of", async () => {
     render();
+    await expandLanes();
 
     expect(await screen.findByRole("link", { name: "Semiconductor alliance" })).toHaveAttribute(
       "href",
@@ -169,6 +231,7 @@ describe("Search timeline — one lane per Story", () => {
   // bars only mean anything beside another lane's if both state the axis they share.
   it("states in words what each lane's bars draw, and that they share one axis", async () => {
     render();
+    await expandLanes();
 
     const rows = await screen.findAllByRole("radiogroup");
     expect(rows[0]).toHaveAccessibleName(/All matching reporting per week across 3 periods/);
@@ -235,6 +298,7 @@ describe("Search timeline — the bars are the way in", () => {
 
   it("narrows every lane to the period a bar picks, and says what it narrowed to", async () => {
     render();
+    await expandLanes();
 
     await userEvent.click((await periods())[1]);
 
@@ -250,6 +314,7 @@ describe("Search timeline — the bars are the way in", () => {
 
   it("says which Stories were quiet in the period rather than dropping their lane", async () => {
     render();
+    await expandLanes();
 
     await userEvent.click((await periods())[0]);
 
@@ -262,6 +327,7 @@ describe("Search timeline — the bars are the way in", () => {
 
   it("gives every period back", async () => {
     render();
+    await expandLanes();
 
     await userEvent.click((await periods())[0]);
     await userEvent.click(screen.getByRole("button", { name: "Show every period" }));
@@ -286,7 +352,10 @@ describe("Search timeline — the bars are the way in", () => {
   // draws a different axis leaves that value naming no bucket at all, and a stale
   // selection must resolve to no selection rather than to whichever bucket is nearby.
   it("selects nothing for a period the drawn axis does not have", async () => {
-    render({}, "/timeline?q=fabrication&period=2020-06-01T00:00:00.000Z");
+    // Lanes open and a stale period in the URL together: the value names no bucket on
+    // this axis, so it must resolve to no selection rather than to whichever bucket is
+    // nearby — on the whole set's chart and on every lane's.
+    render({}, "/timeline?q=fabrication&lanes=1&period=2020-06-01T00:00:00.000Z");
 
     expect((await periods()).every((bar) => !(bar as HTMLInputElement).checked)).toBe(true);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();

@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import cytoscape from "cytoscape";
+import fcose from "cytoscape-fcose";
 import type { Css, ElementDefinition, StylesheetJson } from "cytoscape";
 import { ArrowsOut, MagnifyingGlassMinus, MagnifyingGlassPlus } from "@phosphor-icons/react";
 import { ENTITY_KINDS, ENTITY_KIND_LABELS, type EntityKind, type GraphEdge, type GraphNode } from "../api/client";
 import { peakOf } from "./scale";
+
+// The plugin registration is module-level because it is a property of the build, not of
+// a render: fcose is the layout both graph surfaces draw (chapter 05 item 3), and
+// registering it per plot would be the same registration made twice.
+cytoscape.use(fcose);
 
 // The graph drawn the same way wherever it is drawn — the bounded global view (#68) and one
 // Entity's neighbourhood (#69). Shared for the reason the two share a read path server-side:
@@ -46,6 +52,21 @@ export const namesMatching = (nodes: GraphNode[], query: string) => {
   return nodes.filter((node) => node.canonicalName.toLowerCase().includes(needle));
 };
 
+// The name search's page-side state, shared by both graph surfaces because it is one feature
+// (chapter 05 item 4): the query, the matches it narrows to, the ids the canvas highlights,
+// and the one name the viewport was last asked to move to. Clearing the box clears the
+// viewport with it — the highlight and the pan are the search's, and neither outlives it.
+export function useGraphNameSearch(nodes: GraphNode[]) {
+  const [nameQuery, setNameQuery] = useState("");
+  const [revealId, setRevealId] = useState<string | null>(null);
+  useEffect(() => {
+    setRevealId(null);
+  }, [nameQuery]);
+  const shown = namesMatching(nodes, nameQuery);
+  const matchIds = nameQuery.trim() ? shown.map((node) => node.id) : null;
+  return { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId };
+}
+
 // The corpus every graph surface reads, and the rule that bounds half of it, in one wording
 // for both. AGENTS.md's membership invariant exempts this seam on the condition that it states
 // its corpus on screen — so the statement is shared with the picture rather than written per
@@ -78,23 +99,6 @@ export function GraphLedger({ retainedDays, rows = [] }: { retainedDays: number;
     </dl>
   );
 }
-
-// What a name is and what a link means, in one wording for every surface that draws them.
-// Written once for the reason the picture is: the promotion floor and the weight are the
-// two things a reader has to be told before any of it is readable, and two pages phrasing
-// them differently would be two claims about one graph.
-export const graphRule = (promotionFloor: number) =>
-  `A name enters the graph once ${promotionFloor} separate reports have named it; common GKG demonyms ` +
-  `are omitted so they cannot crowd out reported subjects; a link means two names were reported together, ` +
-  `and its weight is how many reports that was.`;
-
-// Why the page is showing part of the graph rather than all of it, in the words the other
-// surface uses. Both halves are the caller's: what it kept ("the 60 most reported names")
-// and what it bounded ("graph", "neighbourhood"), since a global view and one name's
-// surroundings are cut down to different things. The reason they are cut down is the same
-// sentence on both, which is the half worth having once.
-export const boundNote = (kept: string, subject: string) =>
-  ` Showing ${kept}, because a ${subject} of every name at once is a picture of none of them.`;
 
 // "All 34 names" / "20 of 34 names" / "No names" — how much of a working set is drawn,
 // stated the same way wherever a picture is bounded. Read from the drawn nodes against the
@@ -134,6 +138,71 @@ export function strongestOf(edges: GraphEdge[]): GraphEdge | undefined {
   return edges.reduce<GraphEdge | undefined>((best, edge) => (best && best.weight >= edge.weight ? best : edge), undefined);
 }
 
+// Chapter 05 item 3: which names belong together. Kind already drives shape and ink, so
+// grouping by kind would only restate what the shape says; the grouping that adds
+// information is *community* — names that co-occur end up beside each other, and a
+// community reads as one story's cast. Label propagation over the weighted edge list:
+// every name starts in a community of itself, then repeatedly adopts the community its
+// heaviest ties already belong to, until nobody moves. Cytoscape 3.33.1 ships no
+// `markovClustering` (checked), so this is the plain-JS route the plan named — a dozen
+// lines over an edge list this size, deterministic because ties break on the lexically
+// smallest label and the walk follows the payload's own node order.
+//
+// Exported and pure, like toGraphElements beside it: the grouping the picture rests on
+// is checkable without a canvas, which is the only place anything about the picture is
+// checkable.
+export function communitiesOf(nodes: GraphNode[], edges: GraphEdge[]): Map<string, string> {
+  const neighbours = new Map<string, { id: string; weight: number }[]>();
+  for (const edge of edges) {
+    for (const [end, other] of [
+      [edge.entityAId, edge.entityBId],
+      [edge.entityBId, edge.entityAId],
+    ] as const) {
+      const held = neighbours.get(end);
+      if (held) held.push({ id: other, weight: edge.weight });
+      else neighbours.set(end, [{ id: other, weight: edge.weight }]);
+    }
+  }
+
+  let labels = new Map(nodes.map((node) => [node.id, node.id]));
+  // Label propagation can oscillate on a tie, so the walk is bounded rather than run to
+  // a fixed point that may never arrive; ten rounds is far past where a 50-name graph
+  // settles, and the labels it holds then are a grouping, not a proof.
+  for (let round = 0; round < 10; round++) {
+    const next = new Map(labels);
+    let moved = false;
+    for (const node of nodes) {
+      const weights = new Map<string, number>();
+      for (const { id, weight } of neighbours.get(node.id) ?? []) {
+        // Asynchronous — reading the labels this round has already moved, not last
+        // round's — because the synchronous form oscillates forever on an odd cycle,
+        // which a triangle of names is.
+        const label = next.get(id);
+        if (label !== undefined) weights.set(label, (weights.get(label) ?? 0) + weight);
+      }
+      if (weights.size === 0) continue;
+      // Best weight wins; a tie goes to the lexically smallest label so the same edge list
+      // always groups the same way. `best` starts at "" only so the loop has something to
+      // compare against — every real weight is at least 1, so it can never survive.
+      let best = "";
+      let bestWeight = -1;
+      for (const [label, weight] of weights) {
+        if (weight > bestWeight || (weight === bestWeight && label < best)) {
+          best = label;
+          bestWeight = weight;
+        }
+      }
+      if (best !== next.get(node.id)) {
+        next.set(node.id, best);
+        moved = true;
+      }
+    }
+    labels = next;
+    if (!moved) break;
+  }
+  return labels;
+}
+
 // The graph as Cytoscape wants it. Exported and pure so the mapping the picture rests on is
 // checkable without a canvas: jsdom cannot render one, so the renderer is stubbed in the
 // tests and this is what those tests can still hold to account.
@@ -142,19 +211,44 @@ export function strongestOf(edges: GraphEdge[]): GraphEdge | undefined {
 // reporting and edge width as co-mention weight. Both are stated in words in the register
 // below — the picture is never the only place a number appears.
 //
+// `parent` is the community a name sits in (chapter 05 item 3): each community of two or
+// more becomes a compound parent node, laid out by fcose as one group, so a story's cast
+// occupies one place on the canvas. A community of one draws no wrapper — a box around a
+// lone name states a grouping the graph does not support. Kind keeps its shape and ink
+// inside the community; the community is the *position*, never a second colour channel.
+//
 // `focusId` marks the one name a neighbourhood is drawn around, and is absent on the global
 // view, where no name is the subject. Set only on the matched node, so what the global view
 // hands the layout is unchanged by #69 existing.
 export function toGraphElements(view: GraphPicture, focusId?: string): ElementDefinition[] {
   const busiest = peakOf(view.nodes.map((node) => node.articleCount));
   const heaviest = peakOf(view.edges.map((edge) => edge.weight));
+
+  const labels = communitiesOf(view.nodes, view.edges);
+  const members = new Map<string, string[]>();
+  for (const node of view.nodes) {
+    const label = labels.get(node.id) ?? node.id;
+    const held = members.get(label);
+    if (held) held.push(node.id);
+    else members.set(label, [node.id]);
+  }
+  // The community's own name is the label it settled on — some node's id — prefixed so it
+  // can never collide with a real id.
+  const parentOf = new Map<string, string>();
+  for (const [label, ids] of members) {
+    if (ids.length < 2) continue;
+    for (const id of ids) parentOf.set(id, `community:${label}`);
+  }
+
   return [
+    ...[...new Set(parentOf.values())].map((id) => ({ data: { id } })),
     ...view.nodes.map((node) => ({
       data: {
         id: node.id,
         name: node.canonicalName,
         kind: node.kind,
         share: node.articleCount / busiest,
+        ...(parentOf.get(node.id) ? { parent: parentOf.get(node.id) } : {}),
         ...(node.id === focusId ? { focus: true } : {}),
       },
     })),
@@ -185,7 +279,7 @@ function stylesheet(): StylesheetJson {
         "border-width": 1,
         "border-color": token("--bureau-ink"),
         "font-family": token("--font-ui"),
-        "font-size": 10,
+        "font-size": 11,
         "font-weight": 700,
         color: token("--bureau-ink"),
         "text-valign": "bottom",
@@ -193,7 +287,26 @@ function stylesheet(): StylesheetJson {
         "text-background-color": token("--stock-paper"),
         "text-background-opacity": 0.85,
         "text-background-padding": "2px",
-        "min-zoomed-font-size": 7,
+        // The zoom threshold: below it a label would render smaller than this and is
+        // dropped instead of overlapping its neighbours into illegibility.
+        "min-zoomed-font-size": 8,
+      },
+    },
+    // A community's compound parent (chapter 05 item 3): a wash and a rule around one
+    // story's cast, nothing more. No ink and no label — kind keeps the colour channel,
+    // the community only owns position, and an unnamed region reads as ground rather
+    // than as a thing that wants reading.
+    {
+      selector: "node:parent",
+      style: {
+        shape: "round-rectangle",
+        width: 10,
+        height: 10,
+        "border-width": 1,
+        "border-color": token("--registration-rule"),
+        "background-color": token("--bench-stock"),
+        "background-opacity": 0.55,
+        label: "",
       },
     },
     ...ENTITY_KINDS.map((kind) => ({
@@ -229,6 +342,18 @@ function stylesheet(): StylesheetJson {
       selector: "edge.graph-hovered",
       style: { width: "mapData(share, 0, 1, 2, 7)", opacity: 1 },
     },
+    // The name search's two states (chapter 05 item 4): a match is emphasized the way a
+    // hover is, and everything else is dimmed rather than removed — removing the
+    // non-matching nodes would destroy the neighbourhood context that makes a match
+    // mean anything.
+    {
+      selector: "node.graph-searched",
+      style: { "border-width": 3, "font-size": 12, "text-background-opacity": 1 },
+    },
+    {
+      selector: ".graph-searched-off",
+      style: { opacity: 0.16 },
+    },
   ];
 }
 
@@ -240,18 +365,27 @@ function stylesheet(): StylesheetJson {
 // `role="img"` with a label that states what it draws, and the register under it is the same
 // graph in words, which is the reading those two get.
 //
+// `matchIds` and `revealId` are the name search's halves (chapter 05 item 4): the ids that
+// match what was typed, highlighted on the canvas while the rest dims, and the one name a
+// reader picked out of the rail's list, which the viewport moves to. Both are the page's —
+// the canvas only draws what it is told, the same division as `focusId`.
+//
 // Nothing here edits the graph, so nothing is grabbable or selectable: `onOpen` navigates, it
 // does not select, and a selected node would draw a state the page does not otherwise have.
 export function GraphPlot({
   view,
   focusId,
   label,
+  matchIds,
+  revealId,
   onOpen,
   onOpenEdge,
 }: {
   view: GraphPicture;
   focusId?: string;
   label: string;
+  matchIds?: readonly string[] | null;
+  revealId?: string | null;
   onOpen: (entityId: string) => void;
   // The two names a tapped line joins, in stored order. Absent on the global view, which has
   // no drawer to open one into; a page that takes it decides which of its lines it can answer
@@ -268,25 +402,35 @@ export function GraphPlot({
   open.current = onOpen;
   const openEdge = useRef(onOpenEdge);
   openEdge.current = onOpenEdge;
-
+  // Identity-free, so a parent's re-render with a fresh array of the same ids is not a new
+  // search — only the ids themselves are.
+  const matchKey = matchIds?.join("\n") ?? null;
   useEffect(() => {
     if (!plot.current) return;
     const cy = cytoscape({
       container: plot.current,
       elements: toGraphElements(view, focusId),
       style: stylesheet(),
-      // `cose` is Cytoscape's own force layout — no plugin, and ADR-0019 asked for a
-      // force-directed reading. The arrival is animated once so the relationships settle into
-      // view; reduced motion keeps the same final arrangement without the movement.
+      // fcose is the layout that understands compound parents (chapter 05 item 3): each
+      // community is laid out as one group and the communities placed among themselves,
+      // which `cose` cannot do. Retuned for a 50-name graph — repulsion raised to 16000
+      // from the cose setting's 12000, ideal edge length to 110 from 90, node separation
+      // 90, and `proof` quality for the iterations a grouped layout needs; the old values
+      // were tuned for a denser hairball. The settle is the vocabulary's `enter`
+      // (DESIGN.md §7): one arrival at its duration, the relationships moving into the
+      // places computed for them; reduced motion keeps the same final arrangement
+      // without the movement. Cast because the option names are the plugin's, which the
+      // core's LayoutOptions union does not know.
       layout: {
-        name: "cose",
+        name: "fcose",
+        quality: "proof",
         animate: !(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false),
         animationDuration: 320,
-        animationEasing: "cubic-bezier",
         padding: 28,
-        nodeRepulsion: () => 12000,
-        idealEdgeLength: () => 90,
-      },
+        nodeRepulsion: 16000,
+        idealEdgeLength: 110,
+        nodeSeparation: 90,
+      } as cytoscape.LayoutOptions,
       autoungrabify: true,
       autounselectify: true,
     });
@@ -339,6 +483,43 @@ export function GraphPlot({
       setTooltip(null);
     };
   }, [view, focusId]);
+
+  // The search's canvas half: matches emphasized, everything else dimmed but drawn —
+  // removing the non-matching names would destroy the neighbourhood context that makes
+  // a match mean anything. Re-applied whenever the graph is re-laid out, because a new
+  // canvas carries no classes: the search a reader typed must survive the picture being
+  // redrawn under it.
+  useEffect(() => {
+    const cy = graph.current;
+    if (!cy) return;
+    cy.nodes().removeClass("graph-searched graph-searched-off");
+    cy.edges().removeClass("graph-searched-off");
+    if (!matchKey) return;
+    cy.nodes().addClass("graph-searched-off");
+    cy.edges().addClass("graph-searched-off");
+    for (const id of matchIds ?? []) {
+      cy.getElementById(id)
+        .removeClass("graph-searched-off")
+        .addClass("graph-searched")
+        .connectedEdges()
+        .removeClass("graph-searched-off");
+    }
+  }, [matchKey, view, focusId]);
+
+  // The search's way out of the list: the one name a reader picked, brought to the
+  // middle of the viewport at a zoom where its label reads. Instant rather than
+  // animated — the vocabulary has no motion for a viewport move, and inventing a
+  // seventh is the thing DESIGN.md §7 exists to prevent.
+  useEffect(() => {
+    const cy = graph.current;
+    if (!cy || !revealId) return;
+    const node = cy.getElementById(revealId);
+    if (!node.nonempty()) return;
+    // A plain level zooms about the viewport's own centre, which is the point: the name
+    // is then centred under it, so the two calls land the reader looking straight at it.
+    cy.zoom(1.3);
+    cy.center(node);
+  }, [revealId, view, focusId]);
 
   return (
     <div className="graph-plot-frame">

@@ -9,10 +9,27 @@ import { jsonResponse, renderWithProviders } from "../test/renderWithProviders";
 
 // #69. Cytoscape is stubbed for the reason it is on the global view: jsdom has no canvas, so
 // what is asserted is everything the page owes a reader besides the picture — the profile, the
-// depth it drew to, the facet, the names in words, and the reporting under one link.
+// depth it drew to, the facet, the names in words, and the reporting under one link. The
+// stub's collection is a chainable recorder, so the name search's canvas half (chapter 05
+// item 4) is checkable too: what the search asked the canvas to emphasize is in its calls.
 const destroy = vi.fn();
 const on = vi.fn();
-vi.mock("cytoscape", () => ({ default: vi.fn(() => ({ destroy, on })) }));
+const zoom = vi.fn(() => 1);
+const center = vi.fn();
+const collection = {
+  addClass: vi.fn((): typeof collection => collection),
+  removeClass: vi.fn((): typeof collection => collection),
+  connectedEdges: vi.fn((): typeof collection => collection),
+  nonempty: vi.fn(() => true),
+};
+const nodes = vi.fn(() => collection);
+const edges = vi.fn(() => collection);
+const getElementById = vi.fn(() => collection);
+vi.mock("cytoscape", () => ({
+  default: Object.assign(vi.fn(() => ({ destroy, on, zoom, center, nodes, edges, getElementById })), {
+    use: vi.fn(),
+  }),
+}));
 
 const view: Neighbourhood = {
   retainedDays: 7,
@@ -126,9 +143,13 @@ describe("An Entity's neighbourhood — UI states", () => {
     expect(await screen.findByText(/rolled out of the last 7 days/)).toBeInTheDocument();
     expect(screen.getByText("Reporting").closest("div")).toHaveTextContent("None inside the retained window");
     expect(screen.getByText("Drawn").closest("div")).toHaveTextContent("No names");
-    // Not a failure, and not a rule this name has already cleared.
+    // Not a failure, and not a rule this name has already cleared: the empty state's own
+    // words blame the window. (The masthead's "Names enter at" row is a standing fact
+    // about the corpus, beside the retention window — not an explanation of this screen.)
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText(/5 separate reports/)).not.toBeInTheDocument();
+    expect(screen.getByText(/rolled out of the last 7 days/).closest("div")).not.toHaveTextContent(
+      /separate reports/,
+    );
     // Nothing to draw and nothing to list: a dot joined to nothing asserts nothing.
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Reported alongside" })).not.toBeInTheDocument();
@@ -188,7 +209,11 @@ describe("An Entity's neighbourhood — the profile and its bounds", () => {
     expect(await screen.findByText("Depth")).toBeInTheDocument();
     expect(screen.getByText("Depth").closest("div")).toHaveTextContent("1 hop from this name");
     expect(screen.getByText("Drawn").closest("div")).toHaveTextContent("2 of 9 names");
-    expect(screen.getByText(/Showing the 2 names most reported alongside this one/)).toBeInTheDocument();
+    // The bound, as a count in the ledger rather than a sentence in the prose
+    // (chapter 05 item 5).
+    expect(screen.getByText("Kept").closest("div")).toHaveTextContent(
+      "the 2 names most reported alongside this one",
+    );
   });
 
   it("claims no bound when it drew every name reported alongside", async () => {
@@ -196,7 +221,7 @@ describe("An Entity's neighbourhood — the profile and its bounds", () => {
 
     expect(await screen.findByText("Drawn")).toBeInTheDocument();
     expect(screen.getByText("Drawn").closest("div")).toHaveTextContent("All 2 names");
-    expect(screen.queryByText(/Showing the 2 names most reported/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/most reported alongside/)).not.toBeInTheDocument();
   });
 
   // The price of AGENTS.md's exemption for the graph read seam, paid on this surface too: the
@@ -239,11 +264,49 @@ describe("An Entity's neighbourhood — the names alongside it", () => {
     expect(rows[1]).toHaveTextContent("Reported together4 reports");
   });
 
+  // Chapter 05 item 4: the rail's search highlights its matches on the canvas — dim the
+  // rest, keep them drawn — and a row's Locate moves the viewport to the name it names.
+  // The canvas is the stub, so the classes it was asked to wear are the assertion.
+  it("narrows the names by a partial match and highlights that match on the canvas", async () => {
+    render();
+
+    await screen.findByRole("region", { name: "Reported alongside" });
+    getElementById.mockClear();
+    collection.addClass.mockClear();
+
+    await userEvent.type(screen.getByLabelText("Search"), "ada");
+
+    const register = screen.getByRole("region", { name: "Reported alongside" });
+    expect(within(register).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(register).getByRole("link", { name: "Ada Lovelace" })).toBeInTheDocument();
+    expect(getElementById).toHaveBeenCalledWith("e2");
+    expect(collection.addClass).toHaveBeenCalledWith("graph-searched");
+    // The rest are dimmed rather than removed: the neighbourhood context is what makes a
+    // match mean anything.
+    expect(collection.addClass).toHaveBeenCalledWith("graph-searched-off");
+
+    // And clearing the box clears the canvas with it.
+    await userEvent.clear(screen.getByLabelText("Search"));
+    expect(collection.removeClass).toHaveBeenCalledWith("graph-searched graph-searched-off");
+  });
+
+  it("moves the viewport to a name whose row asked for it", async () => {
+    render();
+
+    const register = await screen.findByRole("region", { name: "Reported alongside" });
+    getElementById.mockClear();
+    await userEvent.click(within(register).getAllByRole("button", { name: "Locate on the canvas" })[0]);
+
+    expect(getElementById).toHaveBeenCalledWith("e2");
+    expect(zoom).toHaveBeenCalledWith(1.3);
+    expect(center).toHaveBeenCalledWith(collection);
+  });
+
   it("draws the picture around the focus and says in its label what it drew", async () => {
     render();
 
     expect(await screen.findByRole("img")).toHaveAccessibleName(
-      "A force-directed graph of Reserve Bank and the 2 names reported alongside it, joined by 3 co-mention links. Every name it draws is listed in words below it, and opens that name's own neighbourhood.",
+      "A graph of Reserve Bank and the 2 names reported alongside it, joined by 3 co-mention links. Every name it draws is listed in words beside it, and opens that name's own neighbourhood.",
     );
     // Only the kinds actually drawn, each with the names it accounts for.
     const key = screen.getByRole("list", { name: "What each shape in the graph is" });

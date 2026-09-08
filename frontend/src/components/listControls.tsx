@@ -381,6 +381,22 @@ export function DateRangeFilter({
 // list contract so the shape isn't restated here.
 export type PaginationEnvelope = Omit<ListEnvelope<unknown>, "items">;
 
+// A page over a list the page already holds in full — a graph's names, a
+// neighbourhood's neighbours, a search's lanes — rather than one the server pages.
+// The same clamp-and-reset shape every such list needs: the page can never sit
+// past the end of a list that narrowed under it, and it starts over when the
+// `resetKey` does (a typed query, a changed facet), so a narrowed list is always
+// read from its first page. The URL-driven lists use `useListQueryParams`
+// instead, which pages through the address bar; this is the stateful sibling.
+export function useClientPage(total: number, pageSize: number, resetKey: string) {
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey]);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return { page: Math.min(page, totalPages), setPage, totalPages };
+}
+
 export function Pagination({
   envelope: { page, pageSize, total, totalPages },
   onGoToPage,

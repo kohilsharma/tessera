@@ -240,19 +240,20 @@ describe("Story detail — the timeline", () => {
     // Each point still opens the Article behind it — a timeline is a way into the
     // reporting, not a picture of it.
     expect(register.getByRole("link", { name: article.title })).toHaveAttribute("href", "/articles/a1");
-    // The volume overlay is the only reading of the axis a screen-reader user gets,
-    // so it states what it draws.
-    expect(register.getByRole("img")).toHaveAccessibleName(/across 5 periods, at most 1 in one/);
+    // The hidden radio group is the chart's whole reading for a screen-reader user,
+    // so it states what it draws. Chapter 05: the bars are Recharts' and the counts are
+    // the tooltip's; the group names the axis in the same words it always did.
+    expect(register.getByRole("radiogroup")).toHaveAccessibleName(/across 5 periods/);
   });
 
-  // Item 8: one line, plain — what the chart shows and what clicking does. The
+  // Item 8: one line, plain — what the chart shows and what picking a bar does. The
   // tone explanation was an internal data-availability fact a reader never asked
-  // for, and chapter 05 rebuilds the chart itself.
-  it("says in one line what the chart shows and that each point opens its Article", async () => {
+  // for, and chapter 05 rebuilt the chart itself.
+  it("says in one line what the chart shows and that picking a bar narrows the reading", async () => {
     renderStory();
 
     const register = within(await screen.findByRole("region", { name: "Timeline" }));
-    expect(register.getByText(/Reporting per day/)).toHaveTextContent(/Each point opens the Article behind it/);
+    expect(register.getByText(/Reporting per day/)).toHaveTextContent(/Pick a bar to read one period on its own/);
     expect(register.queryByText(/Tone is not shown/)).not.toBeInTheDocument();
   });
 

@@ -1,23 +1,20 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { ENTITY_KIND_LABELS, getGraphView, type GraphEdge, type GraphNode, type GraphView } from "../api/client";
 import { DashboardRegister, RegisterRow } from "../components/dashboardArchetype";
 import {
-  boundNote,
   drawnOf,
   edgesOn,
-  graphRule,
   GraphKey,
   GraphLedger,
   GraphPlot,
-  namesMatching,
   otherEnd,
   reports,
   strongestOf,
+  useGraphNameSearch,
 } from "../components/graphRegister";
+import { Pagination, SearchTermFilter, useClientPage } from "../components/listControls";
 import { DateStamp, FilterRegister, IndexPage } from "../components/indexArchetype";
-import { SearchTermFilter } from "../components/listControls";
 import { peakOf } from "../components/scale";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
@@ -36,11 +33,17 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 // (../components/graphRegister) — one graph drawn one way — and a name here opens onto that
 // page, from the canvas and from its register row alike.
 
+// A page of names for the rail: a rail list is something a reader scans, and the working
+// set behind the graph is wider than a scan. Chapter 01's shared control pages it,
+// client-side over the names the payload already holds.
+const NAME_PAGE_SIZE = 10;
+
 // The corpus statement's measured half, in the ledger register every other surface states
 // its facts in: which corpus, under what retention, how much reporting and over what span,
-// and how much of the graph is on screen. Beside the prose rather than under the picture,
-// because a reader who mistakes this for the Curated Corpus has misread every name on the
-// page.
+// and how much of the graph is on screen. Beside the picture rather than spliced into a
+// paragraph under it, because a reader who mistakes this for the Curated Corpus has
+// misread every name on the page — and because the promotion floor and the bound are
+// counts too, and a count belongs in a ledger, not in prose (chapter 05 item 5).
 //
 // The retention rule and the graph's span are two rows, not one value: CONTEXT.md's
 // *Retention Window* is narrow on purpose — it expires only `metadata_only` GDELT rows, so
@@ -68,6 +71,10 @@ function Provenance({ view }: { view: GraphView }) {
           ),
         },
         { term: "Drawn", value: drawnOf(view.nodes.length, view.entityCount) },
+        { term: "Names enter at", value: `${view.promotionFloor} separate reports` },
+        ...(view.nodes.length < view.entityCount
+          ? [{ term: "Kept", value: `the ${view.nodes.length} most reported names, and each one's strongest links` }]
+          : []),
       ]}
     />
   );
@@ -101,17 +108,21 @@ export default function Graph() {
   const query = useQuery({ queryKey: ["graph"], queryFn: getGraphView });
   const navigate = useNavigate();
   const view = query.data;
-  // The rail's name list is the picture in words, and a reader looking for one
-  // name in it should not have to scan it — so the rail also holds the box that
-  // narrows it (namesMatching, shared with the neighbourhood's rail).
-  const [nameQuery, setNameQuery] = useState("");
   const busiest = peakOf(view?.nodes.map((node) => node.articleCount) ?? []);
   // Degree a reader can count off the picture, and the heaviest line each name is on: a
   // link's weight is drawn as line width and nowhere else, and a line cannot be measured by
   // a screen reader, so the strongest one is stated in words beside the name it belongs to.
   const links = edgesOn(view?.edges ?? []);
   const names = new Map(view?.nodes.map((node) => [node.id, node.canonicalName]) ?? []);
-  const shown = namesMatching(view?.nodes ?? [], nameQuery);
+  // The rail's find-a-name box and the canvas highlight it drives (chapter 05 item 4),
+  // one hook because it is one feature: typing narrows the list and emphasizes the
+  // matches on the canvas, a row's Locate moves the viewport to the name it names, and
+  // clearing the box clears both.
+  const { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId } = useGraphNameSearch(
+    view?.nodes ?? [],
+  );
+  const { page, setPage, totalPages } = useClientPage(shown.length, NAME_PAGE_SIZE, nameQuery);
+  const pageOfNames = shown.slice((page - 1) * NAME_PAGE_SIZE, page * NAME_PAGE_SIZE);
 
   return (
     <IndexPage
@@ -126,24 +137,40 @@ export default function Graph() {
                 ranked them, with the two measurements the picture encodes as size and width.
                 This is the reading a keyboard or a screen reader gets, and the reading anyone
                 gets who needs a name rather than a shape — so it is also where clicking a
-                node is reachable without a canvas, each name opening its neighbourhood (#69).
-                In the rail (chapter 02), so the canvas takes the centre and the names it
-                draws stand beside it rather than under it. */}
+                node is reachable without a canvas, each name opening its neighbourhood (#69),
+                and where the canvas itself is reachable: Locate moves the viewport to the
+                name the row names. In the rail (chapter 02), so the canvas takes the centre
+                and the names it draws stand beside it rather than under it. */}
             <DashboardRegister
               heading="Names in the graph"
               folio={`${shown.length} of ${view.nodes.length} drawn · most reported first`}
             >
-              <EntryList total={view.entityCount}>
-                {shown.map((node) => (
-                  <RegisterRow
-                    key={node.id}
-                    name={node.canonicalName}
-                    to={`/graph/entities/${node.id}`}
-                    measure={node.articleCount / busiest}
-                    meta={metaFor(node, links, names)}
-                  />
-                ))}
-              </EntryList>
+              {shown.length === 0 ? (
+                <p className="quiet-note">No name matches &ldquo;{nameQuery.trim()}&rdquo;.</p>
+              ) : (
+                <EntryList total={shown.length}>
+                  {pageOfNames.map((node) => (
+                    <RegisterRow
+                      key={node.id}
+                      name={node.canonicalName}
+                      to={`/graph/entities/${node.id}`}
+                      measure={node.articleCount / busiest}
+                      meta={metaFor(node, links, names)}
+                      action={
+                        <button type="button" onClick={() => setRevealId(node.id)}>
+                          Locate on the canvas
+                        </button>
+                      }
+                    />
+                  ))}
+                </EntryList>
+              )}
+              {shown.length > NAME_PAGE_SIZE && (
+                <Pagination
+                  envelope={{ page, pageSize: NAME_PAGE_SIZE, total: shown.length, totalPages }}
+                  onGoToPage={setPage}
+                />
+              )}
             </DashboardRegister>
           </>
         ) : undefined
@@ -168,37 +195,41 @@ export default function Graph() {
         <EmptyState>
           {view.entityCount === 0 ? (
             <p>
-              No name has been resolved into the graph yet. A name enters once {view.promotionFloor} separate reports have named it;
-              common GKG demonyms are omitted from the picture. This fills in as the last {view.retainedDays} days of the GDELT
-              firehose are ingested and resolved.
+              No name has been resolved into the graph yet. A name enters once {view.promotionFloor} separate
+              reports have named it, and this fills in as the last {view.retainedDays} days of the GDELT firehose
+              are ingested.
             </p>
           ) : (
             <p>
-              {view.entityCount === 1 ? "One name has" : `${view.entityCount} names have`} been resolved, but
-              no two names have yet been reported together, so there is no link to draw and nothing to place. Common GKG demonyms
-              are omitted from the picture.
-              A name joins the picture once one report names it alongside another.
+              {view.entityCount === 1 ? "One name has" : `${view.entityCount} names have`} been resolved, but no two
+              names have yet been reported together, so there is no link to draw. A name joins the picture once one
+              report names it alongside another.
             </p>
           )}
         </EmptyState>
       )}
       {view && view.nodes.length > 0 && (
         <>
+          {/* Chapter 05 item 5: two facts survive here because they are honesty about the
+              data rather than padding — the graph is drawn from a wider and rougher corpus
+              than the rest of the product, and a name here will not always open onto a
+              readable Story. That second sentence is the whole reason the graph is allowed
+              to read the firehose at all (ADR-0028). Everything else the old paragraph
+              carried is a count, and counts live in the ledger above. */}
           <p className="record-prose">
             Drawn from the <strong>retained firehose</strong> — every report GDELT&rsquo;s Global Knowledge
             Graph has named an entity in over the last {view.retainedDays} days, together with
-            Tessera&rsquo;s Curated Corpus. That is a wider and rougher body of reporting than the Stories
-            and Briefs elsewhere in Tessera, so a name here will not always open onto a Story you can
-            read. {graphRule(view.promotionFloor)} Open any name for its own neighbourhood, where every
-            link shows the reporting it was observed in.
-            {view.nodes.length < view.entityCount &&
-              boundNote(`the ${view.nodes.length} most reported names and each one's strongest links`, "graph")}
+            Tessera&rsquo;s Curated Corpus. That is a wider and rougher body of reporting than the
+            Stories and Briefs elsewhere in Tessera, so a name here will not always open onto a
+            Story you can read.
           </p>
           <Provenance view={view} />
           <GraphKey nodes={view.nodes} />
           <GraphPlot
             view={view}
-            label={`A force-directed graph of ${view.nodes.length} names joined by ${view.edges.length} co-mention links. Every name it draws is listed in words below it, and opens that name's own neighbourhood.`}
+            matchIds={matchIds}
+            revealId={revealId}
+            label={`A graph of ${view.nodes.length} names joined by ${view.edges.length} co-mention links, grouped so names reported together sit beside each other. Every name it draws is listed in words beside it, and opens that name's own neighbourhood.`}
             onOpen={(entityId) => navigate(`/graph/entities/${entityId}`)}
             onOpenEdge={(entityAId, entityBId) => navigate(`/graph/entities/${entityAId}?link=${entityBId}`)}
           />

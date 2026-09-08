@@ -1,36 +1,41 @@
-import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { searchTimeline, type SearchTimelineLane, type TimelinePoint } from "../api/client";
 import { ArticleEntry, FilterRegister, IndexPage } from "../components/indexArchetype";
-import { CategoryFilter, DateRangeFilter, SearchTermFilter, useListQueryParams } from "../components/listControls";
+import { CategoryFilter, DateRangeFilter, Pagination, SearchTermFilter, useListQueryParams } from "../components/listControls";
+import { useMotions } from "../components/motion";
 import { peakOf } from "../components/scale";
-import {
-  PERIOD_LABELS,
-  periodSpan,
-  TimelineAxis,
-  TimelineVolume,
-  type VolumePeriods,
-} from "../components/timelineRegister";
+import { PERIOD_LABELS, periodSpan, TimelineChart, type VolumePeriods } from "../components/timelineRegister";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
 
 // #65: search anything, read it as a timeline. The fourth Index-archetype surface — same
-// filter register, same entry rows — but what it registers is one lane per Story rather
-// than a ranked list, so several developing events read as parallel instead of as one flat
-// sequence. Nothing here re-implements relevance or re-projects Articles onto an axis: the
+// filter register, same entry rows — but what it draws is one axis over the whole match
+// set, with the per-Story lanes behind a toggle (chapter 05 item 2): a search matching
+// eight Stories drew nine bar rows, which is what made the page feel busy. Collapsed is
+// the default — one chart, one list — and expanding reveals each Story's own lane beneath
+// it, so coverage that ran at the same time still reads as parallel when a reader wants
+// it to. Nothing here re-implements relevance or re-projects Articles onto an axis: the
 // endpoint reuses the search ranking and the timeline seam (backend/src/routes/search.ts).
 //
-// Every lane is drawn against the *shared* axis' buckets, so a bar in the same column in
-// two lanes means the same week in both. Lanes are ordered by when each Story's coverage
-// began, which is the order the events themselves started in.
+// Every lane is drawn against the *shared* axis' buckets and the shared axis' peak, so a
+// bar in the same column in two lanes means the same week in both, at the same height for
+// the same count. Lanes are ordered by when each Story's coverage began, which is the
+// order the events themselves started in.
 //
 // #96 made it a destination of its own rather than a link off /search, which is why it has
 // a landing state at all: an arrival with nothing typed has to say what the page draws.
-// And the bars became the way in — pick one and every lane narrows to that period, so the
+// And the bars are the way in — pick one and the reading narrows to that period, so the
 // question "who was covering this that week" is answered by pointing at the week. The
 // selection narrows the *lists* only: the bars and the axis keep drawing the whole set,
 // because an axis that shrank to its own selection would leave nothing to compare against
 // and no way back.
+
+// A page of lanes, which is a page of charts: four at the lane height, so "expand" never
+// answers a thirty-Story query with thirty drawings. Chapter 01's shared control pages
+// through them, client-side over the lanes the payload already holds.
+const LANE_PAGE_SIZE = 4;
 
 // One lane: the Story it belongs to, its reporting against the shared axis, and its own
 // rows. The heading is a link, because a lane is a way into the Story — where its analysis
@@ -70,18 +75,22 @@ function Lane({
         </p>
       </div>
       {/* Drawn from the lane's own volume, which never narrows: these bars are how a reader
-          picks a different period, so a narrowed lane keeps every one of them. */}
-      <TimelineVolume
-        counts={lane.volume}
-        peak={peak}
-        label={`${lane.story.title}: ${whole} matching report${whole === 1 ? "" : "s"} ${periodLabel}, on the same axis as every other Story here.`}
+          picks a different period, so a narrowed lane keeps every one of them. Compact: no
+          axes and the whole set's peak as the domain, so every lane means the same thing
+          by the same height. */}
+      <TimelineChart
         periods={periods}
+        counts={lane.volume}
+        label={`${lane.story.title}: ${whole} matching report${whole === 1 ? "" : "s"} ${periodLabel}, on the same axis as every other Story here.`}
+        height={90}
+        compact
+        yMax={peak}
       />
       {/* A lane with nothing in the selected period says so and stays. Dropping it would
           answer "who else was covering this" by hiding the Stories that were quiet, which
           is the one reading the lanes exist to make possible. */}
       {points.length === 0 ? (
-        <p className="timeline-lane-quiet">No matching reporting in this period.</p>
+        <p className="quiet-note">No matching reporting in this period.</p>
       ) : (
         <EntryList total={whole}>
           {points.map((point) => (
@@ -100,6 +109,8 @@ export default function SearchTimeline() {
   // param is carried rather than used: it is the sibling reading's, held for the trip back.
   const list = useListQueryParams(["q", "sort"]);
   const q = list.get("q");
+  const lanesOpen = list.get("lanes") === "1";
+  const motions = useMotions();
 
   const query = useQuery({
     queryKey: ["search-timeline", { q, category: list.category, dateFrom: list.dateFrom, dateTo: list.dateTo }],
@@ -128,7 +139,7 @@ export default function SearchTimeline() {
   // itself rather than narrowing to whichever bucket happens to be nearby.
   const span = periodSpan(buckets, granularity, list.get("period"));
   const selectPeriod = (periodStart: string) => list.updateFilter("period", periodStart);
-  const periods: VolumePeriods = {
+  const periods = {
     periodStarts: buckets.map((bucket) => bucket.periodStart),
     granularity,
     selected: span?.start ?? null,
@@ -138,6 +149,14 @@ export default function SearchTimeline() {
   const inSpan = (point: TimelinePoint) =>
     !span || (Date.parse(point.publishedAt) >= span.from && Date.parse(point.publishedAt) < span.to);
   const shown = timeline?.points.filter(inSpan) ?? [];
+
+  // Lane paging over what the payload holds. Clamped rather than trusted, because a
+  // narrower query can shrink the lane count below the page the reader was on, and a
+  // filter change already deletes the `page` param.
+  const lanes = timeline?.lanes ?? [];
+  const totalPages = Math.max(1, Math.ceil(lanes.length / LANE_PAGE_SIZE));
+  const page = Math.min(list.page, totalPages);
+  const shownLanes = lanes.slice((page - 1) * LANE_PAGE_SIZE, page * LANE_PAGE_SIZE);
 
   return (
     <IndexPage
@@ -165,20 +184,18 @@ export default function SearchTimeline() {
 
       {/* The same three empty states /search distinguishes — nothing asked for, a term
           that matched nothing, filters that excluded everything — plus a failed request,
-          which says something different again.
-          Since #96 the first of those is a landing state rather than a prompt: a reader
-          arriving from the nav has typed nothing and may never have seen this drawing, so
-          it says what the page makes, where the term goes, and where to go find one. */}
+          which says something different again. The first is a landing state rather than a
+          prompt: a reader arriving from the nav has typed nothing and may never have seen
+          this drawing, so it says what the page makes and where the term goes. */}
       {!q.trim() && (
         <EmptyState>
           <p>
-            A timeline draws the reporting that matches a term on one shared axis, one lane per
+            A timeline lays the reporting that matches a term on one shared axis, one lane per
             Story, so coverage that ran at the same time reads as parallel rather than as one flat
-            list. Pick a period from any lane&rsquo;s bars to read that week on its own.
+            list. Pick a bar to read one period on its own.
           </p>
           <p>
-            Type a term in <strong>Search</strong> above. The date range narrows the axis itself,
-            not only the reporting listed under it.
+            Type a term in <strong>Search</strong> above.
           </p>
           <Link to="/stories">Browse the Stories</Link>
         </EmptyState>
@@ -205,21 +222,18 @@ export default function SearchTimeline() {
         <>
           <p className="record-prose">
             Matching reporting {periodLabel} across {timeline.lanes.length}{" "}
-            {timeline.lanes.length === 1 ? "Story" : "Stories"}, every lane on the one axis below, so
-            coverage that ran at the same time reads as parallel.{" "}
+            {timeline.lanes.length === 1 ? "Story" : "Stories"}, on the one axis below.{" "}
             {/* The cap is stated rather than hidden: an axis is a set and cannot page, so a
                 broad query is answered with its most relevant matches — and the span is
                 theirs too, not the whole match set's (see the endpoint). */}
             {timeline.total > timeline.points.length &&
               `Showing the ${timeline.points.length} most relevant of ${timeline.total} matches, so the axis spans those.`}
           </p>
-          <TimelineVolume
-            counts={timeline.volume.map((bucket) => bucket.count)}
-            peak={peak}
-            label={`All matching reporting ${periodLabel} across ${timeline.volume.length} periods, at most ${peak} in one.`}
+          <TimelineChart
             periods={periods}
+            counts={timeline.volume.map((bucket) => bucket.count)}
+            label={`All matching reporting ${periodLabel} across ${timeline.volume.length} periods, at most ${peak} in one.`}
           />
-          <TimelineAxis from={timeline.from} to={timeline.to} granularity={timeline.granularity} />
           {/* Says what the bars did, because picking one changes the lists and not the
               drawing a sighted reader just clicked — and carries the way out, since a radio
               cannot be un-picked by picking it again. */}
@@ -232,20 +246,50 @@ export default function SearchTimeline() {
               </button>
             </p>
           )}
-          {timeline.lanes.map((lane) => {
-            const lanePoints = timeline.points.filter((point) => point.storyId === lane.story.id);
-            return (
-              <Lane
-                key={lane.story.id}
-                lane={lane}
-                points={span ? lanePoints.filter(inSpan) : lanePoints}
-                whole={lanePoints.length}
-                peak={peak}
-                periods={periods}
-                narrowed={Boolean(span)}
-              />
-            );
-          })}
+          {/* The lanes, behind the one control the page has besides its filters: the same
+              matches per Story, each on its own lane of the same axis, opening with the
+              `expand` motion and paging through chapter 01's shared control so a broad
+              query is never thirty charts. The state rides in the URL like everything
+              else on the page, so an expanded reading is a link too. */}
+          <div className="timeline-lane-toggle">
+            <button
+              type="button"
+              aria-expanded={lanesOpen}
+              onClick={() => list.updateFilter("lanes", lanesOpen ? "" : "1")}
+            >
+              {lanesOpen ? "Hide the lanes" : "Show one lane per Story"}
+            </button>
+          </div>
+          <AnimatePresence initial={false}>
+            {lanesOpen ? (
+              <motion.div key="lanes" {...motions.expand}>
+                {shownLanes.map((lane) => {
+                  const lanePoints = timeline.points.filter((point) => point.storyId === lane.story.id);
+                  return (
+                    <Lane
+                      key={lane.story.id}
+                      lane={lane}
+                      points={span ? lanePoints.filter(inSpan) : lanePoints}
+                      whole={lanePoints.length}
+                      peak={peak}
+                      periods={periods}
+                      narrowed={Boolean(span)}
+                    />
+                  );
+                })}
+                <Pagination
+                  envelope={{ page, pageSize: LANE_PAGE_SIZE, total: lanes.length, totalPages }}
+                  onGoToPage={list.goToPage}
+                />
+              </motion.div>
+            ) : (
+              <EntryList key="list" total={timeline.points.length}>
+                {shown.map((point) => (
+                  <ArticleEntry key={point.id} article={point} />
+                ))}
+              </EntryList>
+            )}
+          </AnimatePresence>
         </>
       )}
     </IndexPage>
