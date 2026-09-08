@@ -887,6 +887,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .dash-measure { max-width: 260px; height: 6px; margin-top: 11px; background: var(--registration-rule); }
 .dash-measure i { display: block; height: 100%; width: calc(var(--share) * 100%); background: var(--role-ink, var(--bureau-ink)); }
 
+/* The watchlist's Add menu (chapter 06 item 2): the sectors rollup as a source
+   for the watchlist rather than a register of its own. Base UI owns the
+   behaviour and the focus; this is the same panel treatment the publisher
+   typeahead and the identity menu wear — ruled edge, paper ground, an item
+   highlighted by its own ground rather than by colour alone. */
+.watchlist-menu { min-width: 220px; margin: 0; padding: 4px; border: 1px solid var(--rule2); background: var(--paper); }
+.watchlist-menu [role="menuitem"] { padding: 7px 9px; border: 0; background: none; color: var(--ink); font: 400 .8rem/1.35 var(--font-ui); text-align: left; cursor: pointer; }
+.watchlist-menu [role="menuitem"]:hover, .watchlist-menu [role="menuitem"]:focus-visible { background: var(--paper2); outline: none; }
+
 /* Standing totals as plates rather than rows: the ledger's term over its number
    at the scale a total earns. Bench stock and neutral rules — a count is not a
    source layer, so it spends no ink. */

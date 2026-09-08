@@ -180,8 +180,13 @@ describe("dashboard RBAC", () => {
 
     // Newest movement first: an Investor reads what moved this morning, and the
     // register is capped, so the ordering decides what reaches the page at all.
+    // Both Stories are unrated and hold two Publishers, so the balance rank ties
+    // and lastUpdatedAt decides (chapter 06 item 5).
     const older = await createStory("compare-older", "Earlier comparable Story");
-    await AppDataSource.getRepository(Story).update(older.id, { lastSeenAt: new Date("2026-01-03T00:00:00Z") });
+    await AppDataSource.getRepository(Story).update(older.id, {
+      lastSeenAt: new Date("2026-01-03T00:00:00Z"),
+      lastUpdatedAt: new Date("2026-01-03T00:00:00Z"),
+    });
     await createMember({ storyId: older.id, publisherId: one.id, title: "First filing on the older story" });
     await createMember({ storyId: older.id, publisherId: two.id, title: "Second filing on the older story" });
 
@@ -234,6 +239,9 @@ describe("dashboard RBAC", () => {
       category: "technology",
       publisherCount: 2,
       lastSeenAt: comparable.lastSeenAt.toISOString(),
+      // Both Publishers are unrated, and the composition says so rather than
+      // silently dropping the Story (chapter 06 item 5).
+      coverageSpectrum: { left: 0, centre: 0, right: 0, unrated: 2, total: 2, blindspot: null },
     });
     const listed = res.body.comparableStories.map((story: { id: string }) => story.id);
     expect(listed.indexOf(comparable.id)).toBeLessThan(listed.indexOf(older.id));
@@ -241,6 +249,55 @@ describe("dashboard RBAC", () => {
     expect(listed).not.toContain(proposed.id);
     expect(listed).not.toContain(unembedded.id);
     expect(listed).not.toContain(wireOnly.id);
+  });
+
+  // Chapter 06 item 5: ranked by coverage balance, never filtered on it. The
+  // curated corpus publishers are unrated by definition, so a strict balance
+  // filter would empty the register — a single-sided Story ranks below a
+  // balanced one and an unrated one below both, and all three still appear.
+  it("ranks ready-to-analyse Stories by coverage balance without emptying the register", async () => {
+    const token = await registerAndLogin("investor-balance@example.com", "investor");
+    const guardian = await AppDataSource.getRepository(Publisher).save({
+      name: "The Guardian", domain: "balance-guardian.example", ...leaningFor("theguardian.com"),
+    });
+    const fox = await AppDataSource.getRepository(Publisher).save({
+      name: "Fox News", domain: "balance-fox.example", ...leaningFor("foxnews.com"),
+    });
+    const aljazeera = await AppDataSource.getRepository(Publisher).save({
+      name: "Al Jazeera", domain: "balance-aljazeera.example", ...leaningFor("aljazeera.com"),
+    });
+    const plain = await createPublisher("balance-plain.example");
+
+    const balanced = await createStory("balance-two-sides", "Balanced across the spectrum");
+    await createMember({ storyId: balanced.id, publisherId: guardian.id, title: "Left filing on the ruling" });
+    await createMember({ storyId: balanced.id, publisherId: fox.id, title: "Right filing on the ruling" });
+
+    const singleSided = await createStory("balance-one-side", "Only the left covers this");
+    await createMember({ storyId: singleSided.id, publisherId: guardian.id, title: "One left filing" });
+    await createMember({ storyId: singleSided.id, publisherId: aljazeera.id, title: "Another left filing" });
+
+    const unrated = await createStory("balance-unrated", "Nobody here is rated");
+    const plainTwo = await createPublisher("balance-plain-two.example");
+    await createMember({ storyId: unrated.id, publisherId: plain.id, title: "Unrated filing one" });
+    await createMember({ storyId: unrated.id, publisherId: plainTwo.id, title: "Unrated filing two" });
+
+    const res = await request(app()).get("/api/v1/dashboard/investor").set("Authorization", `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    // The register is shared with the earlier test's unrated Stories, so the
+    // assertion is the order between these three, not the whole list.
+    const order = res.body.comparableStories.map((story: { id: string }) => story.id);
+    const byId = new Map<string, { coverageSpectrum: { left: number; right: number; unrated: number; total: number } }>(
+      res.body.comparableStories.map((story: { id: string; coverageSpectrum: { left: number; right: number; unrated: number; total: number } }) => [story.id, story]),
+    );
+    expect(order).toContain(balanced.id);
+    expect(order).toContain(singleSided.id);
+    expect(order).toContain(unrated.id);
+    expect(order.indexOf(balanced.id)).toBeLessThan(order.indexOf(singleSided.id));
+    expect(order.indexOf(singleSided.id)).toBeLessThan(order.indexOf(unrated.id));
+    expect(byId.get(balanced.id)!.coverageSpectrum).toMatchObject({ left: 1, right: 1, total: 2 });
+    expect(byId.get(singleSided.id)!.coverageSpectrum).toMatchObject({ left: 2, total: 2 });
+    expect(byId.get(unrated.id)!.coverageSpectrum).toMatchObject({ left: 0, unrated: 2, total: 2 });
   });
 
   // requireAuth resolves identity and role from the users row, not the token's

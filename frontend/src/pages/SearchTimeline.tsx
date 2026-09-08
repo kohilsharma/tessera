@@ -107,21 +107,25 @@ export default function SearchTimeline() {
   // bar: "q" survives Clear filters here for the same reason it does there, and so does the
   // sort — this page has no sort control and the endpoint pins the axis to relevance, so the
   // param is carried rather than used: it is the sibling reading's, held for the trip back.
-  const list = useListQueryParams(["q", "sort"]);
+  // "ticker" is carried for the same reason, and enables the axis on its own (chapter 06
+  // item 4): a Ticker-only URL switched over from /search must not dead-end here.
+  const list = useListQueryParams(["q", "sort", "ticker"]);
   const q = list.get("q");
+  const ticker = list.get("ticker");
   const lanesOpen = list.get("lanes") === "1";
   const motions = useMotions();
 
   const query = useQuery({
-    queryKey: ["search-timeline", { q, category: list.category, dateFrom: list.dateFrom, dateTo: list.dateTo }],
+    queryKey: ["search-timeline", { q, ticker, category: list.category, dateFrom: list.dateFrom, dateTo: list.dateTo }],
     queryFn: () =>
       searchTimeline({
         q,
+        ticker: ticker || undefined,
         category: list.category || undefined,
         dateFrom: list.dateFrom || undefined,
         dateTo: list.dateTo || undefined,
       }),
-    enabled: q.trim().length > 0,
+    enabled: q.trim().length > 0 || ticker.trim().length > 0,
   });
 
   const timeline = query.data;
@@ -187,7 +191,7 @@ export default function SearchTimeline() {
           which says something different again. The first is a landing state rather than a
           prompt: a reader arriving from the nav has typed nothing and may never have seen
           this drawing, so it says what the page makes and where the term goes. */}
-      {!q.trim() && (
+      {!q.trim() && !ticker.trim() && (
         <EmptyState>
           <p>
             A timeline lays the reporting that matches a term on one shared axis, one lane per
@@ -200,7 +204,7 @@ export default function SearchTimeline() {
           <Link to="/stories">Browse the Stories</Link>
         </EmptyState>
       )}
-      {query.isPending && q.trim() && <PendingState>Laying the matches on a timeline…</PendingState>}
+      {query.isPending && (q.trim() || ticker.trim()) && <PendingState>Laying the matches on a timeline…</PendingState>}
       {query.isError && (
         <RetryableError
           message={`Could not build this timeline: ${(query.error as Error).message}`}
@@ -210,7 +214,7 @@ export default function SearchTimeline() {
       )}
       {timeline && timeline.points.length === 0 && (
         <EmptyState>
-          <p>No reporting matches &ldquo;{q}&rdquo;, so there is nothing to put on an axis.</p>
+          <p>No reporting matches {q.trim() ? <>“{q}”</> : <>the Ticker {ticker}</>}, so there is nothing to put on an axis.</p>
           {list.hasFilters && (
             <button type="button" onClick={list.clearFilters}>
               Clear filters

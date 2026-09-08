@@ -13,7 +13,7 @@ is only what is specific to it.
 
 ## 1. Fix ticker attribution
 
-- [ ] The ticker a Story shows is the one its reporting is actually about.
+- [x] The ticker a Story shows is the one its reporting is actually about.
 
 This is the "shows Google for an Apple story" bug and the cause is duller than it looked.
 `backend/src/market/storyMarket.ts` joins GKG organization annotations over the **whole
@@ -57,7 +57,7 @@ mention Google, asserting AAPL comes first.
 
 ## 2. Fold sectors into the watchlist
 
-- [ ] One block, not two.
+- [x] One block, not two.
 
 `InvestorDashboard.tsx` renders three separate registers: the watchlist, a sectors list,
 and ready-to-analyse. Sector rows already carry a "Track" button that adds to the
@@ -79,7 +79,7 @@ sectors register, and that adding from the menu appends a row.
 
 ## 3. Make watchlist rows say something
 
-- [ ] A row carries information, not just a link.
+- [x] A row carries information, not just a link.
 
 Today a ticker row shows Type, Price and Day-percent, and a sector row is a link to
 `/stories?category=`. That makes the watchlist a bookmark list.
@@ -106,7 +106,7 @@ would actually ask of a watchlist.
 
 ## 4. Make tickers clickable
 
-- [ ] A ticker in the watchlist opens the reporting behind it.
+- [x] A ticker in the watchlist opens the reporting behind it.
 
 `to` is undefined for ticker rows in `InvestorDashboard.tsx`, so sector rows link and
 ticker rows do not. That asymmetry is the whole complaint.
@@ -130,7 +130,7 @@ resolved organization, and excludes one whose only mention is on a pending membe
 
 ## 5. Rank ready-to-analyse by coverage balance
 
-- [ ] Balanced Stories come first, and the list never empties.
+- [x] Balanced Stories come first, and the list never empties.
 
 `comparableStories()` in `backend/src/generation/evidence.ts` filters on
 `COUNT(DISTINCT publisherId) >= MIN_DISTINCT_PUBLISHERS` over accepted members that have
@@ -169,7 +169,7 @@ appear.
 
 ## 6. Panel order and the market read
 
-- [ ] Analysis reads before market intelligence, and the read is served from cache.
+- [x] Analysis reads before market intelligence, and the read is served from cache.
 
 Both are handled elsewhere and are listed here so the investor surface is not signed off
 without them.

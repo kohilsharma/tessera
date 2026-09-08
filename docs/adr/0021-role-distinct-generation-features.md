@@ -2,6 +2,8 @@
 
 Date: 2026-07-26
 Status: Accepted
+Rewritten: 2026-09-08, by chapter 06 of `docs/plans/`. The Investor section below gained the
+ready-to-analyse definition: a *rank* by coverage balance, never a filter. Nothing else changed.
 Depends on: ADR-0004 (distinct roles), ADR-0010 (generation contract), ADR-0009 (Admin review)
 
 ## Context
@@ -36,6 +38,19 @@ one non-negotiable guardrail.
   cited to frozen evidence. This is native output of the ADR-0010 pipeline (it already produces
   `consensus`, `source_specific`, `contradiction` claim types); the investor view foregrounds
   the contradiction axis with an evidence trail.
+- **Ready-to-analyse is a rank, not a filter (added 2026-09-08, chapter 06 item 5).** The
+  dashboard's "ready to analyse" register lists Stories with citable reporting from two or more
+  Publishers, ordered by **coverage balance**: distinct rated sides first, then distinct
+  Publishers, then `lastUpdatedAt`. A balance *filter* was considered and rejected on evidence
+  about the corpus: publisher leaning comes from AllSides, which rates nationally prominent
+  outlets, and the curated corpus publishers are invented and therefore unrated by definition —
+  a strict balance gate would empty the register. Every Story that clears the two-Publisher
+  floor still appears; the composition is stated in words on each row ("2 rated, left and
+  centre"), beside the Publisher count the ledger already carries, so a low rank reads as a
+  fact about the reporting rather than as an unexplained absence, and a blindspot is named in
+  words where there is one. The spectrum is
+  computed through the one `buildCoverageSpectrum` every other surface uses, over each
+  candidate's distinct Publishers, and the ranking rides inside the register's cached result.
 - The other two investor ideas (entity-graph watchlist via ADR-0019; auditable implication
   briefs) are built later, lower priority.
 

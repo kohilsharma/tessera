@@ -6,7 +6,7 @@ import { ClusteringRun } from "../entities/ClusteringRun";
 import { EntityResolutionRun } from "../entities/EntityResolutionRun";
 import { IngestionConnector } from "../entities/IngestionConnector";
 import { IngestionRun } from "../entities/IngestionRun";
-import { Publisher } from "../entities/Publisher";
+import { Publisher, type PublisherLeaning } from "../entities/Publisher";
 import { PromptTemplate } from "../entities/PromptTemplate";
 import { Story } from "../entities/Story";
 import type { StoryCategory } from "../entities/Story";
@@ -18,9 +18,11 @@ import { MAX_REQUESTED_CLAIMS, MIN_SURVIVING_CLAIMS } from "../generation/config
 import { comparableStories } from "../generation/evidence";
 import { toPublicIngestionRun } from "../lib/ingestionRunView";
 import { toPublicLeaning } from "../lib/publisherLeaning";
+import { buildCoverageSpectrum } from "../lib/coverageSpectrum";
 import { acceptedMembership } from "../lib/storyMembership";
 import { WatchlistItem } from "../entities/WatchlistItem";
 import { quotesResult } from "../market";
+import { tickerStoryStats } from "../market/storyMarket";
 
 export const dashboardRouter = Router();
 const WATCHLIST_DASHBOARD_LIMIT = 50;
@@ -95,12 +97,64 @@ dashboardRouter.get(
       AppDataSource.getRepository(WatchlistItem).count({ where: { ownerId: req.user!.id } }),
     ]);
     const tickerQuotes = await quotesResult(watchlist.filter((item) => item.kind === "ticker").map((item) => item.value));
+    // How much reporting stands behind each tracked Ticker (chapter 06 item 3):
+    // the Stories it resolves to, and when the newest of them last changed
+    // membership. Same join as the Story market panel, so the numbers cannot
+    // disagree with the panel a row opens into.
+    const tickerStats = await tickerStoryStats(watchlist.filter((item) => item.kind === "ticker").map((item) => item.value));
+    // The composition a tracked sector's reporting is read through: how many of
+    // its Stories carry a completed analysis, and the coverage spectrum over its
+    // accepted articles — the same buildCoverageSpectrum /stories draws with.
+    const trackedSectors = watchlist.filter((item) => item.kind === "sector").map((item) => item.value);
+    const [analysedByCategory, leaningByCategory] = await Promise.all([
+      trackedSectors.length
+        ? AppDataSource.query(
+            `SELECT s."category", COUNT(DISTINCT gr."storyId")::int AS "analysedCount"
+               FROM "generation_runs" gr
+               JOIN "stories" s ON s."id" = gr."storyId"
+              WHERE gr."status" = 'completed' AND s."category" = ANY($1)
+              GROUP BY s."category"`,
+            [trackedSectors],
+          )
+        : [],
+      trackedSectors.length
+        ? AppDataSource.query(
+            `SELECT s."category", p."leaning", COUNT(*)::int AS "articleCount"
+               FROM "articles" a
+               JOIN "stories" s ON s."id" = a."storyId"
+               JOIN "publishers" p ON p."id" = a."publisherId"
+              WHERE ${acceptedMembership("a")} AND s."category" = ANY($1)
+              GROUP BY s."category", p."leaning"`,
+            [trackedSectors],
+          )
+        : [],
+    ] as [{ category: string; analysedCount: number }[], { category: string; leaning: PublisherLeaning | null; articleCount: number }[]]);
+    const analysedMap = new Map(analysedByCategory.map((row) => [row.category, Number(row.analysedCount)]));
+    const sectorCoverage = (category: string) => {
+      const rows = leaningByCategory.filter((row) => row.category === category);
+      // Counts re-expanded into the article rows buildCoverageSpectrum takes,
+      // so the sector summary is the one calculation and not a second one.
+      const articles = rows.flatMap((row) =>
+        Array.from({ length: Number(row.articleCount) }, () => ({ publisher: { leaning: row.leaning } })),
+      );
+      return {
+        ...(sectorMap.get(category) ?? { storyCount: 0, articleCount: 0 }),
+        analysedCount: analysedMap.get(category) ?? 0,
+        coverageSpectrum: buildCoverageSpectrum(articles),
+      };
+    };
     res.json({
       role: "investor",
       watchlistTotal,
       watchlist: watchlist.map((item) => ({
         ...toWatchlistItem(item),
-        ...(item.kind === "ticker" ? { quote: tickerQuotes.get(item.value)?.value ?? null, quoteStatus: tickerQuotes.get(item.value)?.status ?? "empty" } : { coverage: sectorMap.get(item.value) ?? { storyCount: 0, articleCount: 0 } }),
+        ...(item.kind === "ticker"
+          ? {
+              quote: tickerQuotes.get(item.value)?.value ?? null,
+              quoteStatus: tickerQuotes.get(item.value)?.status ?? "empty",
+              stats: tickerStats.get(item.value) ?? { storyCount: 0, lastUpdatedAt: null },
+            }
+          : { coverage: sectorCoverage(item.value) }),
       })),
       sectors: sectors.map((row) => ({
         category: row.category,

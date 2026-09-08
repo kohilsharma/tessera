@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { AppDataSource } from "../data-source";
 import { toVectorLiteral } from "../embeddings/pgvector";
 import type { EmbeddingProvider } from "../embeddings/EmbeddingProvider";
+import { tickerStoryIdsFilter } from "../market/storyMarket";
 import { cacheGet, cacheSet, ttlFromEnv } from "./cache";
 import type { ParsedListQuery } from "./listQuery";
 import { acceptedMembership } from "./storyMembership";
@@ -34,7 +35,14 @@ export type HybridSearchSortBy = "relevance" | "publishedAt";
 // Search takes the shared list contract (lib/listQuery.ts) whole and only
 // narrows `sortBy` to the two fields it can actually order by, so the filter
 // and pagination shapes can't drift apart from the other list endpoints.
-export type HybridSearchFilters = ParsedListQuery<HybridSearchSortBy>;
+//
+// `ticker` is search's own filter, and the one a query text may stand in for
+// nothing: a Ticker on its own is a question ("the reporting behind AAPL") that
+// has no term to rank, so `q` is optional exactly when it is set. It narrows to
+// Stories whose accepted members resolve to that Ticker through the market
+// module's join (storyMarket.ts) rather than a second one, so a Story counts as
+// resolved here for the same reason it shows a panel there.
+export type HybridSearchFilters = ParsedListQuery<HybridSearchSortBy> & { ticker?: string };
 
 export type HybridSearchHit = { id: string; score: number };
 
@@ -90,7 +98,10 @@ export async function hybridSearchArticleIds(
   filters: HybridSearchFilters,
   embedder: EmbeddingProvider,
 ): Promise<HybridSearchResult> {
-  const queryVector = await embedQueryOrNull(queryText, embedder);
+  // No term to embed when the query text is blank (a Ticker-only search): the
+  // semantic half simply stays empty, exactly as it does when the provider is
+  // unreachable, and the lexical half answers on its own.
+  const queryVector = queryText ? await embedQueryOrNull(queryText, embedder) : null;
   const sortColumn = filters.sortBy === "relevance" ? "score" : `"publishedAt"`;
   const sortDir: "ASC" | "DESC" = filters.sortDir === "asc" ? "ASC" : "DESC";
   const offset = (filters.page - 1) * filters.pageSize;
@@ -102,12 +113,18 @@ export async function hybridSearchArticleIds(
       -- its parent Story's (title/summary) either one counts as a match, ranked
       -- by their combined ts_rank (a generated column can't span both tables in
       -- one tsvector, so Article and Story each carry their own).
+      --
+      -- $3 is true for a Ticker-only search (no term): nothing to match, and
+      -- the lexical signal becomes every accepted member ranked newest first —
+      -- which is what "relevance" reads as when the reader typed no query. The
+      -- publishedAt tiebreak also serves the queried case, where an exact
+      -- ts_rank tie is otherwise decided by an id nobody can read.
       SELECT a.id, ROW_NUMBER() OVER (
-        ORDER BY ts_rank(a."searchVector", query) + COALESCE(ts_rank(st."searchVector", query), 0) DESC, a.id ASC
+        ORDER BY ts_rank(a."searchVector", query) + COALESCE(ts_rank(st."searchVector", query), 0) DESC, a."publishedAt" DESC, a.id ASC
       ) AS rank
       FROM articles a
       JOIN stories st ON st.id = a."storyId", plainto_tsquery('english', $1) AS query
-      WHERE (a."searchVector" @@ query OR st."searchVector" @@ query)
+      WHERE ($3::bool OR a."searchVector" @@ query OR st."searchVector" @@ query)
         -- #50: a pending Story Assignment joins a Story but is invisible to
         -- search, so membership is tested by the decision, not by the join.
         AND ${acceptedMembership("a")}
@@ -121,8 +138,9 @@ export async function hybridSearchArticleIds(
       FROM (
         SELECT id, embedding <=> $2::vector AS distance
         FROM articles
-        -- $2 is NULL when the embedding provider is unreachable: the CTE goes
-        -- empty and RRF degrades to lexical-only (see embedQueryOrNull).
+        -- $2 is NULL when the embedding provider is unreachable, or when there
+        -- is no query text at all: the CTE goes empty and RRF degrades to
+        -- lexical-only (see embedQueryOrNull).
         WHERE embedding IS NOT NULL AND ${acceptedMembership("articles")} AND $2::vector IS NOT NULL
         ORDER BY embedding <=> $2::vector
         LIMIT ${SEMANTIC_CANDIDATE_POOL}
@@ -140,9 +158,10 @@ export async function hybridSearchArticleIds(
       FROM fused f
       JOIN articles a ON a.id = f."articleId"
       JOIN stories st ON st.id = a."storyId"
-      WHERE ($3::varchar IS NULL OR st.category = $3)
-        AND ($4::timestamptz IS NULL OR a."publishedAt" >= $4)
-        AND ($5::timestamptz IS NULL OR a."publishedAt" <= $5)
+      WHERE ($4::varchar IS NULL OR st.category = $4)
+        AND ($5::timestamptz IS NULL OR a."publishedAt" >= $5)
+        AND ($6::timestamptz IS NULL OR a."publishedAt" <= $6)
+        AND ($9::varchar IS NULL OR a."storyId" IN (${tickerStoryIdsFilter("$9")}))
     )
     -- The count is its own scalar row, LEFT JOINed to the page rather than
     -- carried on them: COUNT(*) OVER() rides along on result rows, so a page
@@ -152,17 +171,19 @@ export async function hybridSearchArticleIds(
     LEFT JOIN LATERAL (
       SELECT * FROM filtered
       ORDER BY ${sortColumn} ${sortDir}, "articleId" ASC
-      LIMIT $6 OFFSET $7
+      LIMIT $7 OFFSET $8
     ) page ON TRUE
     `,
     [
       queryText,
       queryVector,
+      !queryText.trim(),
       filters.category ?? null,
       filters.dateFrom ?? null,
       filters.dateTo ?? null,
       filters.pageSize,
       offset,
+      filters.ticker ?? null,
     ],
   );
 

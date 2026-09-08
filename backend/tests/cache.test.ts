@@ -96,13 +96,16 @@ describe("Redis cache seam", () => {
     expect(query).toHaveBeenCalledTimes(callsAfterMiss);
     await invalidateComparableStoriesCache();
     await comparableStories();
-    expect(query).toHaveBeenCalledTimes(callsAfterMiss + 3);
+    // Four queries per cold computation: candidates, the per-Publisher leaning
+    // rows (chapter 06 item 5), and evidence selection's candidate plus
+    // near-duplicate pair queries for the one Story that clears the floor.
+    expect(query).toHaveBeenCalledTimes(callsAfterMiss + 4);
     query.mockRestore();
   });
 
   it("ignores malformed cached Stories", async () => {
     const redis = fakeRedis();
-    redis.values.set("tessera:comparable-stories:v1", JSON.stringify([{ id: "story", category: "bogus" }]));
+    redis.values.set("tessera:comparable-stories:v2", JSON.stringify([{ id: "story", category: "bogus" }]));
     setCacheClientForTests(redis);
     const query = vi.spyOn(AppDataSource, "query").mockResolvedValue([]);
 

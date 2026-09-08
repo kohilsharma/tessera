@@ -9,6 +9,7 @@ import {
   SearchTermFilter,
   SortDirectionFilter,
   SortFieldFilter,
+  TickerFilter,
   useListQueryParams,
 } from "../components/listControls";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
@@ -18,23 +19,29 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 // ledger, not trailed after the title as prose.
 export default function Search() {
   // "q" survives Clear filters: clearing the category on a search must not also
-  // throw away the term the results are for.
-  const list = useListQueryParams(["q", "sort"]);
+  // throw away the term the results are for. Neither does "ticker": a Ticker
+  // stands in for a term entirely (chapter 06 item 4), so clearing filters on
+  // one keeps the thing the results are of.
+  const list = useListQueryParams(["q", "sort", "ticker"]);
   const q = list.get("q");
+  const ticker = list.get("ticker");
   const sortField: SearchSortField = list.sortField === "publishedAt" ? "publishedAt" : "relevance";
 
   const query = useQuery({
-    queryKey: ["search", { ...list, q, sortField }],
+    queryKey: ["search", { ...list, q, ticker, sortField }],
     queryFn: () =>
       search({
         q,
+        ticker: ticker || undefined,
         category: list.category || undefined,
         sort: `${sortField}:${list.sortDir}`,
         dateFrom: list.dateFrom || undefined,
         dateTo: list.dateTo || undefined,
         page: list.page,
       }),
-    enabled: q.trim().length > 0,
+    // A Ticker alone is a question — "the reporting behind AAPL" — so it
+    // enables the search without a term, and relevance reads as newest first.
+    enabled: q.trim().length > 0 || ticker.trim().length > 0,
   });
 
   const page = query.isSuccess && query.data.items.length > 0 ? query.data : null;
@@ -55,6 +62,7 @@ export default function Search() {
               filter (listControls.tsx). */}
           <FilterRegister label="Search and filter Articles">
             <SearchTermFilter value={q} onChange={(value) => list.updateFilter("q", value)} />{" "}
+            <TickerFilter value={ticker} onChange={(value) => list.updateFilter("ticker", value)} />{" "}
             <CategoryFilter value={list.category} onChange={(value) => list.updateFilter("category", value)} />{" "}
             <SortFieldFilter
               value={sortField}
@@ -81,8 +89,10 @@ export default function Search() {
     >
       {/* Three empty states, all distinct: nothing asked for yet, a term that
           matched nothing, and a term whose filters matched nothing. */}
-      {!q.trim() && <EmptyState>Enter a search term to find Articles across the corpus.</EmptyState>}
-      {query.isPending && q.trim() && <PendingState>Searching…</PendingState>}
+      {!q.trim() && !ticker.trim() && (
+        <EmptyState>Enter a search term or a Ticker to find Articles across the corpus.</EmptyState>
+      )}
+      {(query.isPending && (q.trim() || ticker.trim())) && <PendingState>Searching…</PendingState>}
       {query.isError && (
         <RetryableError
           message={`Could not run this search: ${(query.error as Error).message}`}
@@ -92,7 +102,7 @@ export default function Search() {
       )}
       {query.isSuccess && query.data.items.length === 0 && (
         <EmptyState>
-          <p>No Articles match &ldquo;{q}&rdquo;.</p>
+          <p>No Articles match {q.trim() ? <>“{q}”</> : <>the Ticker {ticker}</>}.</p>
           {list.hasFilters && (
             <button type="button" onClick={list.clearFilters}>
               Clear filters

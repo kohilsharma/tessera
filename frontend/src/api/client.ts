@@ -165,12 +165,15 @@ export type Sector = { category: StoryCategory; storyCount: number; articleCount
 // citable reporting, which is what the analysis endpoint needs before it will write
 // anything. No article count: the members counted for eligibility are a subset of the
 // accepted members `/stories` counts, and one word for two facts would be a defect.
+// The spectrum is one entry per distinct reporting Publisher (chapter 06 item 5), so
+// the composition the row states and the rank it earned are the same numbers.
 export type ComparableStory = {
   id: string;
   title: string;
   category: StoryCategory;
   publisherCount: number;
   lastSeenAt: string;
+  coverageSpectrum: CoverageSpectrum;
 };
 export type InvestorDashboardData = {
   role: "investor";
@@ -181,10 +184,25 @@ export type InvestorDashboardData = {
 };
 
 export type WatchlistItem = { id: string; kind: "sector" | "ticker"; value: string; createdAt: string };
+// What a Ticker row's `stats` carries (chapter 06 item 3), mirroring
+// `tickerStoryStats` in backend/src/market/storyMarket.ts.
+export type TickerStoryStats = { storyCount: number; lastUpdatedAt: string | null };
+// What a watchlist row carries besides the link (chapter 06 item 3). A Ticker row
+// gets the reporting behind it — how many Stories currently resolve to the Ticker
+// and when the newest last changed membership. A sector row gets its coverage:
+// both counts, how many of its Stories hold a completed analysis, and the
+// coverage spectrum across its accepted Articles.
+export type WatchlistCoverage = {
+  storyCount: number;
+  articleCount: number;
+  analysedCount: number;
+  coverageSpectrum: CoverageSpectrum;
+};
 export type WatchlistDashboardItem = WatchlistItem & {
   quote?: MarketPanel["quote"] | null;
   quoteStatus?: "ready" | "empty" | "unavailable";
-  coverage?: { storyCount: number; articleCount: number };
+  coverage?: WatchlistCoverage;
+  stats?: TickerStoryStats;
 };
 
 export type ConnectorKind = "gdelt_gkg" | "gdelt_doc" | "rss" | "readability";
@@ -687,6 +705,9 @@ export type SearchParams = {
   dateFrom?: string;
   dateTo?: string;
   sort?: `${SearchSortField}:asc` | `${SearchSortField}:desc`;
+  // Chapter 06 item 4: narrows to Stories whose accepted members resolve to this
+  // Ticker, and stands in for `q` — a watchlist row links here with no term typed.
+  ticker?: string;
 };
 
 export function search(params: SearchParams): Promise<ListEnvelope<SearchResult>> {
@@ -716,7 +737,8 @@ export type SearchTimelineResult = Timeline & {
 // No page, no pageSize, no sort: a timeline is a set, and its order is time. The endpoint
 // accepts all three so a URL switched over from /search never dead-ends, and pins the axis
 // to relevance itself, so leaving them off here cannot read differently from carrying them.
-export type SearchTimelineParams = Pick<SearchParams, "q" | "category" | "dateFrom" | "dateTo">;
+// `ticker` rides along for the same reason (chapter 06 item 4).
+export type SearchTimelineParams = Pick<SearchParams, "q" | "category" | "dateFrom" | "dateTo" | "ticker">;
 
 export function searchTimeline(params: SearchTimelineParams): Promise<SearchTimelineResult> {
   return getJson(

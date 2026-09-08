@@ -2,6 +2,15 @@ import "reflect-metadata";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { AppDataSource } from "../src/data-source";
+import { Article } from "../src/entities/Article";
+import { Entity } from "../src/entities/Entity";
+import { EvidenceSet } from "../src/entities/EvidenceSet";
+import { GkgAnnotation } from "../src/entities/GkgAnnotation";
+import { GenerationRun } from "../src/entities/GenerationRun";
+import { Publisher } from "../src/entities/Publisher";
+import { Story } from "../src/entities/Story";
+import { leaningFor } from "../src/lib/publisherLeaning";
 import { setupTestDb } from "./setupTestDb";
 
 setupTestDb();
@@ -36,5 +45,96 @@ describe("investor watchlist", () => {
 
     const student = await request(createApp()).post("/api/v1/auth/register").send({ email: "watchlist-student@example.com", password: "correct-horse", role: "student" });
     expect((await request(createApp()).get("/api/v1/watchlist").set("Authorization", `Bearer ${student.body.token}`)).status).toBe(403);
+  });
+
+  // Chapter 06 item 3: a row carries information, not just a link. A Ticker row
+  // states how many Stories resolve to it and when the newest last changed; a
+  // sector row states how many of its Stories carry an analysis and the coverage
+  // composition of its reporting.
+  it("serves each watchlist row with the counts and freshness behind it", async () => {
+    const investor = await token("watchlist-rich@example.com");
+    const left = await AppDataSource.getRepository(Publisher).save({
+      name: "Guardian", domain: "watchlist-guardian.example", ...leaningFor("theguardian.com"),
+    });
+    const unrated = await AppDataSource.getRepository(Publisher).save({ name: "Plain", domain: "watchlist-plain.example" });
+    const story = await AppDataSource.getRepository(Story).save({
+      slug: "watchlist-ticker-story",
+      title: "Apple ships",
+      summary: null,
+      category: "business",
+      firstSeenAt: new Date("2026-01-01T00:00:00Z"),
+      lastSeenAt: new Date("2026-01-01T00:00:00Z"),
+      lastUpdatedAt: new Date("2026-01-02T00:00:00Z"),
+    });
+    const article = await AppDataSource.getRepository(Article).save({
+      storyId: story.id,
+      storyAssignmentStatus: "auto_accepted" as const,
+      publisherId: left.id,
+      title: "Apple ships",
+      url: "https://watchlist-guardian.example/apple",
+      analysisText: "Apple shipped.",
+      analysisTextMode: "manual_fixture",
+      publishedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const secondArticle = await AppDataSource.getRepository(Article).save({
+      storyId: story.id,
+      storyAssignmentStatus: "auto_accepted" as const,
+      publisherId: unrated.id,
+      title: "Also Apple",
+      url: "https://watchlist-plain.example/apple",
+      analysisText: "Apple again.",
+      analysisTextMode: "manual_fixture",
+      publishedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    await AppDataSource.getRepository(Entity).save({
+      kind: "organization",
+      canonicalName: "Apple",
+      normalizedName: "apple",
+      featureId: null,
+      ticker: "AAPL",
+    });
+    for (const row of [article, secondArticle]) {
+      await AppDataSource.getRepository(GkgAnnotation).save({
+        articleId: row.id,
+        kind: "organization",
+        surfaceName: "Apple",
+        charOffset: 0,
+        locationDetail: null,
+      });
+    }
+    const evidenceSet = await AppDataSource.getRepository(EvidenceSet).save({
+      storyId: story.id,
+      contentHash: "watchlist-fixture-hash",
+      articleCount: 2,
+      distinctPublisherCount: 2,
+      dataMode: "manual_fixture",
+    });
+    await AppDataSource.getRepository(GenerationRun).save({
+      storyId: story.id,
+      evidenceSetId: evidenceSet.id,
+      lens: "investor_implication",
+      promptVersion: "v1",
+      provider: "mock",
+      model: "mock",
+      status: "completed",
+      startedAt: new Date("2026-01-03T00:00:00Z"),
+      completedAt: new Date("2026-01-03T00:00:05Z"),
+    });
+    await request(createApp()).post("/api/v1/watchlist").set("Authorization", `Bearer ${investor}`).send({ kind: "ticker", value: "AAPL" });
+    await request(createApp()).post("/api/v1/watchlist").set("Authorization", `Bearer ${investor}`).send({ kind: "sector", value: "business" });
+
+    const res = await request(createApp()).get("/api/v1/dashboard/investor").set("Authorization", `Bearer ${investor}`);
+
+    expect(res.status).toBe(200);
+    const tickerRow = res.body.watchlist.find((item: { kind: string }) => item.kind === "ticker");
+    expect(tickerRow.stats).toEqual({ storyCount: 1, lastUpdatedAt: "2026-01-02T00:00:00.000Z" });
+    expect(tickerRow.quote).toMatchObject({ ticker: "AAPL", source: "mock" });
+    const sectorRow = res.body.watchlist.find((item: { kind: string }) => item.kind === "sector");
+    expect(sectorRow.coverage).toMatchObject({
+      storyCount: 1,
+      articleCount: 2,
+      analysedCount: 1,
+      coverageSpectrum: { left: 1, centre: 0, right: 0, unrated: 1, total: 2, blindspot: null },
+    });
   });
 });

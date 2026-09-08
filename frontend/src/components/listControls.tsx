@@ -159,6 +159,24 @@ export function LeaningFilter({ value, onChange }: { value: string; onChange: (v
   );
 }
 
+// The Ticker filter (chapter 06 item 4): narrows a search to the reporting that
+// resolves to one quoted company. Typed rather than selected — the vocabulary is
+// the whole market — and upper-cased as typed, because a Ticker is a fixed
+// identity and the reader's keyboard is not.
+export function TickerFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className={filterFieldClass(Boolean(value))}>
+      Ticker{" "}
+      <input
+        type="search"
+        value={value}
+        placeholder="e.g. AAPL"
+        onChange={(e) => onChange(e.target.value.toUpperCase())}
+      />
+    </label>
+  );
+}
+
 // A labelled select for a filter the shared register does not define: the caller
 // names it and lists its options, the pill and its applied state come from here.
 export function FilterSelect({

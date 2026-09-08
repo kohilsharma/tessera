@@ -1,11 +1,14 @@
 import "reflect-metadata";
 import { describe, expect, it, beforeAll } from "vitest";
 import request from "supertest";
+import { In } from "typeorm";
 import { createApp } from "../src/app";
 import { AppDataSource } from "../src/data-source";
 import { Publisher } from "../src/entities/Publisher";
 import { Story } from "../src/entities/Story";
 import { Article } from "../src/entities/Article";
+import { Entity } from "../src/entities/Entity";
+import { GkgAnnotation } from "../src/entities/GkgAnnotation";
 import { MockEmbeddingProvider } from "../src/embeddings/MockEmbeddingProvider";
 import { toVectorLiteral } from "../src/embeddings/pgvector";
 import { setCacheClientForTests } from "../src/lib/cache";
@@ -525,6 +528,118 @@ describe("GET /api/v1/search", () => {
     expect(first.body.items.map((a: { id: string }) => a.id)).toEqual(
       second.body.items.map((a: { id: string }) => a.id),
     );
+  });
+
+  // Chapter 06 item 4: a Ticker narrows search to the Stories whose accepted
+  // members resolve to it, and stands in for a query text — a watchlist row
+  // links here with no term typed. The join is the market panel's
+  // (storyMarket.ts), so "resolves to AAPL" means the same thing both places.
+  describe("ticker filter", () => {
+    async function tickerFixture(): Promise<{ acceptedStoryId: string; pendingStoryId: string; cleanup: () => Promise<void> }> {
+      const publishers = AppDataSource.getRepository(Publisher);
+      const stories = AppDataSource.getRepository(Story);
+      const articles = AppDataSource.getRepository(Article);
+      const publisher = await publishers.save({ name: "Ticker Wire", domain: "ticker.example" });
+      await AppDataSource.getRepository(Entity).save({
+        kind: "organization",
+        canonicalName: "Apple",
+        normalizedName: "apple",
+        featureId: null,
+        ticker: "AAPL",
+      });
+
+      const acceptedStory = await stories.save({
+        slug: "story-apple-accepted",
+        title: "Apple ships the thing",
+        summary: null,
+        category: "technology",
+        firstSeenAt: new Date("2026-07-01T00:00:00Z"),
+        lastSeenAt: new Date("2026-07-01T00:00:00Z"),
+      });
+      const accepted = await articles.save({
+        storyId: acceptedStory.id,
+        storyAssignmentStatus: "auto_accepted" as const,
+        publisherId: publisher.id,
+        title: "Apple ships the thing",
+        url: "https://ticker.example/apple-accepted",
+        analysisText: "Apple announced a shipment.",
+        analysisTextMode: "manual_fixture",
+        publishedAt: new Date("2026-07-01T00:00:00Z"),
+      });
+      // The same organization, on a member that is only proposed: a proposal is
+      // a machine's guess (#50) and must not resolve its Story to the Ticker.
+      const pendingStory = await stories.save({
+        slug: "story-apple-pending",
+        title: "Apple maybe",
+        summary: null,
+        category: "technology",
+        firstSeenAt: new Date("2026-07-02T00:00:00Z"),
+        lastSeenAt: new Date("2026-07-02T00:00:00Z"),
+      });
+      const pending = await articles.save({
+        storyId: pendingStory.id,
+        storyAssignmentStatus: "pending_review" as const,
+        publisherId: publisher.id,
+        title: "Apple maybe",
+        url: "https://ticker.example/apple-pending",
+        analysisText: "A proposal awaiting review.",
+        analysisTextMode: "manual_fixture",
+        publishedAt: new Date("2026-07-02T00:00:00Z"),
+      });
+      for (const article of [accepted, pending]) {
+        await AppDataSource.getRepository(GkgAnnotation).save({
+          articleId: article.id,
+          kind: "organization",
+          surfaceName: "Apple",
+          charOffset: 0,
+          locationDetail: null,
+        });
+      }
+      return {
+        acceptedStoryId: acceptedStory.id,
+        pendingStoryId: pendingStory.id,
+        cleanup: async () => {
+          await AppDataSource.getRepository(GkgAnnotation).delete({ articleId: In([accepted.id, pending.id]) });
+          await articles.delete([accepted.id, pending.id]);
+          await stories.delete([acceptedStory.id, pendingStory.id]);
+          await publishers.delete(publisher.id);
+          await AppDataSource.getRepository(Entity).delete({ normalizedName: "apple" });
+        },
+      };
+    }
+
+    it("returns only Stories with a matching resolved organization, and excludes a pending-only mention", async () => {
+      const fixture = await tickerFixture();
+      try {
+        const res = await request(app())
+          .get("/api/v1/search")
+          .query({ ticker: "AAPL" })
+          .set("Authorization", `Bearer ${token}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body.total).toBe(1);
+        expect(res.body.items).toHaveLength(1);
+        expect(res.body.items[0].story.id).toBe(fixture.acceptedStoryId);
+        expect(res.body.items[0].story.id).not.toBe(fixture.pendingStoryId);
+      } finally {
+        await fixture.cleanup();
+      }
+    });
+
+    it("rejects a malformed ticker with 422", async () => {
+      const res = await request(app())
+        .get("/api/v1/search")
+        .query({ ticker: "not a ticker!" })
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(422);
+    });
+
+    it("still requires a query text when no ticker is set", async () => {
+      const res = await request(app())
+        .get("/api/v1/search")
+        .set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(422);
+    });
   });
 });
 

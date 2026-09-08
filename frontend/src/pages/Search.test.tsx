@@ -79,6 +79,29 @@ describe("Search view — UI states", () => {
     expect(screen.getByLabelText("Search")).toHaveValue("packaging");
   });
 
+  // Chapter 06 item 4: a Ticker stands in for a term — the watchlist links here
+  // with no query typed — and the filter is one of the register's pills.
+  it("searches on a Ticker alone, arriving from a watchlist link", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([result])));
+
+    renderWithProviders(<Search />, { route: "/search?ticker=AAPL" });
+
+    expect(await screen.findByRole("link", { name: result.title })).toBeInTheDocument();
+    expect(lastRequestedUrl()).toContain("ticker=AAPL");
+    // The pill states the filter in force, applied state and all.
+    expect(screen.getByLabelText("Ticker")).toHaveValue("AAPL");
+  });
+
+  it("narrows a term search by a typed Ticker", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([])));
+
+    renderWithProviders(<Search />, { route: "/search?q=packaging" });
+    await userEvent.type(await screen.findByLabelText("Ticker"), "AAPL");
+
+    await waitFor(() => expect(lastRequestedUrl()).toContain("ticker=AAPL"));
+    expect(lastRequestedUrl()).toContain("q=packaging");
+  });
+
   // #65: the other reading of the same query. It carries the whole query, filters
   // included — switching how you read a search must never mean typing it again.
   it("offers the timeline reading of the query it is already showing", async () => {

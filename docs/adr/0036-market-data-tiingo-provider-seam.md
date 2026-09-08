@@ -2,6 +2,9 @@
 
 Date: 2026-09-04
 Status: Accepted
+Rewritten: 2026-09-08, by chapter 06 of `docs/plans/`. Decision item 8 was added: which Ticker a
+Story's panel attributes itself to is an *ordering* question — title match above mentions, one
+join shared by every surface that asks it. Items 1–7 are unchanged.
 Depends on: ADR-0003 (provider-agnostic interfaces, env-configured providers, a Mock beside them),
 ADR-0033 (a provider is chosen on access and cost), ADR-0001 (course-first scope), the Phase 3.6
 spec §4
@@ -104,6 +107,17 @@ and became "is there any reason to keep two vendors". There is not.
    an `Entity` row that an Admin edits (#89). `normalizeTicker` upper-cases and shape-checks; `Ticker`
    is CONTEXT.md's term and the one this seam uses, with `symbol` left where it belongs — a vendor's
    name for the field on the wire.
+8. **Which Ticker a Story shows is an ordering, and the order is earned (added 2026-09-08, chapter 06
+   item 1).** A Story's panel attributes itself to the quoted companies its *reporting* is about:
+   an organization named in a member Article's title ranks above one merely mentioned in a body, then
+   more mentions rank above fewer, with the canonical name as the final alphabetical tiebreak so the
+   result is stable. The title test compares through the same normalization the curated map and graph
+   resolution key on, over the entity's canonical name and its aliases — never a raw string compare.
+   The Story's own title is deliberately never read: it is model-written at creation and may name no
+   company at all. `LIMIT 8` stands; the panel is a summary, not a register. And the accepted-member
+   to-Ticker join behind this lives once, in `storyMarket.ts` — the panel ranks by it, search narrows
+   by it, and the watchlist counts through it — because a second copy of that join is how "a Story
+   resolves to a Ticker" starts meaning different things on different pages.
 
 ## Consequences
 

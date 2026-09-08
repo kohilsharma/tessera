@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import type { EntityManager } from "typeorm";
 import { AppDataSource } from "../data-source";
 import { weakestAnalysisTextMode, type AnalysisTextMode, type Article } from "../entities/Article";
-import type { Publisher } from "../entities/Publisher";
+import type { Publisher, PublisherLeaning } from "../entities/Publisher";
 import { EvidenceSet } from "../entities/EvidenceSet";
 import { EvidenceSetArticle, type SelectionReason } from "../entities/EvidenceSetArticle";
 import type { TermsClass } from "../entities/Publisher";
 import { STORY_CATEGORIES, type StoryCategory } from "../entities/Story";
 import { acceptedCentroid, acceptedMembership } from "../lib/storyMembership";
+import { buildCoverageSpectrum, type CoverageSpectrum } from "../lib/coverageSpectrum";
 import { cacheDelete, cacheGet, cacheSet, ttlFromEnv } from "../lib/cache";
 import {
   EXCERPT_CHARS,
@@ -269,7 +270,7 @@ export function distinctPublisherCount(selected: SelectedEvidence[]): number {
 // #56: how many Stories the Investor surface offers a comparative reading of. A
 // landing page, not an index — /stories is where a reader goes for all of them.
 const COMPARABLE_STORY_LIMIT = 10;
-const COMPARABLE_STORIES_CACHE_KEY = "tessera:comparable-stories:v1";
+const COMPARABLE_STORIES_CACHE_KEY = "tessera:comparable-stories:v2";
 const COMPARABLE_STORIES_CACHE_TTL_SECONDS = 30;
 
 export type ComparableStory = {
@@ -278,9 +279,27 @@ export type ComparableStory = {
   category: StoryCategory;
   publisherCount: number;
   lastSeenAt: Date;
+  // The composition the row states in words: one entry per distinct reporting
+  // Publisher, banded by leaning, through the same buildCoverageSpectrum every
+  // other surface uses. Publisher-unit rather than article-unit because the
+  // question here is who is reporting, not how much.
+  coverageSpectrum: CoverageSpectrum;
 };
 
 type CachedComparableStory = Omit<ComparableStory, "lastSeenAt"> & { lastSeenAt: string };
+
+function isSpectrum(value: unknown): value is CoverageSpectrum {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<CoverageSpectrum>;
+  return (
+    typeof row.left === "number" &&
+    typeof row.centre === "number" &&
+    typeof row.right === "number" &&
+    typeof row.unrated === "number" &&
+    typeof row.total === "number" &&
+    (row.blindspot === null || (typeof row.blindspot === "string" && ["left", "centre", "right"].includes(row.blindspot)))
+  );
+}
 
 function decodeComparableStories(value: unknown): ComparableStory[] | null {
   if (!Array.isArray(value)) return null;
@@ -297,22 +316,41 @@ function decodeComparableStories(value: unknown): ComparableStory[] | null {
       typeof row.publisherCount !== "number" ||
       !Number.isInteger(row.publisherCount) ||
       row.publisherCount < 0 ||
+      !isSpectrum(row.coverageSpectrum) ||
       !lastSeenAt ||
       Number.isNaN(lastSeenAt.getTime())
     ) {
       return null;
     }
-    decoded.push({ id: row.id, title: row.title, category: row.category as StoryCategory, publisherCount: row.publisherCount, lastSeenAt });
+    decoded.push({
+      id: row.id,
+      title: row.title,
+      category: row.category as StoryCategory,
+      publisherCount: row.publisherCount,
+      lastSeenAt,
+      coverageSpectrum: row.coverageSpectrum,
+    });
   }
   return decoded;
 }
 
-// The Stories an analysis can actually be written about, newest movement first: what
-// the Investor dashboard routes into (#56), and a question about evidence rather than
-// about a dashboard — so it lives beside the selector that answers it rather than in
-// the route that displays it. Candidate discovery is one cheap aggregate; the final
-// gate calls selectEvidence itself, so wire-copy collapse and every future
-// eligibility rule have one implementation.
+// The Stories an analysis can actually be written about: what the Investor
+// dashboard routes into (#56), and a question about evidence rather than
+// about a dashboard — so it lives beside the selector that answers it rather
+// than in the route that displays it. Candidate discovery is one cheap
+// aggregate; the final gate calls selectEvidence itself, so wire-copy collapse
+// and every future eligibility rule have one implementation.
+//
+// Candidates are *ranked* by coverage balance, never filtered on it: publisher
+// leaning comes from AllSides, which rates nationally prominent outlets, and
+// the curated corpus publishers are invented and therefore unrated by
+// definition — a strict balance filter would empty the dashboard. The rank is
+// distinct rated sides, then distinct Publishers, then lastUpdatedAt, and the
+// row states its composition in words so a low rank reads as a fact about the
+// reporting rather than as an unexplained absence. The spectrum is computed
+// over each candidate's distinct Publishers through buildCoverageSpectrum —
+// the one calculation, not a second one — and the ranking rides inside the
+// cached result, so it costs nothing per view.
 //
 // It deliberately reports no article count: the members eligible here are a subset of
 // the accepted members /stories counts, and one word for two numbers would be a defect.
@@ -324,22 +362,63 @@ export async function comparableStories(): Promise<ComparableStory[]> {
   const cached = decodeComparableStories(await cacheGet<CachedComparableStory[]>(COMPARABLE_STORIES_CACHE_KEY));
   if (cached) return cached;
 
-  const candidates: Omit<ComparableStory, "publisherCount">[] = await AppDataSource.query(
-    `SELECT s."id", s."title", s."category", s."lastSeenAt"
-       FROM "stories" s
-       JOIN "articles" a ON a."storyId" = s."id" AND ${acceptedMembership("a")}
-        AND a."analysisText" ~ '[^[:space:]]' AND a."embedding" IS NOT NULL
-      GROUP BY s."id"
-     HAVING COUNT(DISTINCT a."publisherId") >= $1
-      ORDER BY s."lastSeenAt" DESC, s."title" ASC`,
-    [MIN_DISTINCT_PUBLISHERS],
+  const candidates: { id: string; title: string; category: StoryCategory; lastSeenAt: Date; lastUpdatedAt: Date }[] =
+    await AppDataSource.query(
+      `SELECT s."id", s."title", s."category", s."lastSeenAt", s."lastUpdatedAt"
+         FROM "stories" s
+         JOIN "articles" a ON a."storyId" = s."id" AND ${acceptedMembership("a")}
+          AND a."analysisText" ~ '[^[:space:]]' AND a."embedding" IS NOT NULL
+        GROUP BY s."id"
+       HAVING COUNT(DISTINCT a."publisherId") >= $1`,
+      [MIN_DISTINCT_PUBLISHERS],
+    );
+
+  // One row per distinct eligible Publisher per candidate — the input shape
+  // buildCoverageSpectrum already takes. An article-unit spectrum would answer
+  // how much was written; the question here is who wrote it. The publisher id
+  // stays in the SELECT even though nothing reads it, because the DISTINCT is
+  // over publishers and two unrated outlets leaning the same way are still two.
+  const leaningRows: { storyId: string; leaning: PublisherLeaning | null }[] = candidates.length
+    ? await AppDataSource.query(
+        `SELECT DISTINCT a."storyId", a."publisherId", p."leaning"
+           FROM "articles" a
+           JOIN "publishers" p ON p."id" = a."publisherId"
+          WHERE a."storyId" = ANY($1::uuid[]) AND ${acceptedMembership("a")}
+            AND a."analysisText" ~ '[^[:space:]]' AND a."embedding" IS NOT NULL`,
+        [candidates.map((story) => story.id)],
+      )
+    : [];
+  const spectrumByStory = new Map<string, CoverageSpectrum>();
+  for (const story of candidates) {
+    spectrumByStory.set(
+      story.id,
+      buildCoverageSpectrum(
+        leaningRows.filter((row) => row.storyId === story.id).map((row) => ({ publisher: { leaning: row.leaning } })),
+      ),
+    );
+  }
+  const ratedSides = (spectrum: CoverageSpectrum): number =>
+    (spectrum.left > 0 ? 1 : 0) + (spectrum.centre > 0 ? 1 : 0) + (spectrum.right > 0 ? 1 : 0);
+  const ordered = [...candidates].sort(
+    (a, b) =>
+      ratedSides(spectrumByStory.get(b.id)!) - ratedSides(spectrumByStory.get(a.id)!) ||
+      spectrumByStory.get(b.id)!.total - spectrumByStory.get(a.id)!.total ||
+      b.lastUpdatedAt.getTime() - a.lastUpdatedAt.getTime() ||
+      a.title.localeCompare(b.title),
   );
 
   const comparable: ComparableStory[] = [];
-  for (const story of candidates) {
+  for (const story of ordered) {
     const publisherCount = distinctPublisherCount(await selectEvidence(story.id));
     if (publisherCount < MIN_DISTINCT_PUBLISHERS) continue;
-    comparable.push({ ...story, publisherCount });
+    comparable.push({
+      id: story.id,
+      title: story.title,
+      category: story.category,
+      publisherCount,
+      lastSeenAt: story.lastSeenAt,
+      coverageSpectrum: spectrumByStory.get(story.id)!,
+    });
     if (comparable.length === COMPARABLE_STORY_LIMIT) break;
   }
   await cacheSet(

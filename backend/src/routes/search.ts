@@ -8,6 +8,7 @@ import { requireAuth } from "../middleware/requireAuth";
 import { toPublicArticle } from "../lib/articleView";
 import { parseListQuery, toEnvelope } from "../lib/listQuery";
 import { hybridSearchArticleIds, type HybridSearchFilters, type HybridSearchResult } from "../lib/hybridSearch";
+import { normalizeTicker } from "../market/MarketProvider";
 import { buildTimeline, toLanes } from "../timeline/buildTimeline";
 import { createEmbeddingProvider } from "../embeddings";
 
@@ -47,7 +48,17 @@ async function matchesFor(
   cap?: number,
 ): Promise<Matches | { ok: false; error: string }> {
   const q = typeof query.q === "string" ? query.q.trim() : "";
-  if (!q) return { ok: false, error: "q is required" };
+  // The Ticker filter (chapter 06 item 4), normalized through the market
+  // module's own shape check so a Ticker arrives here exactly as a quote cache
+  // key would spell it. It is also the one thing that can stand in for a query
+  // text: "the reporting behind AAPL" is a question with no term to rank.
+  let ticker: string | undefined;
+  if (query.ticker !== undefined) {
+    const normalized = normalizeTicker(String(query.ticker));
+    if (!normalized) return { ok: false, error: "ticker must be a valid Ticker" };
+    ticker = normalized;
+  }
+  if (!q && !ticker) return { ok: false, error: "q is required" };
 
   const parsed = parseListQuery(query, {
     allowedSortBy: ["relevance", "publishedAt"],
@@ -57,8 +68,8 @@ async function matchesFor(
   });
   if (!parsed.ok) return { ok: false, error: parsed.error };
   const filters: HybridSearchFilters = cap
-    ? { ...parsed.value, sortBy: "relevance", sortDir: "desc", page: 1, pageSize: cap }
-    : parsed.value;
+    ? { ...parsed.value, sortBy: "relevance", sortDir: "desc", page: 1, pageSize: cap, ticker }
+    : { ...parsed.value, ticker };
 
   const { hits, total } = await hybridSearchArticleIds(q, filters, embedder);
   return {
