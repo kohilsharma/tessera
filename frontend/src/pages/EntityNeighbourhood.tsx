@@ -19,7 +19,7 @@ import {
   useGraphNameSearch,
 } from "../components/graphRegister";
 import { DateStamp, Entry, FilterRegister } from "../components/indexArchetype";
-import { Pagination, SearchTermFilter, ThemeFacetFilter, useClientPage } from "../components/listControls";
+import { PAGE_SIZE, Pagination, SearchTermFilter, ThemeFacetFilter, useClientPage } from "../components/listControls";
 import { useMotions } from "../components/motion";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { Rail } from "../components/rail";
@@ -36,8 +36,8 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 // depth: a hop count is invisible in a layout, so it is stated in the ledger.
 
 // A page of the "Reported alongside" register, matching the global view's rail: a list a
-// reader scans, paged through chapter 01's shared control rather than drawn to its end.
-const NEIGHBOUR_PAGE_SIZE = 10;
+// reader scans, paged through chapter 01's shared control rather than drawn to its end,
+// at the product's one page size.
 
 // The reporting one link was observed in, opened under the name it belongs to. Its own request
 // and its own four states: a reader who opens a link is owed either the evidence or the reason
@@ -156,7 +156,7 @@ export default function EntityNeighbourhood() {
   );
   const { page: neighbourPage, setPage: setNeighbourPage, totalPages } = useClientPage(
     shown.length,
-    NEIGHBOUR_PAGE_SIZE,
+    PAGE_SIZE,
     `${nameQuery}
 ${theme}`,
   );
@@ -207,8 +207,8 @@ ${theme}`,
   const heaviest = peakOf(neighbours.map((node) => ties.get(node.id) ?? 0));
   const drawn = drawnOf(neighbours.length, neighbourCount);
   const pageOfNeighbours = shown.slice(
-    (neighbourPage - 1) * NEIGHBOUR_PAGE_SIZE,
-    neighbourPage * NEIGHBOUR_PAGE_SIZE,
+    (neighbourPage - 1) * PAGE_SIZE,
+    neighbourPage * PAGE_SIZE,
   );
   // The facet travels with the reader walking from name to name: a narrowed reading of the
   // graph stays narrowed until they widen it. `link` travels only where a caller names one,
@@ -369,9 +369,9 @@ ${theme}`,
                     );
                   })}
                 </EntryList>
-                {shown.length > NEIGHBOUR_PAGE_SIZE && (
+                {shown.length > PAGE_SIZE && (
                   <Pagination
-                    envelope={{ page: neighbourPage, pageSize: NEIGHBOUR_PAGE_SIZE, total: shown.length, totalPages }}
+                    envelope={{ page: neighbourPage, pageSize: PAGE_SIZE, total: shown.length, totalPages }}
                     onGoToPage={setNeighbourPage}
                   />
                 )}

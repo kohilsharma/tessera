@@ -1075,3 +1075,68 @@ describe("Brief detail — the owned artefact", () => {
     expect(document.querySelector("img")).not.toBeInTheDocument();
   });
 });
+
+// Chapter 07 item 6: "Merging is possible for a Story that is not one of the 50 newest."
+// The console's merge form got the shared picker; this control did not, and kept a bare
+// select over the newest page — so the older Story was not offered here at all. The check
+// is that the second page is reachable, because that is the whole of the defect.
+describe("Story detail — merging from the record page", () => {
+  const older = {
+    ...story,
+    id: "s-old",
+    slug: "a-merger-from-three-weeks-ago",
+    title: "A merger from three weeks ago",
+  };
+  const adminStory = {
+    ...story,
+    adminPanel: { clusteringRun: null, latestAnalysis: null, mergeHistory: [], mergeHistoryTotal: 0 },
+  };
+
+  it("reaches a Story the newest page does not hold, and merges it", async () => {
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const path = String(input);
+      if ((init as RequestInit | undefined)?.method === "POST") {
+        return jsonResponse({ survivorStoryId: "s1", mergedStoryId: "s-old", movedArticles: 2 });
+      }
+      if (path.includes("/auth/me")) {
+        return jsonResponse({ id: "admin", email: "admin@example.com", role: "admin", colorMode: "light" });
+      }
+      if (path.includes("/timeline")) return jsonResponse(timeline);
+      // The picker's list and this record's own GET are the same route with and
+      // without an id, so the mock splits them on the query string rather than on
+      // call order.
+      if (path.includes("/stories?")) {
+        const page = new URL(path, "https://records.test").searchParams.get("page") ?? "1";
+        return jsonResponse({
+          items: page === "1" ? [story] : [older],
+          page: Number(page),
+          pageSize: 20,
+          total: 2,
+          totalPages: 2,
+        });
+      }
+      return jsonResponse(adminStory);
+    });
+
+    renderWithProviders(<StoryDetail />, { route: "/stories/s1", path: "/stories/:id" });
+
+    const panel = await screen.findByRole("region", { name: "Admin panel" });
+    await userEvent.type(within(panel).getByLabelText(/Merge another Story/), "merger");
+    expect(await within(panel).findByRole("option", { name: /Semiconductor alliance/ })).toBeInTheDocument();
+    expect(within(panel).queryByRole("option", { name: /three weeks ago/ })).toBeNull();
+
+    await userEvent.click(within(panel).getByRole("button", { name: /More \(page 1 of 2\)/ }));
+    await userEvent.click(await within(panel).findByRole("option", { name: /three weeks ago/ }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Merge" }));
+
+    await waitFor(() => {
+      const posted = vi.mocked(fetch).mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === "POST",
+      );
+      expect(posted?.[0]).toBe("/api/v1/clustering/merges");
+      expect(posted?.[1]).toMatchObject({
+        body: JSON.stringify({ survivorStoryId: "s1", mergedStoryId: "s-old" }),
+      });
+    });
+  });
+});

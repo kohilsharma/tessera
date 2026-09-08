@@ -344,25 +344,26 @@ describe("Knowledge graph — the name search", () => {
 // shared paging control, client-side over the names the payload already holds.
 describe("Knowledge graph — the rail's name list pages", () => {
   it("shows a page of names at a time and steps through them", async () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
-      node(`e${i + 1}`, `Name number ${i + 1}`, "person", 20 - i),
+    const many = Array.from({ length: 25 }, (_, i) =>
+      node(`e${i + 1}`, `Name number ${i + 1}`, "person", 100 - i),
     );
-    render({ nodes: many, edges: [], entityCount: 12, articleCount: 40 });
+    render({ nodes: many, edges: [], entityCount: 25, articleCount: 40 });
 
     const register = await screen.findByRole("region", { name: "Names in the graph" });
-    expect(within(register).getAllByRole("listitem")).toHaveLength(10);
-    expect(screen.getByText(/Entries 1–10 of 12/)).toBeInTheDocument();
+    expect(within(register).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByText(/Entries 1–20 of 25/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(within(register).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByText(/Entries 11–12 of 12/)).toBeInTheDocument();
+    expect(within(register).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText(/Entries 21–25 of 25/)).toBeInTheDocument();
 
     // And typing starts the list over on its first page, wherever it was — and a match
     // set that fits one page draws no paging control at all.
     await userEvent.click(screen.getByRole("button", { name: "Previous" }));
     await userEvent.type(screen.getByLabelText("Search"), "number 1");
-    expect(within(register).getAllByRole("listitem")).toHaveLength(4);
+    // 1 and 10 through 19.
+    expect(within(register).getAllByRole("listitem")).toHaveLength(11);
     expect(screen.queryByText(/Entries/)).not.toBeInTheDocument();
   });
 });

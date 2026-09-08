@@ -529,6 +529,13 @@ export type PaginationEnvelope = Omit<ListEnvelope<unknown>, "items">;
 // `resetKey` does (a typed query, a changed facet), so a narrowed list is always
 // read from its first page. The URL-driven lists use `useListQueryParams`
 // instead, which pages through the address bar; this is the stateful sibling.
+// The one page size, because the plans set one for the whole product: "Page size is 20
+// everywhere a list paginates, unless an item says otherwise" (docs/plans/00-index.md).
+// Client-paged rails read it from here so they cannot drift from the routes, which take
+// theirs from listQuery's DEFAULT_PAGE_SIZE. A list that genuinely needs another number
+// passes it and says why at the call site.
+export const PAGE_SIZE = 20;
+
 export function useClientPage(total: number, pageSize: number, resetKey: string) {
   const [page, setPage] = useState(1);
   useEffect(() => {

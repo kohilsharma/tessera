@@ -13,7 +13,7 @@ import {
   strongestOf,
   useGraphNameSearch,
 } from "../components/graphRegister";
-import { Pagination, SearchTermFilter, useClientPage } from "../components/listControls";
+import { PAGE_SIZE, Pagination, SearchTermFilter, useClientPage } from "../components/listControls";
 import { DateStamp, FilterRegister, IndexPage } from "../components/indexArchetype";
 import { peakOf } from "../components/scale";
 import { EmptyState, EntryList, PendingState, RetryableError } from "../components/uiStates";
@@ -35,8 +35,7 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 
 // A page of names for the rail: a rail list is something a reader scans, and the working
 // set behind the graph is wider than a scan. Chapter 01's shared control pages it,
-// client-side over the names the payload already holds.
-const NAME_PAGE_SIZE = 10;
+// client-side over the names the payload already holds, at the product's one page size.
 
 // The corpus statement's measured half, in the ledger register every other surface states
 // its facts in: which corpus, under what retention, how much reporting and over what span,
@@ -121,8 +120,8 @@ export default function Graph() {
   const { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId } = useGraphNameSearch(
     view?.nodes ?? [],
   );
-  const { page, setPage, totalPages } = useClientPage(shown.length, NAME_PAGE_SIZE, nameQuery);
-  const pageOfNames = shown.slice((page - 1) * NAME_PAGE_SIZE, page * NAME_PAGE_SIZE);
+  const { page, setPage, totalPages } = useClientPage(shown.length, PAGE_SIZE, nameQuery);
+  const pageOfNames = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <IndexPage
@@ -165,9 +164,9 @@ export default function Graph() {
                   ))}
                 </EntryList>
               )}
-              {shown.length > NAME_PAGE_SIZE && (
+              {shown.length > PAGE_SIZE && (
                 <Pagination
-                  envelope={{ page, pageSize: NAME_PAGE_SIZE, total: shown.length, totalPages }}
+                  envelope={{ page, pageSize: PAGE_SIZE, total: shown.length, totalPages }}
                   onGoToPage={setPage}
                 />
               )}

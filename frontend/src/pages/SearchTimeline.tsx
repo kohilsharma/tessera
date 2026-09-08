@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { searchTimeline, type SearchTimelineLane, type TimelinePoint } from "../api/client";
 import { ArticleEntry, FilterRegister, IndexPage } from "../components/indexArchetype";
-import { CategoryFilter, DateRangeFilter, Pagination, SearchTermFilter, useListQueryParams } from "../components/listControls";
+import { PAGE_SIZE, CategoryFilter, DateRangeFilter, Pagination, SearchTermFilter, useListQueryParams } from "../components/listControls";
 import { useMotions } from "../components/motion";
 import { peakOf } from "../components/scale";
 import { PERIOD_LABELS, periodSpan, TimelineChart, type VolumePeriods } from "../components/timelineRegister";
@@ -32,10 +32,10 @@ import { EmptyState, EntryList, PendingState, RetryableError } from "../componen
 // because an axis that shrank to its own selection would leave nothing to compare against
 // and no way back.
 
-// A page of lanes, which is a page of charts: four at the lane height, so "expand" never
-// answers a thirty-Story query with thirty drawings. Chapter 01's shared control pages
-// through them, client-side over the lanes the payload already holds.
-const LANE_PAGE_SIZE = 4;
+// A page of lanes, which is a page of charts. Chapter 01's shared control pages through
+// them, client-side over the lanes the payload already holds, at the product's one page
+// size — no chapter item exempts this list, and lanes are collapsed by default, so a page
+// of twenty is twenty headings rather than twenty drawings.
 
 // One lane: the Story it belongs to, its reporting against the shared axis, and its own
 // rows. The heading is a link, because a lane is a way into the Story — where its analysis
@@ -158,9 +158,9 @@ export default function SearchTimeline() {
   // narrower query can shrink the lane count below the page the reader was on, and a
   // filter change already deletes the `page` param.
   const lanes = timeline?.lanes ?? [];
-  const totalPages = Math.max(1, Math.ceil(lanes.length / LANE_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(lanes.length / PAGE_SIZE));
   const page = Math.min(list.page, totalPages);
-  const shownLanes = lanes.slice((page - 1) * LANE_PAGE_SIZE, page * LANE_PAGE_SIZE);
+  const shownLanes = lanes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <IndexPage
@@ -282,7 +282,7 @@ export default function SearchTimeline() {
                   );
                 })}
                 <Pagination
-                  envelope={{ page, pageSize: LANE_PAGE_SIZE, total: lanes.length, totalPages }}
+                  envelope={{ page, pageSize: PAGE_SIZE, total: lanes.length, totalPages }}
                   onGoToPage={list.goToPage}
                 />
               </motion.div>

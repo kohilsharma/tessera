@@ -169,7 +169,7 @@ describe("Search timeline — lanes behind a toggle", () => {
   // A lane is a chart of its own, so a broad query is never thirty drawings at once:
   // the page is a page of lanes through chapter 01's shared control.
   it("pages the lanes rather than drawing them all", async () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({
+    const many = Array.from({ length: 25 }, (_, i) => ({
       story: { id: `s${i}`, slug: `story-${i}`, title: `Story number ${i}` },
       volume: [1, 0, 0],
     }));
@@ -177,13 +177,13 @@ describe("Search timeline — lanes behind a toggle", () => {
 
     await expandLanes();
 
-    expect(screen.getAllByRole("region")).toHaveLength(4);
-    expect(screen.getByText(/Entries 1–4 of 9/)).toBeInTheDocument();
+    expect(screen.getAllByRole("region")).toHaveLength(20);
+    expect(screen.getByText(/Entries 1–20 of 25/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getAllByRole("region")).toHaveLength(4);
-    expect(screen.getByText(/Entries 5–8 of 9/)).toBeInTheDocument();
+    expect(screen.getAllByRole("region")).toHaveLength(5);
+    expect(screen.getByText(/Entries 21–25 of 25/)).toBeInTheDocument();
   });
 });
 

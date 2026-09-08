@@ -23,10 +23,11 @@ import {
   type GenerationLens,
   type StoryAnalysis,
   type StoryDetail as StoryDetailData,
+  type StorySummary,
 } from "../api/client";
 import { AnalysisRegister } from "../components/analysisRegister";
 import { ArticleEntry } from "../components/indexArchetype";
-import { SearchTermFilter } from "../components/listControls";
+import { SearchablePicker, SearchTermFilter } from "../components/listControls";
 import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { PERIOD_LABELS, TimelineRegister } from "../components/timelineRegister";
@@ -122,9 +123,18 @@ function AnalysisSaveControl({
 }
 
 function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<StoryDetailData["adminPanel"]>; storyId: string; onRefresh: () => void }) {
-  const candidates = useQuery({ queryKey: ["story-merge-picker", storyId], queryFn: () => getStories({ pageSize: 50, sort: "firstSeenAt:desc" }) });
-  const [mergedStoryId, setMergedStoryId] = useState("");
-  const merge = useMutation({ mutationFn: () => mergeStories(storyId, mergedStoryId), onSuccess: onRefresh });
+  const [merged, setMerged] = useState<StorySummary | null>(null);
+  // The shared picker, not a select over the 50 newest Stories (chapter 07 item 6):
+  // an older Story was not offered at all here, which is the same functional gap the
+  // console's merge form had. The survivor is this record, so only the other half is
+  // chosen, and it is cleared on success because that Story is now gone.
+  const merge = useMutation({
+    mutationFn: () => mergeStories(storyId, merged!.id),
+    onSuccess: () => {
+      setMerged(null);
+      onRefresh();
+    },
+  });
   const unmerge = useMutation({ mutationFn: (mergeId: string) => unmergeStory(mergeId), onSuccess: onRefresh });
   return (
     <RolePanel role="Admin">
@@ -134,10 +144,16 @@ function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<Sto
         <div><dt>Analysis prompt</dt><dd>{story.latestAnalysis ? `${story.latestAnalysis.promptVersion} · ${story.latestAnalysis.lens}` : "No analysis run yet"}</dd></div>
       </dl>
       <div className="record-actions">
-        <SelectField label="Merge another Story" value={mergedStoryId} onChange={(event) => setMergedStoryId(event.target.value)}><option value="">Choose a Story</option>{candidates.data?.items.filter((candidate) => candidate.id !== storyId).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.title}</option>)}</SelectField>
-        <button type="button" className="record-command" onClick={() => merge.mutate()} disabled={!mergedStoryId || merge.isPending}><GitMerge aria-hidden size={18} /> {merge.isPending ? "Merging…" : "Merge"}</button>
+        <SearchablePicker<StorySummary>
+          label="Merge another Story"
+          placeholder="Type a Story title…"
+          selected={merged}
+          onSelected={setMerged}
+          fetchPage={(q, page) => getStories({ q, page, sort: "lastUpdatedAt:desc" })}
+          describe={(candidate) => candidate.title}
+        />
+        <button type="button" className="record-command" onClick={() => merge.mutate()} disabled={!merged || merged.id === storyId || merge.isPending}><GitMerge aria-hidden size={18} /> {merge.isPending ? "Merging…" : "Merge"}</button>
       </div>
-      {candidates.data && <p className="record-prose">Showing {candidates.data.items.length} of {candidates.data.total} Stories available to merge.</p>}
       {merge.isError && <ErrorState>Could not merge this Story: {(merge.error as Error).message}</ErrorState>}
       {story.mergeHistory.length > 0 && <><p className="record-prose">Showing {story.mergeHistory.length} of {story.mergeHistoryTotal} previous merges.</p><ul className={styles.mergeHistory}>{story.mergeHistory.map((item) => <li key={item.id}><span>{item.mergedStory.title}</span><button type="button" onClick={() => unmerge.mutate(item.id)} disabled={unmerge.isPending}>Unmerge</button></li>)}</ul></>}
       {unmerge.isError && <ErrorState>Could not unmerge this Story: {(unmerge.error as Error).message}</ErrorState>}
