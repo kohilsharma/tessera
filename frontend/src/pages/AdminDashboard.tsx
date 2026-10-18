@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createIngestionConnector,
@@ -12,7 +12,6 @@ import {
   type ConnectorKind,
   type ConnectorSummary,
   type CorpusCounts,
-  type TermsClass,
 } from "../api/client";
 import DashboardShell from "./DashboardShell";
 import {
@@ -23,11 +22,10 @@ import {
   RegisterRow,
 } from "../components/dashboardArchetype";
 import { EmptyState, EntryList, ErrorState, NoticeState, PendingState } from "../components/uiStates";
-import { Pagination, useDebounced } from "../components/listControls";
 import { Field } from "../components/formArchetype";
 import { AlertDialog } from "@base-ui-components/react/alert-dialog";
 import { Link } from "react-router-dom";
-import { Leaning, LeaningAttribution } from "../components/primitives";
+import PublisherRegister from "./PublisherRegister";
 import {
   ClusteringReviewRegister,
   ClusteringRunsRegister,
@@ -38,15 +36,6 @@ import {
   StoryMergeRegister,
   runTiming,
 } from "./adminRegisters";
-
-// A Terms Class read as an operator reads it: what this publisher's text is
-// cleared for, not the enum spelling (#40).
-const TERMS_CLASS_LABEL: Record<TermsClass, string> = {
-  open_metadata: "Metadata only",
-  syndicated_excerpt: "Excerpt cleared",
-  internal_only: "Internal only",
-  licensed: "Licensed",
-};
 
 // Mirrors CONNECTOR_KINDS in backend/src/entities/IngestionConnector.ts. Named
 // the way CONTEXT.md and ADR-0018 name the four ingestion surfaces, because
@@ -187,27 +176,6 @@ function ConfirmConnectorDelete({
   );
 }
 
-// The register's search box (chapter 07 item 5). A 4,540-row list needs search
-// more than it needs paging, and the two compose: typing refetches the console
-// payload with `q`, the register's page resets, and the folio states the
-// narrowed total. Local state rather than a URL param for the same reason the
-// review queues' pages are local: this register lives inside the console, not
-// at a route of its own.
-function PublisherSearch({ value, onChange, pending }: { value: string; onChange: (next: string) => void; pending: boolean }) {
-  return (
-    <label className="filter-field">
-      Search{" "}
-      <input
-        type="search"
-        value={value}
-        placeholder="Publisher name…"
-        disabled={pending}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
-  );
-}
-
 // Chapter 07 item 8: the corpus as counts, in the console's own register
 // vocabulary — plates for standing totals, rows for the analysis-mode ladder
 // and the assignment split. Not a stats tile: the numbers exist to be read
@@ -289,30 +257,14 @@ function CorpusCountsRegister({ counts }: { counts: CorpusCounts }) {
 // prompt tuning as command forms, publishers as a coverage register.
 //
 // This page lays them out and owns the registers that read the console payload it
-// fetches (accounts, corpus counts, connectors and their run history, publishers);
+// fetches (accounts, corpus counts, connectors and their run history);
 // the registers that own their own requests and commands live in ./adminRegisters.
 export default function AdminDashboard() {
   const queryClient = useQueryClient();
   const [editor, setEditor] = useState<ConnectorDraft | null>(null);
-  // The publishers register's own search and page (chapter 07 item 5). Both ride
-  // the same console request rather than a register-scoped one, because the
-  // register is part of the payload — the page size is the server's, and the
-  // corpus-wide max the bars size against has to come back with the page. The
-  // price of riding the payload is that a page turn or a search refetches the
-  // whole console; that payload is small now that it is one page of publishers
-  // rather than 4,540 rows of them.
-  const [publisherQuery, setPublisherQuery] = useState("");
-  const [publisherPage, setPublisherPage] = useState(1);
-  // Debounced so a name typed at reading speed is one console refetch; a new
-  // term also starts the register over from its first page.
-  const publisherSearch = useDebounced(publisherQuery);
-  useEffect(() => {
-    setPublisherPage(1);
-  }, [publisherSearch]);
-
   const query = useQuery({
-    queryKey: ["dashboard", "admin", publisherSearch, publisherPage],
-    queryFn: () => getAdminDashboard({ publishersQ: publisherSearch || undefined, publishersPage: publisherPage }),
+    queryKey: ["dashboard", "admin"],
+    queryFn: getAdminDashboard,
   });
   // The outcome carries whether it was a deletion rather than being recovered by
   // reading the server's sentence: the message is prose the API owns and may
@@ -320,10 +272,11 @@ export default function AdminDashboard() {
   const [connectorNotice, setConnectorNotice] = useState<{ text: string; runsRetained: number } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ConnectorSummary | null>(null);
 
-  // Both mutations change what this same payload says, so both refetch it — the
-  // run counts, the new IngestionRun, and the publishers it may have created all
-  // arrive together rather than as three separate reconciliations.
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["dashboard", "admin"] });
+  // Connector commands previously refreshed the combined Publisher payload too.
+  const invalidate = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["dashboard", "admin"] }),
+    queryClient.invalidateQueries({ queryKey: ["admin", "publishers"] }),
+  ]);
   const run = useMutation({ mutationFn: runIngestionConnector, onSuccess: invalidate });
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => setConnectorEnabled(id, enabled),
@@ -577,58 +530,7 @@ export default function AdminDashboard() {
             claimCountRange={data.promptClaimCountRange}
           />
 
-          <DashboardRegister
-            heading="Publishers"
-            folio={`${data.publishers.total} listed`}
-            command={
-              <PublisherSearch value={publisherQuery} onChange={setPublisherQuery} pending={query.isFetching} />
-            }
-          >
-            {data.publishers.items.length === 0 ? (
-              <EmptyState>
-                <p>
-                  {data.publishers.q
-                    ? "No publisher matches that name."
-                    : "No publishers — run npm run seed in backend/."}
-                </p>
-              </EmptyState>
-            ) : (
-              <>
-                <EntryList total={data.publishers.total}>
-                  {data.publishers.items.map((publisher) => (
-                    <RegisterRow
-                      key={publisher.id}
-                      name={publisher.name}
-                      // Sized against the corpus-wide max the payload carries, not
-                      // this page's own widest row: a bar's length means the same
-                      // thing on every page (chapter 07 item 5).
-                      measure={publisher.articleCount / Math.max(1, data.publishers.corpusWidestArticleCount)}
-                      meta={[
-                        { term: "Domain", value: <code>{publisher.domain}</code> },
-                        { term: "Terms", value: TERMS_CLASS_LABEL[publisher.termsClass] },
-                        // #85: the second classification axis, and the first that
-                        // is somebody else's judgement rather than ours. Beside
-                        // Terms because an operator reads both as facts about the
-                        // source, not as anything Tessera concluded about it.
-                        { term: "Leaning", value: <Leaning leaning={publisher.leaning} /> },
-                        { term: "Articles", value: publisher.articleCount },
-                      ]}
-                    />
-                  ))}
-                </EntryList>
-                {data.publishers.totalPages > 1 && (
-                  <Pagination envelope={data.publishers} onGoToPage={setPublisherPage} />
-                )}
-              </>
-            )}
-            {/* One credit for the whole register rather than one per row: every
-                rating here is a cited claim, and the licence asks for the rater
-                named where the ratings are. Renders nothing when no row on this
-                page carried a rating (ADR-0035). */}
-            <LeaningAttribution
-              sources={data.publishers.items.flatMap((publisher) => (publisher.leaning ? [publisher.leaning.source] : []))}
-            />
-          </DashboardRegister>
+          <PublisherRegister />
 
           <DashboardOnward
             links={[

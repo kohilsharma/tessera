@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ANALYSIS_TEXT_MODES, getArticle, type AnalysisTextMode, type TermsClass } from "../api/client";
+import { ApiError, ANALYSIS_TEXT_MODES, getArticle, type AnalysisTextMode, type TermsClass } from "../api/client";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { Rail } from "../components/rail";
 import { EmptyState, PendingState, RetryableError } from "../components/uiStates";
-import { Leaning, LeaningAttribution } from "../components/primitives";
+import { Leaning, LeaningAttribution, RefusedState } from "../components/primitives";
 import leaningStyles from "../components/primitives.module.css";
 
 // A mode the backend has and this page has not is a fact about the record, so it
@@ -48,8 +48,8 @@ export default function ArticleDetail() {
   const query = useQuery({ queryKey: ["article", id], queryFn: () => getArticle(id!), enabled: !!id });
 
   if (query.isPending) return <PendingState>Loading Article…</PendingState>;
-  // As on Story detail, a missing Article arrives as the 404's own message in
-  // the shared error treatment — see the ponytail note there.
+  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
+    return <RefusedState>{query.error.message}</RefusedState>;
   if (query.isError)
     return (
       <RetryableError
@@ -58,6 +58,8 @@ export default function ArticleDetail() {
         retrying={query.isFetching}
       />
     );
+
+  if (!query.data) return <EmptyState><p>Article not found.</p><Link to="/articles">Browse Articles</Link></EmptyState>;
 
   const article = query.data;
   const mode = describeMode(article.analysisTextMode);

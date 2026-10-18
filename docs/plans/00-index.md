@@ -153,6 +153,7 @@ The full set, so a later reader does not have to reconstruct them.
 | 05 | [picture.md](05-picture.md) | One timeline component, the graph remodel | 02 |
 | 06 | [investor.md](06-investor.md) | Watchlist, tickers, ready-to-analyse, panel order | 02, 03 |
 | 07 | [admin.md](07-admin.md) | Connectors, run drill-down, pagination, prompt versions, database counts | 01, 02 |
+| 08 | [architecture.md](08-architecture.md) | Market Read reuse, shared pickers, counted coverage, missing Records, Study refresh, independent Admin Publisher reads | 01-07 |
 
 Chapters 03 and 01 are independent of everything and can be done in either order.
 **Chapter 02 must come before 04, 05, 06 and 07**, because those four build pages into

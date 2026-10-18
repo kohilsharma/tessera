@@ -146,6 +146,7 @@ function ManagedCard({ card, onSaved, onDeleted }: { card: Flashcard; onSaved: (
 }
 
 export default function Study() {
+  const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: getMe });
   // The receipt for the last review, held here rather than in the card: the card is
   // keyed by its id and unmounts on the refetch, so this is the only place it
@@ -274,7 +275,7 @@ export default function Study() {
           <label>Show <select value={allFilter} onChange={(event) => { setAllFilter(event.target.value as typeof allFilter); setAllPage(1); }}><option value="all">All cards</option><option value="due">Due now</option><option value="upcoming">Upcoming</option></select></label>
           <label>Find <input value={allSearch} onChange={(event) => { setAllSearch(event.target.value); setAllPage(1); }} placeholder="Question or answer" /></label>
         </FilterRegister>
-        {allCards.length && allEnvelope ? <EntryRegister envelope={allEnvelope} onGoToPage={setAllPage}>{allCards.map((item) => <ManagedCard key={item.id} card={item} onSaved={() => all.refetch()} onDeleted={() => { query.refetch(); all.refetch(); }} />)}</EntryRegister> : <EmptyState><p>{allFilter === "all" && !allSearch ? "Your deck is empty. Generate cards beside this or from a completed analysis." : "No cards match this filter."}</p></EmptyState>}
+        {allCards.length && allEnvelope ? <EntryRegister envelope={allEnvelope} onGoToPage={setAllPage}>{allCards.map((item) => <ManagedCard key={item.id} card={item} onSaved={() => queryClient.invalidateQueries({ queryKey: ["flashcards"] })} onDeleted={() => { query.refetch(); all.refetch(); }} />)}</EntryRegister> : <EmptyState><p>{allFilter === "all" && !allSearch ? "Your deck is empty. Generate cards beside this or from a completed analysis." : "No cards match this filter."}</p></EmptyState>}
         </>}
       </section>
       </Rail>

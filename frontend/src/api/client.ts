@@ -385,8 +385,6 @@ export type AdminDashboardData = {
   entityResolutionRuns: EntityResolutionRunSummary[];
   promptClaimCountRange: { min: number; max: number };
   promptTemplates: PromptTemplateSummary[];
-  // Chapter 07 item 5: a page of the corpus rather than all 4,540 rows.
-  publishers: PublisherPage;
 };
 
 // Every list endpoint takes the same optional filter/sort/page params, so they
@@ -433,16 +431,12 @@ export function removeFromWatchlist(id: string): Promise<void> {
   return sendJson("DELETE", `/api/v1/watchlist/${id}`, undefined, "Could not remove this from your watchlist");
 }
 
-// The publishers register's search and page ride the console request (chapter
-// 07 item 5), so what would be a filter on a list endpoint is a query param on
-// the dashboard here.
-export function getAdminDashboard(
-  params: { publishersQ?: string; publishersPage?: number } = {},
-): Promise<AdminDashboardData> {
-  return getJson(
-    `/api/v1/dashboard/admin${toQueryString(params)}`,
-    "Could not load this dashboard",
-  );
+export function getAdminDashboard(): Promise<AdminDashboardData> {
+  return getJson("/api/v1/dashboard/admin", "Could not load this dashboard");
+}
+
+export function getAdminPublishers(params: { q?: string; page?: number } = {}): Promise<PublisherPage> {
+  return getJson(`/api/v1/admin/publishers${toQueryString(params)}`, "Could not load Publishers");
 }
 
 export type AdminUserListParams = { page?: number; pageSize?: number; role?: UserRole; active?: boolean; q?: string };
@@ -552,7 +546,7 @@ export type MarketRead = {
   provider: string;
   model: string;
   generatedAt: string;
-  evidenceSetId: string | null;
+  evidenceSetId: string;
   citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
 };
 
@@ -658,8 +652,8 @@ export function getStories(params: StoryListParams = {}): Promise<ListEnvelope<S
   return getJson(`/api/v1/stories${toQueryString(params)}`, "Could not load Stories");
 }
 
-export function getStory(id: string): Promise<StoryDetail> {
-  return getJson(`/api/v1/stories/${id}`, "Could not load this Story");
+export function getStory(id: string): Promise<StoryDetail | null> {
+  return getJsonOrNull(`/api/v1/stories/${id}`, "Could not load this Story");
 }
 
 export function requestStoryMarketRead(storyId: string): Promise<{ marketRead: MarketRead }> {
@@ -730,8 +724,8 @@ export function getPublishers(q: string): Promise<{ items: PublisherSuggestion[]
   return getJson(`/api/v1/publishers${toQueryString({ q })}`, "Could not load publishers");
 }
 
-export function getArticle(id: string): Promise<ArticleDetail> {
-  return getJson(`/api/v1/articles/${id}`, "Could not load this Article");
+export function getArticle(id: string): Promise<ArticleDetail | null> {
+  return getJsonOrNull(`/api/v1/articles/${id}`, "Could not load this Article");
 }
 
 // #22: mirrors backend/src/routes/search.ts's hybrid (FTS + vector, RRF) search.
@@ -867,8 +861,8 @@ export function getBriefs(params: BriefListParams = {}): Promise<ListEnvelope<Br
   return getJson(`/api/v1/briefs${toQueryString(params)}`, "Could not load Briefs");
 }
 
-export function getBrief(id: string): Promise<BriefDetail> {
-  return getJson(`/api/v1/briefs/${id}`, "Could not load this Brief");
+export function getBrief(id: string): Promise<BriefDetail | null> {
+  return getJsonOrNull(`/api/v1/briefs/${id}`, "Could not load this Brief");
 }
 
 export function createBrief(input: BriefInput): Promise<BriefSummary> {

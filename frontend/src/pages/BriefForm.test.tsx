@@ -43,6 +43,8 @@ describe("BriefForm — validation", () => {
 
     expect(await screen.findByText("Title is required")).toBeInTheDocument();
     expect(screen.getByText("A Story is required")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Story" })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("combobox", { name: "Story" })).toHaveAccessibleDescription("A Story is required");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -73,6 +75,22 @@ describe("BriefForm — validation", () => {
 });
 
 describe("BriefForm — the Story picker (chapter 04 item 5)", () => {
+  it("reaches another page of ten Story suggestions and preserves the selected Story link", async () => {
+    const older = { ...story, id: "s-old", title: "Older fabrication Story" };
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const params = new URL(String(input), "https://brief.test").searchParams;
+      expect(params.get("pageSize")).toBe("10");
+      return jsonResponse(listEnvelope(params.get("page") === "2" ? [older] : [story], { page: Number(params.get("page")), totalPages: 2 }));
+    });
+    renderWithProviders(<BriefForm />);
+    await userEvent.type(screen.getByRole("combobox", { name: "Story" }), "fabrication");
+    await screen.findByRole("option", { name: /Semiconductor alliance/ });
+    await userEvent.click(screen.getByRole("button", { name: /More/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /Older fabrication Story/ }));
+    expect(screen.getByLabelText("Story")).toHaveValue(older.title);
+    expect(screen.getByRole("link", { name: "view" })).toHaveAttribute("href", "/stories/s-old");
+  });
+
   it("searches Stories by title as you type and states the one you pick", async () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).includes("/stories?") ? jsonResponse(listEnvelope([story])) : jsonResponse(existingBrief, 201),
@@ -86,8 +104,9 @@ describe("BriefForm — the Story picker (chapter 04 item 5)", () => {
     await userEvent.click(option);
 
     expect(await screen.findByDisplayValue("Semiconductor alliance moves to fabrication")).toBeInTheDocument();
+    expect(screen.getByLabelText("Story")).toHaveAccessibleDescription("Type a Story title; the Brief is built on the one you pick.");
     // A picked Story can be put back, because nothing is saved yet.
-    expect(screen.getByRole("button", { name: "— choose another" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /clear/ })).toBeInTheDocument();
   });
 
   it("keeps the Story editable until the Brief exists, and then never", async () => {
@@ -98,7 +117,8 @@ describe("BriefForm — the Story picker (chapter 04 item 5)", () => {
     // Edit mode: the Story is part of what the Brief is — stated, linked, and
     // fixed, because PATCH refuses a storyId.
     expect(await screen.findByDisplayValue("Semiconductor alliance moves to fabrication")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "— choose another" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Story")).toHaveAccessibleDescription("A Brief's Story is fixed when it is made.");
+    expect(screen.queryByRole("button", { name: /clear/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "view" })).toHaveAttribute("href", "/stories/s1");
   });
 });
@@ -163,12 +183,12 @@ describe("BriefForm — edit mode UI states", () => {
 
   it("shows an error state with a working retry when the Brief will not load", async () => {
     vi.mocked(fetch)
-      .mockResolvedValueOnce(jsonResponse({ error: "Brief not found" }, 404))
+      .mockResolvedValueOnce(jsonResponse({ error: "Database unavailable" }, 500))
       .mockResolvedValueOnce(jsonResponse(existingBrief));
 
     renderWithProviders(<BriefForm />, editRoute);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this Brief: Brief not found");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this Brief: Database unavailable");
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 

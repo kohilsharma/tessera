@@ -25,6 +25,22 @@ const story = {
 // error treatments are #30's shared components, already covered by the Briefs
 // and Search tests — not re-covered here.
 describe("Stories index — the entry register", () => {
+  it("selects a Publisher suggestion and resets the index to page one", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => String(input).includes("/publishers?")
+      ? jsonResponse({ items: [{ id: "p1", name: "Meridian Wire", acceptedArticleCount: 4 }] })
+      : jsonResponse(listEnvelope([story])));
+    renderWithProviders(<Stories />, { route: "/stories?page=3" });
+    await screen.findByRole("link", { name: story.title });
+    await userEvent.type(screen.getByRole("combobox", { name: "Publisher" }), "Meridian");
+    await userEvent.click(await screen.findByRole("option", { name: "Meridian Wire · 4 articles" }));
+    await waitFor(() => {
+      const request = vi.mocked(fetch).mock.calls.map(([input]) => String(input)).find((url) => url.includes("publisher=p1"));
+      expect(request).toBeDefined();
+      expect(new URL(request!, "https://stories.test").searchParams.get("page")).toBe("1");
+    });
+    expect(screen.getByRole("button", { name: /Meridian Wire - clear/ })).toBeInTheDocument();
+  });
+
   it("shows each Story's category, coverage count, and first-seen date", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([story], { total: 4, totalPages: 1 })));
 

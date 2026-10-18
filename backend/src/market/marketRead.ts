@@ -2,9 +2,15 @@ import { createHash } from "node:crypto";
 import { cacheGet, cacheSet, ttlFromEnv } from "../lib/cache";
 import { parseModelObject } from "../lib/modelJson";
 import { hasProhibitedInvestorLanguage } from "../generation/validate";
-import type { SynthesisProvider } from "../synthesis";
+import { AppDataSource } from "../data-source";
+import { Article } from "../entities/Article";
+import { evidenceContentHash, evidenceFromArticles, freezeEvidence } from "../generation/evidence";
+import { ACCEPTED_ASSIGNMENT } from "../lib/storyMembership";
+import { isUuid } from "../lib/uuid";
+import { createSynthesisProvider, synthesisProviderIdentity } from "../synthesis";
+import { loadStoryMarket } from "./storyMarket";
 
-export type MarketReadInput = {
+type MarketReadInput = {
   storyId: string;
   reporting: {
     evidenceId: string;
@@ -13,8 +19,7 @@ export type MarketReadInput = {
     title: string;
     excerpt: string;
     // Not read by the prompt — carried so the citation chip can label itself
-    // `Publisher · 4 Sep` instead of by evidence id (chapter 04 item 1). Excluded
-    // from the cache hash below for the same reason: it labels, it does not decide.
+    // `Publisher · 4 Sep` instead of by evidence id (chapter 04 item 1).
     publishedAt: Date;
   }[];
   markets: {
@@ -36,7 +41,7 @@ const MARKET_READ_MAX_TOKENS = Number(process.env.MARKET_READ_MAX_TOKENS ?? 2_00
 
 // Either the read, or the rule that refused it. Both are answers the Investor surface
 // can render; neither is an error.
-export type MarketReadOutcome = MarketRead | { refused: MarketReadRefusal };
+export type MarketReadOutcome = MarketRead | { refused: MarketReadRefusal } | { unavailable: "market_data" | "reporting" };
 export type MarketReadRefusal =
   "unparseable_output" | "schema_violation" | "claim_without_citation" | "unknown_evidence_id" | "prohibited_investor_language";
 
@@ -47,7 +52,7 @@ export type MarketRead = {
   provider: string;
   model: string;
   generatedAt: string;
-  evidenceSetId: string | null;
+  evidenceSetId: string;
   citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
 };
 
@@ -123,10 +128,11 @@ function bucketedMarket(market: MarketReadInput["markets"][number]) {
 // and the indicators are bucketed to the resolution a paragraph can tell apart.
 // A move that crosses a bucket boundary is a move worth a fresh read. The
 // reporting half stays unbucketed: new reporting genuinely invalidates a read.
-function hashInput(input: MarketReadInput, provider: string, model: string): string {
+function hashInput(input: MarketReadInput, evidenceHash: string, provider: string, model: string): string {
   return createHash("sha256")
     .update(JSON.stringify({
       input: { storyId: input.storyId, reporting: input.reporting, markets: input.markets.map(bucketedMarket) },
+      evidenceHash,
       provider,
       model,
     }))
@@ -135,23 +141,63 @@ function hashInput(input: MarketReadInput, provider: string, model: string): str
 
 type CachedMarketRead = Omit<MarketRead, "contentHash">;
 
-function isCached(value: CachedMarketRead | null): value is CachedMarketRead {
-  return Boolean(value && typeof value.read === "string" && Array.isArray(value.citations) && typeof value.generatedAt === "string");
+function isCached(value: CachedMarketRead | null, input: MarketReadInput): value is CachedMarketRead {
+  if (!value || !isUuid(value.evidenceSetId) || typeof value.generatedAt !== "string" ||
+      !Number.isFinite(Date.parse(value.generatedAt)) || typeof value.provider !== "string" ||
+      typeof value.model !== "string" || !Array.isArray(value.citationDetails)) return false;
+  const validation = validateMarketRead(JSON.stringify(value), new Map(input.reporting.map((row) => [row.evidenceId, row.articleId])));
+  return validation.ok && value.citations.length === validation.citations.length &&
+    value.citations.every((id, index) => id === validation.citations[index]) &&
+    value.citationDetails.length === validation.citations.length &&
+    validation.citations.every((id) => {
+      const row = input.reporting.find((row) => row.evidenceId === id)!;
+      const detail = value.citationDetails.find((detail) => detail?.evidenceId === id);
+      return detail?.articleId === row.articleId && detail.title === row.title &&
+        detail.publisherName === row.publisherName && detail.publishedAt === row.publishedAt.toISOString();
+    });
 }
 
-export async function generateMarketRead(
-  provider: SynthesisProvider,
-  input: MarketReadInput,
-  providerName: string,
-  model: string,
-  evidenceSetId: string | null = null,
-): Promise<MarketReadOutcome> {
-  if (input.reporting.length === 0 || input.markets.length === 0) throw new Error("A market read needs reporting and market data");
-  const contentHash = hashInput(input, providerName, model);
-  const key = `tessera:market-read:v1:${contentHash}`;
-  const cached = await cacheGet<CachedMarketRead>(key);
-  if (isCached(cached)) return { ...cached, contentHash };
+// Shorter than the frozen row's excerpt: the prompt carries indicators beside reporting.
+const MARKET_READ_EXCERPT_CHARS = 900;
 
+export async function generateMarketRead(storyId: string): Promise<MarketReadOutcome> {
+  const market = await loadStoryMarket(storyId);
+  if (!market.market?.length) return { unavailable: "market_data" };
+  const articles = await AppDataSource.getRepository(Article).find({
+    where: { storyId, storyAssignmentStatus: ACCEPTED_ASSIGNMENT },
+    relations: { publisher: true },
+    order: { publishedAt: "ASC", id: "ASC" },
+    take: 8,
+  });
+  if (articles.length === 0) return { unavailable: "reporting" };
+  const selected = evidenceFromArticles(articles, "centroid_rank");
+  const input: MarketReadInput = {
+    storyId,
+    reporting: selected.map((row) => ({
+      evidenceId: row.evidenceId,
+      articleId: row.articleId,
+      publisherName: row.publisherName,
+      title: row.title,
+      excerpt: row.analysisText.slice(0, MARKET_READ_EXCERPT_CHARS),
+      publishedAt: row.publishedAt,
+    })),
+    markets: market.market.map(({ entity, quote, indicators }) => ({
+      ticker: entity.ticker,
+      canonicalName: entity.canonicalName,
+      price: quote.price,
+      change: quote.change,
+      changePercent: quote.changePercent,
+      ...indicators,
+    })),
+  };
+  const identity = synthesisProviderIdentity();
+  const contentHash = hashInput(input, evidenceContentHash(selected), identity.provider, identity.model);
+  const key = `tessera:market-read:v2:${contentHash}`;
+  const cached = await cacheGet<CachedMarketRead>(key);
+  if (isCached(cached, input)) return { ...cached, contentHash };
+
+  const evidenceSet = await freezeEvidence(storyId, selected);
+  const provider = createSynthesisProvider();
   const raw = await provider.complete({
     task: "market_read",
     system: "You write evidence-grounded market intelligence without financial advice.",
@@ -169,10 +215,10 @@ export async function generateMarketRead(
   const result: MarketRead = {
     ...validation,
     contentHash,
-    provider: providerName,
-    model,
+    provider: identity.provider,
+    model: identity.model,
     generatedAt: new Date().toISOString(),
-    evidenceSetId,
+    evidenceSetId: evidenceSet.id,
     citationDetails: input.reporting.filter((row) => validation.citations.includes(row.evidenceId)).map((row) => ({ evidenceId: row.evidenceId, articleId: row.articleId, title: row.title, publisherName: row.publisherName, publishedAt: row.publishedAt.toISOString() })),
   };
   await cacheSet<CachedMarketRead>(key, result, ttlFromEnv("MARKET_READ_CACHE_TTL_SECONDS", 3_600));

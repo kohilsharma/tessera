@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Combobox } from "@base-ui-components/react/combobox";
+import type { FieldControlProps } from "./formArchetype";
+import pickerStyles from "./searchablePicker.module.css";
 import { useSearchParams } from "react-router-dom";
 import {
   getPublishers,
@@ -226,70 +229,20 @@ export function PublisherTypeahead({
   selected: { id: string; name: string } | null;
   onChange: (next: { id: string; name: string } | null) => void;
 }) {
-  const [text, setText] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [open, setOpen] = useState(false);
-  // Debounced so a word typed at reading speed is one request, not one per
-  // keystroke.
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(text), 250);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const suggestions = useQuery({
-    queryKey: ["publishers", debounced],
-    queryFn: () => getPublishers(debounced),
-    enabled: open && debounced.trim().length > 0,
-  });
-
-  if (selected) {
-    return (
-      <label className="filter-field filter-field--applied">
-        Publisher{" "}
-        <button type="button" className="typeahead-clear" onClick={() => onChange(null)}>
-          {selected.name} — clear
-        </button>
-      </label>
-    );
-  }
-  return (
-    <label className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
-      Publisher{" "}
-      <input
-        type="search"
-        value={text}
-        placeholder="Type a name…"
-        onFocus={() => setOpen(true)}
-        onChange={(e) => {
-          setText(e.target.value);
-          setOpen(true);
-        }}
-      />
-      {open && suggestions.data && suggestions.data.items.length > 0 && (
-        // onMouseDown beats the blur: the click that picks a suggestion is the
-        // same event that would close the list.
-        <ul className="typeahead" role="listbox" aria-label="Publisher suggestions">
-          {suggestions.data.items.map((publisher) => (
-            <li key={publisher.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={false}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChange({ id: publisher.id, name: publisher.name });
-                  setText("");
-                  setOpen(false);
-                }}
-              >
-                {publisher.name} · {publisher.acceptedArticleCount} article
-                {publisher.acceptedArticleCount === 1 ? "" : "s"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </label>
-  );
+  return <SearchablePicker<{ id: string; name: string; acceptedArticleCount?: number }>
+    label="Publisher"
+    lookupKey="reader-publishers"
+    placeholder="Type a name..."
+    minQueryLength={1}
+    selected={selected}
+    onSelected={onChange}
+    fetchPage={async (q) => {
+      const { items } = await getPublishers(q);
+      return { items, page: 1, pageSize: 10, total: items.length, totalPages: 1 };
+    }}
+    describe={(publisher) => publisher.name}
+    describeResult={(publisher) => `${publisher.name} · ${publisher.acceptedArticleCount} article${publisher.acceptedArticleCount === 1 ? "" : "s"}`}
+  />;
 }
 
 // The Theme a neighbourhood is narrowed by (#69). Same pill as every other filter, and a
@@ -406,114 +359,109 @@ export function useDebounced(value: string, ms = 250): string {
   return debounced;
 }
 
-// The searchable picker chapter 07 builds once and uses twice — the Story merge
-// form's two pickers (item 6) and the publishers register's search (item 5).
-// Type to filter, results fetched server-side through the caller's list
-// endpoint, the chosen record shown as a chip rather than a select option.
-//
-// A select cannot serve either surface: the merge picker was two bare selects
-// over the 50 newest Stories, so an older pair could not be merged at all, and
-// the publishers list is 4,540 rows. The fetch is the caller's function so the
-// two uses stay typed to their own endpoints.
+// Domain adapters choose lookup identity and page policy; this module owns the
+// interaction and the request state shared by reader filters and Story choice.
 export function SearchablePicker<T extends { id: string }>({
   label,
-  placeholder = "Type to search…",
+  lookupKey,
+  placeholder = "Type to search...",
   selected,
   onSelected,
   fetchPage,
   describe,
+  describeResult = describe,
+  minQueryLength = 0,
+  inputProps,
 }: {
   label: string;
+  lookupKey: string;
   placeholder?: string;
   selected: T | null;
   onSelected: (next: T | null) => void;
-  // One page of results for a typed fragment — the caller decides the endpoint,
-  // the page size, and how the fragment narrows.
   fetchPage: (q: string, page: number) => Promise<ListEnvelope<T>>;
-  // The words a result row and the selected chip carry, so the control knows a
-  // thing by its name without knowing what kind of thing it is.
   describe: (item: T) => string;
+  describeResult?: (item: T) => string;
+  minQueryLength?: number;
+  // A surrounding Field owns the visible label, validation error and hint.
+  inputProps?: FieldControlProps;
 }) {
+  const generatedId = useId();
+  const id = inputProps?.id ?? generatedId;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
+  const focusTarget = useRef<"search" | "selection" | null>(null);
   const [text, setText] = useState("");
   const debounced = useDebounced(text);
-  const [page, setPage] = useState(1);
+  const [paging, setPaging] = useState({ term: "", page: 1 });
+  // Derive the reset before a query can run, rather than requesting the old
+  // page for a new term and resetting it in an effect afterward.
+  const page = paging.term === debounced ? paging.page : 1;
   const [open, setOpen] = useState(false);
-  // A new fragment starts over from page 1: results are ordered by the endpoint,
-  // and page 3 of one term is nothing in particular under another.
-  useEffect(() => {
-    setPage(1);
-  }, [debounced]);
+  const searchable = text === debounced && debounced.trim().length >= minQueryLength;
   const results = useQuery({
-    queryKey: ["searchable-picker", label, debounced, page],
+    queryKey: ["searchable-picker", lookupKey, debounced, page],
     queryFn: () => fetchPage(debounced, page),
-    enabled: open,
+    enabled: open && !selected && searchable,
   });
+  useEffect(() => {
+    if (focusTarget.current === "search" && !selected) inputRef.current?.focus();
+    if (focusTarget.current === "selection" && selected) clearRef.current?.focus();
+    focusTarget.current = null;
+  }, [selected]);
+  const items = searchable ? results.data?.items ?? [] : [];
 
-  if (selected) {
-    return (
-      <label className="filter-field filter-field--applied">
-        {label}{" "}
-        <button type="button" className="typeahead-clear" onClick={() => onSelected(null)}>
-          {describe(selected)} — clear
-        </button>
-      </label>
-    );
-  }
-  return (
-    <div className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
-      <label>
-        {label}{" "}
-        <input
-          type="search"
-          value={text}
-          placeholder={placeholder}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setText(e.target.value);
-            setOpen(true);
-          }}
-        />
-      </label>
-      {open && results.data && (
-        // onMouseDown beats the blur: the click that picks a result is the same
-        // event that would close the list.
-        <ul className="typeahead" role="listbox" aria-label={`${label} results`}>
-          {results.data.items.length === 0 && <li className="typeahead-empty">No matches.</li>}
-          {results.data.items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={false}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onSelected(item);
-                  setText("");
-                  setOpen(false);
-                }}
-              >
-                {describe(item)}
-              </button>
-            </li>
-          ))}
-          {results.data.totalPages > 1 && (
-            <li className="typeahead-more">
-              <button
-                type="button"
-                disabled={page >= results.data.totalPages}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                {page >= results.data.totalPages
-                  ? `End of ${results.data.totalPages} pages`
-                  : `More (page ${page} of ${results.data.totalPages})`}
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+  if (selected) return <div className="filter-field filter-field--applied">
+    {inputProps ? <input {...inputProps} readOnly value={describe(selected)} /> : <span>{label}</span>}
+    <button type="button" ref={clearRef} className="typeahead-clear" aria-label={`${label}: ${describe(selected)} - clear`} onClick={() => { focusTarget.current = "search"; onSelected(null); }}>
+      {inputProps ? "Choose another" : `${describe(selected)} - clear`}
+    </button>
+  </div>;
+
+  return <Combobox.Root<T>
+    items={items}
+    filter={null}
+    inputValue={text}
+    open={open}
+    onOpenChange={setOpen}
+    onInputValueChange={(value, details) => {
+      if (details.reason === "input-change" || details.reason === "input-clear") {
+        setText(value);
+        setPaging({ term: value, page: 1 });
+      }
+    }}
+    itemToStringLabel={describe}
+    onValueChange={(item) => {
+      if (!item) return;
+      focusTarget.current = "selection";
+      onSelected(item);
+      setText("");
+      setOpen(false);
+      setPaging({ term: "", page: 1 });
+    }}
+  >
+    <div className="filter-field">
+      {!inputProps && <label htmlFor={id}>{label}</label>}
+      <Combobox.Input {...inputProps} aria-label={label} id={id} ref={inputRef} placeholder={placeholder} onFocus={() => setOpen(true)} />
+      <Combobox.Portal>
+      <Combobox.Positioner align="start" sideOffset={6} className={pickerStyles.positioner}>
+        <Combobox.Popup className={pickerStyles.popup}>
+          {text.trim().length < minQueryLength ? <p role="status">Type to search.</p>
+            : !searchable || results.isPending ? <p role="status">Loading results...</p>
+            : results.isError ? <div role="alert"><p>Could not load results: {results.error.message}</p><button type="button" onClick={() => results.refetch()}>Retry</button></div>
+            : !items.length ? <p role="status">No matches.</p> : null}
+          <Combobox.List aria-label={`${label} results`} aria-busy={searchable && results.isFetching}>
+            {items.map((item) => <Combobox.Item key={item.id} value={item} className={pickerStyles.option}>{describeResult(item)}</Combobox.Item>)}
+          </Combobox.List>
+          {searchable && results.data && results.data.totalPages > 1 && <button type="button"
+            disabled={page >= results.data.totalPages}
+            onClick={() => setPaging({ term: debounced, page: page + 1 })}>
+            {page >= results.data.totalPages ? `End of ${results.data.totalPages} pages` : `More (page ${page} of ${results.data.totalPages})`}
+          </button>}
+        </Combobox.Popup>
+      </Combobox.Positioner>
+      </Combobox.Portal>
     </div>
-  );
+  </Combobox.Root>;
 }
 
 // Takes the list envelope whole rather than four loose numbers: the page size is

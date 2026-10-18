@@ -18,9 +18,9 @@ import { MAX_REQUESTED_CLAIMS, MIN_SURVIVING_CLAIMS } from "../generation/config
 import { comparableStories } from "../generation/evidence";
 import { toPublicIngestionRun } from "../lib/ingestionRunView";
 import { toPublicLeaning } from "../lib/publisherLeaning";
-import { buildCoverageSpectrum } from "../lib/coverageSpectrum";
+import { buildCoverageSpectrumFromCounts } from "../lib/coverageSpectrum";
 import { loadCorpusCounts } from "../lib/corpusCounts";
-import { paginate } from "../lib/listQuery";
+import { paginate, parsePositiveInt } from "../lib/listQuery";
 import { acceptedMembership } from "../lib/storyMembership";
 import { WatchlistItem } from "../entities/WatchlistItem";
 import { quotesResult } from "../market";
@@ -106,7 +106,7 @@ dashboardRouter.get(
     const tickerStats = await tickerStoryStats(watchlist.filter((item) => item.kind === "ticker").map((item) => item.value));
     // The composition a tracked sector's reporting is read through: how many of
     // its Stories carry a completed analysis, and the coverage spectrum over its
-    // accepted articles — the same buildCoverageSpectrum /stories draws with.
+    // accepted Articles - the same Spectrum calculation /stories draws with.
     const trackedSectors = watchlist.filter((item) => item.kind === "sector").map((item) => item.value);
     const [analysedByCategory, leaningByCategory] = await Promise.all([
       trackedSectors.length
@@ -134,15 +134,10 @@ dashboardRouter.get(
     const analysedMap = new Map(analysedByCategory.map((row) => [row.category, Number(row.analysedCount)]));
     const sectorCoverage = (category: string) => {
       const rows = leaningByCategory.filter((row) => row.category === category);
-      // Counts re-expanded into the article rows buildCoverageSpectrum takes,
-      // so the sector summary is the one calculation and not a second one.
-      const articles = rows.flatMap((row) =>
-        Array.from({ length: Number(row.articleCount) }, () => ({ publisher: { leaning: row.leaning } })),
-      );
       return {
         ...(sectorMap.get(category) ?? { storyCount: 0, articleCount: 0 }),
         analysedCount: analysedMap.get(category) ?? 0,
-        coverageSpectrum: buildCoverageSpectrum(articles),
+        coverageSpectrum: buildCoverageSpectrumFromCounts(rows.map((row) => ({ leaning: row.leaning, count: Number(row.articleCount) }))),
       };
     };
     res.json({
@@ -184,20 +179,15 @@ function toWatchlistItem(item: WatchlistItem) {
 const PUBLISHERS_PAGE_SIZE = 20;
 
 dashboardRouter.get(
-  "/dashboard/admin",
+  "/admin/publishers",
   requireAuth,
   requireRole("admin"),
   asyncHandler(async (req, res) => {
-    // The one filter the register offers (chapter 07 item 5): a name fragment,
-    // ILIKE, so a 4,540-row list is narrowed by typing rather than scrolled. A
-    // bad page is refused the way the shared list contract would refuse it, so
-    // the console's paging params behave like every list's. The param names are
-    // the console request's own (`publishersQ`, `publishersPage`) because this
-    // is one register of a payload, not a list endpoint with its own vocabulary.
-    const page = Number(req.query.publishersPage ?? 1);
-    const q = typeof req.query.publishersQ === "string" ? req.query.publishersQ.trim() : "";
-    if (!Number.isInteger(page) || page < 1) {
-      res.status(422).json({ error: "publishersPage must be a positive integer" });
+    const errors: string[] = [];
+    const page = parsePositiveInt(req.query.page, 1, errors, "page");
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (errors.length) {
+      res.status(422).json({ error: errors.join("; ") });
       return;
     }
     // The corpus-wide article-count max, straight from the same count the
@@ -223,6 +213,41 @@ dashboardRouter.get(
     const publishers = publishersPage.items as (Publisher & { articleCount?: number })[];
     const publisherTotal = publishersPage.total;
 
+    res.json({
+      page,
+      pageSize: PUBLISHERS_PAGE_SIZE,
+      total: publisherTotal,
+      totalPages: Math.max(1, Math.ceil(publisherTotal / PUBLISHERS_PAGE_SIZE)),
+      // The corpus-wide max the measure bars are sized against: a max over the
+      // page alone would make bar lengths change as you page, and the bars
+      // exist to be compared.
+      corpusWidestArticleCount: corpusWidest,
+      q,
+      items: publishers.map((publisher) => ({
+        id: publisher.id,
+        name: publisher.name,
+        domain: publisher.domain,
+        // CONTEXT.md "Terms Class" (#40): assigned by hand over a `licensed` default
+        // since ADR-0032, so an operator has to be able to see which sources someone
+        // has narrowed and which are still where the connector left them.
+        termsClass: publisher.termsClass,
+        // CONTEXT.md "Publisher Leaning" (#85): a third party's published rating,
+        // never Tessera's. Served through `toPublicLeaning` rather than as the two
+        // raw columns, so the credit AllSides' licence asks for travels with the
+        // rating and no console can render one without the other. `null` for a
+        // publisher AllSides has not rated, which is most of them.
+        leaning: toPublicLeaning(publisher),
+        articleCount: publisher.articleCount ?? 0,
+      })),
+    });
+  }),
+);
+
+dashboardRouter.get(
+  "/dashboard/admin",
+  requireAuth,
+  requireRole("admin"),
+  asyncHandler(async (req, res) => {
     // #57: newest first, and the current one marked. Prior versions are retained, so an
     // Admin reading a past run's promptVersion can find the parameters that wrote it.
     // Bounded since chapter 07 item 5 in the same pass as publishers, because
@@ -342,37 +367,6 @@ dashboardRouter.get(
         // is what a run records.
         generationRunCount: generationRunCounts.get(template.version) ?? 0,
       })),
-      // Chapter 07 item 5: the register's own page of the corpus, with the whole
-      // corpus's facts beside it — the total and the widest coverage, so the
-      // measure bars stay comparable from page to page and the folio states
-      // how much of the list this page holds.
-      publishers: {
-        page,
-        pageSize: PUBLISHERS_PAGE_SIZE,
-        total: publisherTotal,
-        totalPages: Math.max(1, Math.ceil(publisherTotal / PUBLISHERS_PAGE_SIZE)),
-        // The corpus-wide max the measure bars are sized against: a max over the
-        // page alone would make bar lengths change as you page, and the bars
-        // exist to be compared.
-        corpusWidestArticleCount: corpusWidest,
-        q,
-        items: (publishers as (Publisher & { articleCount?: number })[]).map((publisher) => ({
-          id: publisher.id,
-          name: publisher.name,
-          domain: publisher.domain,
-          // CONTEXT.md "Terms Class" (#40): assigned by hand over a `licensed` default
-          // since ADR-0032, so an operator has to be able to see which sources someone
-          // has narrowed and which are still where the connector left them.
-          termsClass: publisher.termsClass,
-          // CONTEXT.md "Publisher Leaning" (#85): a third party's published rating,
-          // never Tessera's. Served through `toPublicLeaning` rather than as the two
-          // raw columns, so the credit AllSides' licence asks for travels with the
-          // rating and no console can render one without the other. `null` for a
-          // publisher AllSides has not rated, which is most of them.
-          leaning: toPublicLeaning(publisher),
-          articleCount: publisher.articleCount ?? 0,
-        })),
-      },
     });
   }),
 );

@@ -20,8 +20,6 @@ import { buildCoverageSpectrum, type CoverageSpectrum } from "../lib/coverageSpe
 import { toPublicStory } from "../lib/storyView";
 import { loadStoryMarket } from "../market/storyMarket";
 import { generateMarketRead } from "../market/marketRead";
-import { evidenceFromArticles, freezeEvidence } from "../generation/evidence";
-import { createSynthesisProvider, synthesisProviderIdentity } from "../synthesis";
 
 export const storiesRouter = Router();
 
@@ -147,10 +145,6 @@ storiesRouter.get(
   }),
 );
 
-// Shorter than the frozen row's `excerptOf` snapshot: a market read prompt carries
-// indicators beside the reporting, and the reporting half is context for them.
-const MARKET_READ_EXCERPT_CHARS = 900;
-
 storiesRouter.post(
   "/stories/:id/market-read",
   requireAuth,
@@ -165,45 +159,13 @@ storiesRouter.post(
       res.status(404).json({ error: "Story not found" });
       return;
     }
-    const market = await loadStoryMarket(story.id);
-    if (!market.market?.length) {
-      res.status(422).json({ error: "This Story has no usable market data to read" });
+    const marketRead = await generateMarketRead(story.id);
+    if ("unavailable" in marketRead) {
+      res.status(422).json({ error: marketRead.unavailable === "market_data"
+        ? "This Story has no usable market data to read"
+        : "This Story has no accepted reporting to read" });
       return;
     }
-    const articles = await AppDataSource.getRepository(Article).find({
-      where: { storyId: story.id, storyAssignmentStatus: ACCEPTED_ASSIGNMENT },
-      relations: { publisher: true },
-      order: { publishedAt: "ASC" },
-      take: 8,
-    });
-    if (articles.length === 0) {
-      res.status(422).json({ error: "This Story has no accepted reporting to read" });
-      return;
-    }
-    const selected = evidenceFromArticles(articles, "centroid_rank");
-    const input = {
-      storyId: story.id,
-      reporting: selected.map((row) => ({
-        evidenceId: row.evidenceId,
-        articleId: row.articleId,
-        publisherName: row.publisherName,
-        title: row.title,
-        excerpt: row.analysisText.slice(0, MARKET_READ_EXCERPT_CHARS),
-        publishedAt: row.publishedAt,
-      })),
-      markets: market.market.map(({ entity, quote, indicators }) => ({
-        ticker: entity.ticker,
-        canonicalName: entity.canonicalName,
-        price: quote.price,
-        change: quote.change,
-        changePercent: quote.changePercent,
-        ...indicators,
-      })),
-    };
-    const evidenceSet = await freezeEvidence(story.id, selected);
-    const provider = createSynthesisProvider();
-    const identity = synthesisProviderIdentity();
-    const marketRead = await generateMarketRead(provider, input, identity.provider, identity.model, evidenceSet.id);
     if ("refused" in marketRead) {
       res.status(422).json({ error: "This market read was refused before it could be shown", errorCode: marketRead.refused });
       return;

@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { deleteBrief, getBrief, uploadBriefCoverImage, COVER_IMAGE_ACCEPT, type BriefSummary } from "../api/client";
+import { ApiError, deleteBrief, getBrief, uploadBriefCoverImage, COVER_IMAGE_ACCEPT, type BriefSummary } from "../api/client";
 import { useBriefCoverImage } from "../components/coverImage";
 import { AnalysisRegister } from "../components/analysisRegister";
 import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
-import { CoverageAttribution, CoverageSpectrum } from "../components/primitives";
-import { ErrorState, PendingState, RetryableError } from "../components/uiStates";
+import { CoverageAttribution, CoverageSpectrum, RefusedState } from "../components/primitives";
+import { EmptyState, ErrorState, PendingState, RetryableError } from "../components/uiStates";
 
 // The Brief's cover: the plate beside its identity, and the control that puts an
 // image on it. The plate is always drawn, at a fixed ratio, so the mast holds the
@@ -79,10 +79,8 @@ export default function BriefDetail() {
   });
 
   if (query.isPending) return <PendingState>Loading Brief…</PendingState>;
-  // A Brief that does not exist — or one that is not yours — arrives here as the
-  // API's own message in the shared error treatment, as on the corpus records.
-  // See the ponytail note in StoryDetail: telling a 404 from a transient failure
-  // is one change in api/client.ts and a pass over every detail page.
+  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
+    return <RefusedState>{query.error.message}</RefusedState>;
   if (query.isError)
     return (
       <RetryableError
@@ -91,6 +89,8 @@ export default function BriefDetail() {
         retrying={query.isFetching}
       />
     );
+
+  if (!query.data) return <EmptyState><p>Brief not found.</p><Link to="/briefs">Back to My Briefs</Link></EmptyState>;
 
   const brief = query.data;
   const atCapacity = brief.articleCount >= brief.articleCapacityLimit;

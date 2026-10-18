@@ -271,6 +271,9 @@ describe("dashboard RBAC", () => {
     const balanced = await createStory("balance-two-sides", "Balanced across the spectrum");
     await createMember({ storyId: balanced.id, publisherId: guardian.id, title: "Left filing on the ruling" });
     await createMember({ storyId: balanced.id, publisherId: fox.id, title: "Right filing on the ruling" });
+    await createMember({ storyId: balanced.id, publisherId: guardian.id, title: "Second filing from the same left Publisher" });
+    await createMember({ storyId: balanced.id, publisherId: guardian.id, title: "Third filing from the same left Publisher" });
+    await createMember({ storyId: balanced.id, publisherId: plain.id, title: "Pending reporting does not add a Publisher", status: "pending_review" });
 
     const singleSided = await createStory("balance-one-side", "Only the left covers this");
     await createMember({ storyId: singleSided.id, publisherId: guardian.id, title: "One left filing" });
@@ -366,7 +369,9 @@ describe("dashboard RBAC", () => {
     );
     // Chapter 07 item 5: publishers arrive as a page of the corpus rather than
     // the whole array, so the register's rows live in `items`.
-    expect(res.body.publishers.items).toContainEqual({
+    expect(res.body).not.toHaveProperty("publishers");
+    const publishers = await request(app()).get("/api/v1/admin/publishers").set("Authorization", `Bearer ${token}`);
+    expect(publishers.body.items).toContainEqual({
       id: publisher.id,
       name: "Operator Press",
       domain: "operator-press.example",
@@ -390,10 +395,10 @@ describe("dashboard RBAC", () => {
       ...leaningFor("foxnews.com"),
     });
 
-    const res = await request(app()).get("/api/v1/dashboard/admin").set("Authorization", `Bearer ${token}`);
+    const res = await request(app()).get("/api/v1/admin/publishers").set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    const served = res.body.publishers.items.find((row: { id: string }) => row.id === publisher.id);
+    const served = res.body.items.find((row: { id: string }) => row.id === publisher.id);
     expect(served.leaning).toEqual({
       rating: "right",
       label: "Right",

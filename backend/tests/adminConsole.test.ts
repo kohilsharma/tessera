@@ -180,6 +180,21 @@ describe("run drill-down (chapter 07 item 4)", () => {
 });
 
 describe("the publishers register page (chapter 07 item 5)", () => {
+  it("keeps the Publisher read Admin-only and validates its own page", async () => {
+    expect((await request(app()).get("/api/v1/admin/publishers")).status).toBe(401);
+    for (const role of ["student", "investor"] as const) {
+      const user = await AppDataSource.getRepository(User).save({ email: `publisher-${role}@example.com`, passwordHash: "unused", role });
+      const token = signToken({ sub: user.id, role });
+      expect((await request(app()).get("/api/v1/admin/publishers").set("Authorization", `Bearer ${token}`)).status).toBe(403);
+    }
+    const token = await createAdminToken("admin-publisher-validation@example.com");
+    for (const page of ["0", "-1", "1.5", "wrong"]) {
+      const res = await request(app()).get(`/api/v1/admin/publishers?page=${page}`).set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(422);
+      expect(res.body.error).toBe("page must be a positive integer");
+    }
+  });
+
   it("returns at most the page size, and the corpus-wide max in the payload", async () => {
     const token = await createAdminToken("admin-publishers@example.com");
     // 25 publishers, so page 1 of 20 leaves 5 behind and the corpus max is
@@ -201,19 +216,27 @@ describe("the publishers register page (chapter 07 item 5)", () => {
       [widest.id],
     );
 
-    const res = await request(app()).get("/api/v1/dashboard/admin").set("Authorization", `Bearer ${token}`);
+    const res = await request(app()).get("/api/v1/admin/publishers").set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.publishers.items.length).toBeLessThanOrEqual(20);
+    expect(res.body.items.length).toBeLessThanOrEqual(20);
     // The suite shares one database, so the total is a floor, but the max is
     // exact: it must equal a direct max over every publisher's article count,
     // not whatever this page's own widest row happens to hold.
-    expect(res.body.publishers.total).toBeGreaterThanOrEqual(26);
+    expect(res.body.total).toBeGreaterThanOrEqual(26);
     const directMax = await AppDataSource.query(
       `SELECT COALESCE(MAX(count), 0)::int AS max FROM (SELECT COUNT(a.id) AS count FROM "publishers" p LEFT JOIN "articles" a ON a."publisherId" = p."id" GROUP BY p."id") t`,
     );
-    expect(res.body.publishers.corpusWidestArticleCount).toBe(Number(directMax[0].max));
-    expect(res.body.publishers.corpusWidestArticleCount).toBeGreaterThanOrEqual(12);
+    expect(res.body.corpusWidestArticleCount).toBe(Number(directMax[0].max));
+    expect(res.body.corpusWidestArticleCount).toBeGreaterThanOrEqual(12);
+    expect(res.body.items).toHaveLength(20);
+    const second = await request(app()).get("/api/v1/admin/publishers?page=2").set("Authorization", `Bearer ${token}`);
+    expect(second.body).toMatchObject({ page: 2, pageSize: 20, total: res.body.total, corpusWidestArticleCount: res.body.corpusWidestArticleCount });
+    const firstIds = res.body.items.map((row: { id: string }) => row.id);
+    expect(second.body.items.some((row: { id: string }) => firstIds.includes(row.id))).toBe(false);
+    const widestOnly = await request(app()).get("/api/v1/admin/publishers?q=chAPTER%2007%20wiDEST").set("Authorization", `Bearer ${token}`);
+    expect(widestOnly.body).toMatchObject({ total: 1, q: "chAPTER 07 wiDEST", items: [{ id: widest.id, articleCount: 12 }] });
+
   });
 
   it("narrows by name server-side through the register's search", async () => {
@@ -225,12 +248,12 @@ describe("the publishers register page (chapter 07 item 5)", () => {
     ]);
 
     const res = await request(app())
-      .get("/api/v1/dashboard/admin?publishersQ=needle")
+      .get("/api/v1/admin/publishers?q=needle")
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.publishers.total).toBe(2);
-    expect(res.body.publishers.items.map((row: { name: string }) => row.name)).toContain("Needle Daily");
+    expect(res.body.total).toBe(2);
+    expect(res.body.items.map((row: { name: string }) => row.name)).toContain("Needle Daily");
   });
 });
 

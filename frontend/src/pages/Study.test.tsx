@@ -39,6 +39,30 @@ function isIdentityRequest(input: RequestInfo | URL): boolean {
 }
 
 describe("Study flashcards", () => {
+  it("refreshes the due prompt and full deck after an edit", async () => {
+    let saved = card;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (isIdentityRequest(input)) return jsonResponse(student);
+      if (init?.method === "PATCH") {
+        saved = { ...card, ...JSON.parse(String(init.body)) };
+        return jsonResponse(saved);
+      }
+      if (String(input).includes("/flashcards/all")) return jsonResponse({ ...allDeck, cards: [saved] });
+      return jsonResponse({ ...dueDeck, items: [saved] });
+    });
+    renderWithProviders(<Study />, { route: "/study", path: "/study" });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit flashcard" }));
+    await userEvent.clear(screen.getByLabelText("Question"));
+    await userEvent.type(screen.getByLabelText("Question"), "When does production start?");
+    await userEvent.clear(screen.getByLabelText("Answer"));
+    await userEvent.type(screen.getByLabelText("Answer"), "Production starts in 2027.");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getAllByText("When does production start?")).toHaveLength(2));
+    await userEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getAllByText("Production starts in 2027.")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Meridian Wire · 4 Jan" })).toHaveLength(2);
+  });
+
   it("renders the shared pending state while the due deck loads", () => {
     vi.mocked(fetch).mockImplementation((input) =>
       isIdentityRequest(input) ? Promise.resolve(jsonResponse(student)) : new Promise(() => {}),

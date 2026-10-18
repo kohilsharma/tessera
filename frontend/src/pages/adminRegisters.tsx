@@ -522,6 +522,7 @@ export function StoryMergeRegister() {
             into it. Both pickers search the same index — the server refuses the pair
             that names one Story twice, and the button does not offer it. */}
         <SearchablePicker<StorySummary>
+          lookupKey="merge-stories"
           label="Surviving Story"
           placeholder="Type a Story title…"
           selected={survivor}
@@ -530,6 +531,7 @@ export function StoryMergeRegister() {
           describe={(story) => story.title}
         />{" "}
         <SearchablePicker<StorySummary>
+          lookupKey="merge-stories"
           label="Merged into it"
           placeholder="Type a Story title…"
           selected={merged}

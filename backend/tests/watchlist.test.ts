@@ -86,6 +86,17 @@ describe("investor watchlist", () => {
       analysisTextMode: "manual_fixture",
       publishedAt: new Date("2026-01-01T00:00:00Z"),
     });
+    for (const [index, status] of ["auto_accepted", "pending_review", null].entries()) {
+      await AppDataSource.getRepository(Article).save({
+        storyId: status ? story.id : null,
+        storyAssignmentStatus: status as "auto_accepted" | "pending_review" | null,
+        publisherId: left.id,
+        title: `Additional Apple report ${index}`,
+        url: `https://watchlist-guardian.example/extra-${index}`,
+        analysisText: "Further reporting about Apple.", analysisTextMode: "manual_fixture",
+        publishedAt: new Date("2026-01-02T00:00:00Z"),
+      });
+    }
     await AppDataSource.getRepository(Entity).save({
       kind: "organization",
       canonicalName: "Apple",
@@ -132,9 +143,9 @@ describe("investor watchlist", () => {
     const sectorRow = res.body.watchlist.find((item: { kind: string }) => item.kind === "sector");
     expect(sectorRow.coverage).toMatchObject({
       storyCount: 1,
-      articleCount: 2,
+      articleCount: 3,
       analysedCount: 1,
-      coverageSpectrum: { left: 1, centre: 0, right: 0, unrated: 1, total: 2, blindspot: null },
+      coverageSpectrum: { left: 2, centre: 0, right: 0, unrated: 1, total: 3, blindspot: "left" },
     });
   });
 });

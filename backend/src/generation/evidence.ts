@@ -8,7 +8,7 @@ import { EvidenceSetArticle, type SelectionReason } from "../entities/EvidenceSe
 import type { TermsClass } from "../entities/Publisher";
 import { STORY_CATEGORIES, type StoryCategory } from "../entities/Story";
 import { acceptedCentroid, acceptedMembership } from "../lib/storyMembership";
-import { buildCoverageSpectrum, type CoverageSpectrum } from "../lib/coverageSpectrum";
+import { buildCoverageSpectrumFromCounts, type CoverageSpectrum } from "../lib/coverageSpectrum";
 import { cacheDelete, cacheGet, cacheSet, ttlFromEnv } from "../lib/cache";
 import {
   EXCERPT_CHARS,
@@ -280,7 +280,7 @@ export type ComparableStory = {
   publisherCount: number;
   lastSeenAt: Date;
   // The composition the row states in words: one entry per distinct reporting
-  // Publisher, banded by leaning, through the same buildCoverageSpectrum every
+  // Publisher, banded by leaning, through the same Spectrum calculation every
   // other surface uses. Publisher-unit rather than article-unit because the
   // question here is who is reporting, not how much.
   coverageSpectrum: CoverageSpectrum;
@@ -348,7 +348,7 @@ function decodeComparableStories(value: unknown): ComparableStory[] | null {
 // distinct rated sides, then distinct Publishers, then lastUpdatedAt, and the
 // row states its composition in words so a low rank reads as a fact about the
 // reporting rather than as an unexplained absence. The spectrum is computed
-// over each candidate's distinct Publishers through buildCoverageSpectrum —
+// over each candidate's distinct Publishers through buildCoverageSpectrumFromCounts —
 // the one calculation, not a second one — and the ranking rides inside the
 // cached result, so it costs nothing per view.
 //
@@ -373,8 +373,7 @@ export async function comparableStories(): Promise<ComparableStory[]> {
       [MIN_DISTINCT_PUBLISHERS],
     );
 
-  // One row per distinct eligible Publisher per candidate — the input shape
-  // buildCoverageSpectrum already takes. An article-unit spectrum would answer
+  // One row per distinct eligible Publisher per candidate. An Article spectrum would answer
   // how much was written; the question here is who wrote it. The publisher id
   // stays in the SELECT even though nothing reads it, because the DISTINCT is
   // over publishers and two unrated outlets leaning the same way are still two.
@@ -392,8 +391,8 @@ export async function comparableStories(): Promise<ComparableStory[]> {
   for (const story of candidates) {
     spectrumByStory.set(
       story.id,
-      buildCoverageSpectrum(
-        leaningRows.filter((row) => row.storyId === story.id).map((row) => ({ publisher: { leaning: row.leaning } })),
+      buildCoverageSpectrumFromCounts(
+        leaningRows.filter((row) => row.storyId === story.id).map((row) => ({ leaning: row.leaning, count: 1 })),
       ),
     );
   }

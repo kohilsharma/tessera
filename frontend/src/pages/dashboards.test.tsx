@@ -286,6 +286,16 @@ describe("Admin dashboard", () => {
     },
   ];
 
+  const publisherPage = {
+      page: 1,
+      pageSize: 20,
+      total: 2,
+      totalPages: 1,
+      corpusWidestArticleCount: 7,
+      q: "",
+      items: publisherItems,
+    };
+
   const adminPayload = (overrides: Record<string, unknown> = {}) => ({
     role: "admin",
     userCounts: { student: 4, investor: 2, admin: 1 },
@@ -339,15 +349,6 @@ describe("Admin dashboard", () => {
         createdAt: "2026-08-29T09:00:00.000Z",
       },
     ],
-    publishers: {
-      page: 1,
-      pageSize: 20,
-      total: 2,
-      totalPages: 1,
-      corpusWidestArticleCount: 7,
-      q: "",
-      items: publisherItems,
-    },
     ...overrides,
   });
 
@@ -438,6 +439,7 @@ describe("Admin dashboard", () => {
     vi.mocked(fetch).mockImplementation((input, init) => {
       const method = (init as RequestInit | undefined)?.method;
       if (method && method !== "GET") return Promise.resolve(command);
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       if (String(input).startsWith("/api/v1/clustering/pending")) {
         return pending === null
           ? new Promise<Response>(() => {})
@@ -486,7 +488,7 @@ describe("Admin dashboard", () => {
     expect(within(connectors).getByText("Enabled")).toBeInTheDocument();
 
     const publishers = screen.getByRole("region", { name: "Publishers" });
-    expect(within(publishers).getByText("ledger.example")).toBeInTheDocument();
+    expect(await within(publishers).findByText("ledger.example")).toBeInTheDocument();
     expect(within(publishers).getByText("7")).toBeInTheDocument();
     // Story 20: the Terms Class sits beside the article count, so an operator can
     // see which sources are cleared to serve text (#40).
@@ -598,6 +600,7 @@ describe("Admin dashboard", () => {
     // connector, so the payload served afterwards has to reflect it.
     let connectors: Record<string, unknown>[] = [paused];
     vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       const method = (init as RequestInit | undefined)?.method;
       if (method === "PATCH") {
         connectors = [{ ...paused, enabled: true }];
@@ -933,6 +936,7 @@ describe("Admin dashboard", () => {
 
   it("offers a retry when the review queue alone cannot be loaded", async () => {
     vi.mocked(fetch).mockImplementation((input) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       if (String(input).startsWith("/api/v1/clustering/pending")) {
         return Promise.resolve(jsonResponse({ error: "Review queue unavailable" }, 500));
       }
@@ -1017,6 +1021,7 @@ describe("Admin dashboard", () => {
   // offer the page turn that reaches the rest.
   it("turns the page when the review queue is longer than one page, refetching it", async () => {
     vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       const method = (init as RequestInit | undefined)?.method;
       if (method && method !== "GET") return Promise.resolve(jsonResponse({ status: "accepted" }, 202));
       if (String(input).startsWith("/api/v1/clustering/pending?page=2")) {
@@ -1063,6 +1068,7 @@ describe("Admin dashboard", () => {
   it("decides a proposal from page 2 and steps back when the page it was on empties", async () => {
     let decided = false;
     vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       const method = (init as RequestInit | undefined)?.method;
       if (method === "PATCH") {
         decided = true;
@@ -1131,6 +1137,7 @@ describe("Admin dashboard", () => {
 
   it("offers a retry when the merge queue alone cannot be loaded", async () => {
     vi.mocked(fetch).mockImplementation((input) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       if (String(input).startsWith("/api/v1/graph/merge-proposals")) {
         return Promise.resolve(jsonResponse({ error: "Merge queue unavailable" }, 500));
       }
@@ -1236,6 +1243,7 @@ describe("Admin dashboard", () => {
   // eleventh reads as lost data.
   it("turns the page when the merge queue is longer than one page, refetching it", async () => {
     vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       const method = (init as RequestInit | undefined)?.method;
       if (method && method !== "GET") return Promise.resolve(jsonResponse({ status: "accepted" }, 202));
       if (String(input).startsWith("/api/v1/graph/merge-proposals?page=2")) {
@@ -1278,7 +1286,7 @@ describe("Admin dashboard", () => {
   async function pickStory(register: HTMLElement, label: RegExp, title: string) {
     const input = await within(register).findByLabelText(label);
     await userEvent.type(input, title.slice(0, 8));
-    await userEvent.click(await within(register).findByRole("option", { name: new RegExp(title) }));
+    await userEvent.click(await screen.findByRole("option", { name: new RegExp(title) }));
   }
 
   it("merges the pair an operator chooses, naming the survivor first", async () => {
@@ -1341,6 +1349,7 @@ describe("Admin dashboard", () => {
   it("reaches a Story on the picker's second page and merges it", async () => {
     const older = storySummary("s-old", "A merger from three weeks ago");
     vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       const method = (init as RequestInit | undefined)?.method;
       if (method === "POST") {
         return Promise.resolve(jsonResponse({ survivorStoryId: "s1", mergedStoryId: "s-old", movedArticles: 1 }));
@@ -1374,10 +1383,10 @@ describe("Admin dashboard", () => {
     const mergedInput = await within(register).findByLabelText(/Merged into it/);
     await userEvent.type(mergedInput, "merger");
     // The first page does not hold it: the pager is what reaches it.
-    expect(await within(register).findByRole("option", { name: /Grid interconnector/ })).toBeInTheDocument();
-    expect(within(register).queryByRole("option", { name: /three weeks ago/ })).toBeNull();
-    await userEvent.click(within(register).getByRole("button", { name: /More \(page 1 of 2\)/ }));
-    await userEvent.click(await within(register).findByRole("option", { name: /three weeks ago/ }));
+    expect(await screen.findByRole("option", { name: /Grid interconnector/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /three weeks ago/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /More \(page 1 of 2\)/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /three weeks ago/ }));
     await userEvent.click(within(register).getByRole("button", { name: "Merge" }));
 
     expect(callTo("/api/v1/clustering/merges")?.[1]).toMatchObject({
@@ -1632,70 +1641,75 @@ describe("Admin dashboard", () => {
 
   // Chapter 07 item 5: the register pages through the corpus server-side, and
   // typing narrows it by name.
-  it("pages the publishers register and narrows it by typing", async () => {
-    let page = 1;
-    let q = "";
+  it("keeps Publisher loading and retry local while connector controls stay usable", async () => {
+    let finish: (response: Response) => void = () => {};
+    let attempts = 0;
+    mockConsole();
+    const consoleFetch = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((input, init) => {
-      const method = (init as RequestInit | undefined)?.method;
-      if (method && method !== "GET") return Promise.resolve(jsonResponse({ status: "accepted" }, 202));
-      if (String(input).startsWith("/api/v1/clustering/pending")) {
-        return Promise.resolve(jsonResponse(listEnvelope([])));
+      if (String(input).startsWith("/api/v1/admin/publishers")) {
+        attempts += 1;
+        if (attempts === 1) return new Promise<Response>((resolve) => { finish = resolve; });
+        return Promise.resolve(jsonResponse(publisherPage));
       }
-      if (String(input).startsWith("/api/v1/graph/merge-proposals")) {
-        return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
-      }
-      if (String(input).startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
-      const url = new URL(String(input), "https://console.test");
-      page = Number(url.searchParams.get("publishersPage") ?? 1);
-      q = url.searchParams.get("publishersQ") ?? "";
-      return Promise.resolve(
-        jsonResponse(
-          adminPayload({
-            publishers: {
-              page,
-              pageSize: 20,
-              total: q ? 0 : 41,
-              totalPages: q ? 1 : 3,
-              corpusWidestArticleCount: 7,
-              q,
-              items: q ? [] : publisherItems,
-            },
-          }),
-        ),
-      );
+      return consoleFetch(input, init);
     });
-
     renderWithProviders(<AdminDashboard />);
-
     const publishers = await screen.findByRole("region", { name: "Publishers" });
-    expect(await within(publishers).findByText("Entries 1–20 of 41 · Page 1 of 3")).toBeInTheDocument();
-
-    // A page turn rides the console payload, so the refetch unmounts and
-    // remounts the registers — the region captured above is detached. Re-query
-    // the live region for what the new page says.
-    await userEvent.click(within(publishers).getByRole("button", { name: "Next" }));
-    const refreshed = await screen.findByRole("region", { name: "Publishers" });
-    expect(await within(refreshed).findByText(/Page 2 of 3/)).toBeInTheDocument();
-    expect(
-      vi.mocked(fetch).mock.calls.find(([input]) => String(input).includes("publishersPage=2")),
-    ).toBeDefined();
-
-    // Typing narrows by name server-side, and the empty search state says what
-    // it is rather than "run npm run seed". Screen-level queries for the same
-    // reason as above: the refetch remounts the register.
-    const live = () => screen.getByRole("region", { name: "Publishers" });
-    const search = within(live()).getByRole("searchbox");
-    await userEvent.type(search, "zzz");
-    await waitFor(
-      () => {
-        expect(
-          vi.mocked(fetch).mock.calls.find(([input]) => String(input).includes("publishersQ=zzz")),
-        ).toBeDefined();
-      },
-      { timeout: 2000 },
-    );
-    expect(await within(live()).findByText(/No publisher matches that name/i)).toBeInTheDocument();
+    expect(within(publishers).getByText("Loading Publishers...")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add connector" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.type(name, "Retry keeps this");
+    const dashboardRequests = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/v1/dashboard/admin")).length;
+    const initialDashboardRequests = dashboardRequests();
+    finish(jsonResponse({ error: "Publisher read unavailable" }, 500));
+    expect(await within(publishers).findByText("Publisher read unavailable")).toBeInTheDocument();
+    expect(name).toHaveValue("Retry keeps this");
+    expect(screen.getByRole("button", { name: "Run" })).toBeEnabled();
+    await userEvent.click(within(publishers).getByRole("button", { name: "Retry" }));
+    expect(await within(publishers).findByText("ledger.example")).toBeInTheDocument();
+    expect(attempts).toBe(2);
+    expect(dashboardRequests()).toBe(initialDashboardRequests);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBe(name);
+    expect(name).toHaveValue("Retry keeps this");
   });
+
+  it("pages and searches only Publishers while preserving operator input", async () => {
+    const publisherRequests: URL[] = [];
+    mockConsole();
+    const consoleFetch = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const url = new URL(String(input), "https://console.test");
+      if (url.pathname === "/api/v1/admin/publishers") {
+        publisherRequests.push(url);
+        const page = Number(url.searchParams.get("page") ?? 1);
+        const q = url.searchParams.get("q") ?? "";
+        return Promise.resolve(jsonResponse({ ...publisherPage, page, q, total: q ? 0 : 41, totalPages: q ? 1 : 3, items: q ? [] : publisherItems }));
+      }
+      return consoleFetch(input, init);
+    });
+    renderWithProviders(<AdminDashboard />);
+    const publishers = await screen.findByRole("region", { name: "Publishers" });
+    expect(await within(publishers).findByText(/Page 1 of 3/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add connector" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.type(name, "Keep this draft");
+    const dashboardRequests = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/v1/dashboard/admin")).length;
+    const initialDashboardRequests = dashboardRequests();
+    await userEvent.click(within(publishers).getByRole("button", { name: "Next" }));
+    expect(await within(publishers).findByText(/Page 2 of 3/)).toBeInTheDocument();
+    expect(publisherRequests).toHaveLength(2);
+    expect(name).toHaveValue("Keep this draft");
+    await userEvent.type(within(publishers).getByRole("searchbox"), "zzz");
+    expect(await within(publishers).findByText(/No publisher matches that name/i)).toBeInTheDocument();
+    expect(publisherRequests).toHaveLength(3);
+    expect(publisherRequests[2].searchParams.get("q")).toBe("zzz");
+    expect(publisherRequests[2].searchParams.get("page")).toBe("1");
+    expect(dashboardRequests()).toBe(initialDashboardRequests);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBe(name);
+    expect(name).toHaveValue("Keep this draft");
+  });
+
 });
 
 describe("Role dashboard routing", () => {

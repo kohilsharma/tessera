@@ -167,4 +167,4 @@ export async function dailySeries(ticker: string): Promise<DailyBar[]> {
 
 export type { DailyBar, MarketProvider, Quote } from "./MarketProvider";
 export { generateMarketRead, validateMarketRead } from "./marketRead";
-export type { MarketRead, MarketReadInput, MarketReadValidation } from "./marketRead";
+export type { MarketRead, MarketReadValidation } from "./marketRead";

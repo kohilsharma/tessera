@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  ApiError,
   GENERATION_LENSES,
   getMe,
   getBriefs,
@@ -32,7 +33,7 @@ import { Rail } from "../components/rail";
 import { RecordMasthead, RecordSection } from "../components/recordArchetype";
 import { PERIOD_LABELS, TimelineRegister } from "../components/timelineRegister";
 import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "../components/uiStates";
-import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "../components/primitives";
+import { CoverageAttribution, CoverageSpectrum, RefusedState, RolePanel, SelectField } from "../components/primitives";
 import { InvestorMarketPanel } from "../components/marketPanel";
 import { Cards, GitMerge, Plus } from "@phosphor-icons/react";
 import styles from "./StoryDetail.module.css";
@@ -145,6 +146,7 @@ function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<Sto
       </dl>
       <div className="record-actions">
         <SearchablePicker<StorySummary>
+          lookupKey="merge-stories"
           label="Merge another Story"
           placeholder="Type a Story title…"
           selected={merged}
@@ -228,12 +230,8 @@ export default function StoryDetail() {
   const [coverageQuery, setCoverageQuery] = useState("");
 
   if (query.isPending) return <PendingState>Loading Story…</PendingState>;
-  // A Story that does not exist arrives here too, as the 404's own message
-  // ("Story not found") in the shared error treatment.
-  // ponytail: which leaves a Retry that cannot succeed. Telling a 404 apart
-  // needs the status on the thrown error (api/client.ts throws bare Errors), and
-  // every detail page in the app has this same branch — so it is one change
-  // there and a pass over all of them, not two pages' worth here.
+  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
+    return <RefusedState>{query.error.message}</RefusedState>;
   if (query.isError)
     return (
       <RetryableError
@@ -242,6 +240,8 @@ export default function StoryDetail() {
         retrying={query.isFetching}
       />
     );
+
+  if (!query.data) return <EmptyState><p>Story not found.</p><Link to="/stories">Browse Stories</Link></EmptyState>;
 
   const story = query.data;
   const completed = produced?.status === "completed";

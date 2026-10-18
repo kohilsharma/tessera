@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import StoryDetail from "./StoryDetail";
 import ArticleDetail from "./ArticleDetail";
 import BriefDetail from "./BriefDetail";
+import BriefForm from "./BriefForm";
 import { jsonResponse, renderWithProviders } from "../test/renderWithProviders";
 import type {
   ArticleDetail as ArticleRecord,
@@ -22,6 +23,42 @@ import type {
 // Briefs and Search tests; not re-covered here.
 
 const publisher = { id: "p1", name: "Meridian Wire", domain: "meridianwire.example" };
+
+describe("Record absence and refusal", () => {
+  it.each([
+    ["Story", <StoryDetail />, "/stories/s1", "/stories/:id", "/stories"],
+    ["Article", <ArticleDetail />, "/articles/a1", "/articles/:id", "/articles"],
+    ["Brief", <BriefDetail />, "/briefs/b1", "/briefs/:id", "/briefs"],
+    ["Brief edit", <BriefForm />, "/briefs/b1/edit", "/briefs/:id/edit", "/briefs"],
+  ])("states absence for %s without offering Retry or editing", async (_name, view, route, path, exit) => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Record not found" }, 404));
+    renderWithProviders(view, { route, path });
+    expect(await screen.findByText(/not found/)).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", exit);
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["detail", <BriefDetail />, "/briefs/b1", "/briefs/:id"],
+    ["edit", <BriefForm />, "/briefs/b1/edit", "/briefs/:id/edit"],
+  ])("refuses another user's Brief %s without Retry or fields", async (_name, view, route, path) => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "This Brief belongs to another user" }, 403));
+    renderWithProviders(view, { route, path });
+    expect(await screen.findByRole("alert", { name: "Restricted to your role" })).toHaveTextContent("This Brief belongs to another user");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  });
+
+  it("recovers an Article after a transient failure through Retry", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Temporarily unavailable" }, 500));
+    renderWithProviders(<ArticleDetail />, { route: "/articles/a1", path: "/articles/:id" });
+    await screen.findByText(/Temporarily unavailable/);
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(articleRecord));
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: article.title, level: 1 })).toBeInTheDocument();
+  });
+});
 
 const article = {
   id: "a1",
@@ -1122,11 +1159,11 @@ describe("Story detail — merging from the record page", () => {
 
     const panel = await screen.findByRole("region", { name: "Admin panel" });
     await userEvent.type(within(panel).getByLabelText(/Merge another Story/), "merger");
-    expect(await within(panel).findByRole("option", { name: /Semiconductor alliance/ })).toBeInTheDocument();
-    expect(within(panel).queryByRole("option", { name: /three weeks ago/ })).toBeNull();
+    expect(await screen.findByRole("option", { name: /Semiconductor alliance/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /three weeks ago/ })).toBeNull();
 
-    await userEvent.click(within(panel).getByRole("button", { name: /More \(page 1 of 2\)/ }));
-    await userEvent.click(await within(panel).findByRole("option", { name: /three weeks ago/ }));
+    await userEvent.click(screen.getByRole("button", { name: /More \(page 1 of 2\)/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /three weeks ago/ }));
     await userEvent.click(within(panel).getByRole("button", { name: "Merge" }));
 
     await waitFor(() => {

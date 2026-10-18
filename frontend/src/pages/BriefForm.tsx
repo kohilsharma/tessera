@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ApiError,
   createBrief,
   getBrief,
   getStories,
@@ -11,11 +12,12 @@ import {
   DEFAULT_ARTICLE_CAPACITY_LIMIT,
   STORY_CATEGORIES,
   type StoryCategory,
-  type StorySummary,
 } from "../api/client";
 import { useBriefCoverImage, useSelectedImagePreview } from "../components/coverImage";
+import { SearchablePicker } from "../components/listControls";
+import { RefusedState } from "../components/primitives";
 import { Field, FormPage, FormSubmit } from "../components/formArchetype";
-import { ErrorState, PendingState, RetryableError } from "../components/uiStates";
+import { EmptyState, ErrorState, PendingState, RetryableError } from "../components/uiStates";
 
 type FieldErrors = { title?: string; story?: string; articleCapacityLimit?: string; form?: string };
 
@@ -38,87 +40,24 @@ function StoryPicker({
   // what the API would reject.
   fixed?: boolean;
 }) {
-  const [text, setText] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(text), 250);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const suggestions = useQuery({
-    queryKey: ["stories", "brief-picker", debounced],
-    queryFn: () => getStories({ q: debounced, pageSize: 10, sort: "lastUpdatedAt:desc" }),
-    enabled: !selected && debounced.trim().length > 0,
-  });
-
-  if (selected) {
-    return (
-      <Field id="story" label="Story" hint={fixed ? "A Brief's Story is fixed when it is made." : undefined}>
-        {(props) => (
-          <div className="filter-field filter-field--applied">
-            {/* readOnly rather than disabled: the value stays legible and
-                copyable, and the field keeps its label wiring — it says what
-                the Brief is built on, which is all an edit ever needs it to
-                do. */}
-            <input {...props} readOnly value={selected.title} />
-            <Link className="typeahead-clear" to={`/stories/${selected.id}`}>
-              view
-            </Link>
-            {!fixed && (
-              <button type="button" className="typeahead-clear" onClick={() => onChange(null)}>
-                — choose another
-              </button>
-            )}
-          </div>
-        )}
-      </Field>
-    );
-  }
-  return (
-    <Field id="story" label="Story" error={error} hint="Type a Story title; the Brief is built on the one you pick.">
-      {(props) => (
-        <div className="filter-field" onBlur={() => setTimeout(() => setOpen(false), 150)}>
-          <input
-            {...props}
-            type="search"
-            value={text}
-            placeholder="Type a title…"
-            autoComplete="off"
-            onFocus={() => setOpen(true)}
-            onChange={(e) => {
-              setText(e.target.value);
-              setOpen(true);
-            }}
-          />
-          {open && suggestions.data && suggestions.data.items.length > 0 && (
-            // onMouseDown beats the blur: the click that picks a suggestion is the
-            // same event that would close the list. Same vocabulary as the
-            // Publisher typeahead in the shared filter register.
-            <ul className="typeahead" role="listbox" aria-label="Story suggestions">
-              {suggestions.data.items.map((story: StorySummary) => (
-                <li key={story.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={false}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      onChange({ id: story.id, title: story.title });
-                      setText("");
-                      setOpen(false);
-                    }}
-                  >
-                    {story.title} · {story.articleCount} article{story.articleCount === 1 ? "" : "s"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </Field>
-  );
+  const hint = fixed ? "A Brief's Story is fixed when it is made." : "Type a Story title; the Brief is built on the one you pick.";
+  return <Field id="story" label="Story" error={error} hint={hint}>
+    {(props) => fixed && selected ? <div className="filter-field filter-field--applied">
+      <input {...props} readOnly value={selected.title} />
+      <Link className="typeahead-clear" to={`/stories/${selected.id}`}>view</Link>
+    </div> : <><SearchablePicker<{ id: string; title: string; articleCount?: number }>
+      label="Story"
+      lookupKey="brief-stories"
+      inputProps={props}
+      placeholder="Type a title..."
+      minQueryLength={1}
+      selected={selected}
+      onSelected={onChange}
+      fetchPage={(q, page) => getStories({ q, page, pageSize: 10, sort: "lastUpdatedAt:desc" })}
+      describe={(story) => story.title}
+      describeResult={(story) => `${story.title} · ${story.articleCount} article${story.articleCount === 1 ? "" : "s"}`}
+    />{selected && <Link className="typeahead-clear" to={`/stories/${selected.id}`}>view</Link>}</>}
+  </Field>;
 }
 
 // Same component for create (/briefs/new) and edit (/briefs/:id/edit): editId
@@ -235,6 +174,8 @@ export default function BriefForm() {
   }
 
   if (isEdit && existing.isPending) return <PendingState>Loading Brief…</PendingState>;
+  if (isEdit && existing.isError && existing.error instanceof ApiError && existing.error.status === 403)
+    return <RefusedState>{existing.error.message}</RefusedState>;
   if (isEdit && existing.isError) {
     return (
       <RetryableError
@@ -244,6 +185,8 @@ export default function BriefForm() {
       />
     );
   }
+
+  if (isEdit && !existing.data) return <EmptyState><p>Brief not found.</p><Link to="/briefs">Back to My Briefs</Link></EmptyState>;
 
   return (
     <FormPage
