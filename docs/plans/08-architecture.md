@@ -5,8 +5,8 @@ small Study consistency bug beside it. The temporary HTML report is gone; the
 source checks below preserve its findings.
 
 Depends on: completed chapters 01-07. No migration, dependency or env change.
-One local commit for this chapter, after integration and review. No push or GitHub
-write. The implementation agents tick this chapter as each acceptance check passes.
+Chapter 08 is committed. The implementation agents tick this chapter as each
+acceptance check passes.
 
 The user authorized the worthwhile candidates together and delegated routine design
 and test-seam choices. The interfaces and seams below are the agreed starting point;
@@ -322,10 +322,36 @@ Do not stage another agent's in-progress changes.
 
 - [x] The six slices above pass their behavioral acceptance checks, with the source regressions reproduced before their fixes.
 - [x] Backend and frontend builds pass, with both full test suites run after integration. No lint claim: there is no lint script.
-- [x] Browser verification covered the shared picker, Story and Brief 404s, Brief 403, and the independent Admin Publisher failure state. Study edit consistency was verified in the rendered regression test; its browser pass was skipped. Publisher paging and successful retry recovery were skipped.
+- [x] The initial fixture-backed browser checks covered the shared picker, Story and Brief 404s, Brief 403, and the independent Admin Publisher failure state. The later real browser E2E verified Student Flashcard edits in Due now and All cards, and Admin Publisher paging; successful retry recovery has no real browser pass.
 - [x] Review the integrated diff through the local code-review skill. Resolve actionable regressions and report any remaining limitations.
 - [x] Append the chapter narrative and measured verification to `docs/repo-state/phase-3.6-product-overhaul.md`; tick this chapter in place.
-- [x] Make one local commit naming chapter 08. No push or GitHub publication.
+- [x] Complete final verification and record its remaining external limit.
+
+## Final verification update (2026-10-18)
+
+The later real-browser E2E pass against the local API and UI covered successful
+Admin Publisher paging (page 2 of 2, 23 Publishers total), the shared Story
+picker's keyboard paging, Article and Story navigation, Graph and Timeline, and
+Student, Investor and Admin flows. The Student flow edited a Flashcard and
+confirmed its updated values in Due now and All cards. See the local
+[browser E2E report](../verification/architecture-e2e/report.md) for route-level
+results and screenshots. Successful Publisher retry recovery still has no real
+browser pass.
+
+The native worker integration pass verified ingestion, clustering and graph
+resolution triggers through the authenticated API (202), durable successful
+run histories, and history reads after stopping the worker. Live smoke checks
+passed for NVIDIA embeddings (1024 finite dimensions), Tiingo quote and daily
+series (255 bars), 11 extraction feed/page checks plus a full run that raised
+10/10 Articles to `api_content` (Readability suite: 102 passed, 1 skipped),
+DeepSeek synthesis with citation validation, and the GDELT GKG window. The
+GDELT DOC endpoint returned HTTP 429 on the original check and again after a
+retry following a cooldown longer than four minutes. Both DOC-related failing
+checks came from that same upstream response; this is an external availability
+limit, not an application failure. See the local
+[provider connectivity report](../verification/architecture-e2e/provider-connectivity.md)
+and [live smoke report](../verification/architecture-e2e/live-smokes/live-smoke-report.md)
+for details. The scratch browser and worker runs continued using Mock providers.
 
 Retain the existing provider adapters, accepted-membership predicate, resolved
 Ticker join, graph read seam and separate role dashboards. Generic Record/form/
