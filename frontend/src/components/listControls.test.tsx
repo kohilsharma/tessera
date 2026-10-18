@@ -89,6 +89,33 @@ describe("SearchablePicker", () => {
     expect(screen.queryByRole("option", { name: "Initial page 2" })).not.toBeInTheDocument();
   });
 
+  it("keeps keyboard selection available while the next page loads", async () => {
+    const first = { id: "first", title: "First page Story" };
+    const second = { id: "second", title: "Second page Story" };
+    let finishNext: (value: ReturnType<typeof listEnvelope<typeof second>>) => void = () => {};
+    const fetchPage = vi.fn(async (_q: string, page: number) => page === 1
+      ? listEnvelope([first], { total: 2, totalPages: 2 })
+      : new Promise<ReturnType<typeof listEnvelope<typeof second>>>((resolve) => { finishNext = resolve; }));
+    function Picker() {
+      const [selected, setSelected] = useState<typeof second | null>(null);
+      return <SearchablePicker label="Story" lookupKey="keyboard-paged-stories" selected={selected} onSelected={setSelected}
+        fetchPage={fetchPage} describe={(item) => item.title} />;
+    }
+    renderWithProviders(<Picker />);
+    const input = screen.getByRole("combobox", { name: "Story" });
+    await userEvent.click(input);
+    await screen.findByRole("option", { name: first.title });
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: /More/ })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading results");
+    expect(input).toHaveFocus();
+    await act(async () => finishNext(listEnvelope([second], { page: 2, total: 2, totalPages: 2 })));
+    await screen.findByRole("option", { name: second.title });
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByRole("button", { name: "Story: Second page Story - clear" })).toHaveFocus();
+  });
+
   it("keeps lookups with the same label separate", async () => {
     const first = { id: "first", title: "First corpus result" };
     const second = { id: "second", title: "Second corpus result" };

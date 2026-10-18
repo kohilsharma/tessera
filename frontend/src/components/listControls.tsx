@@ -454,7 +454,7 @@ export function SearchablePicker<T extends { id: string }>({
           </Combobox.List>
           {searchable && results.data && results.data.totalPages > 1 && <button type="button"
             disabled={page >= results.data.totalPages}
-            onClick={() => setPaging({ term: debounced, page: page + 1 })}>
+            onClick={() => { inputRef.current?.focus(); setPaging({ term: debounced, page: page + 1 }); }}>
             {page >= results.data.totalPages ? `End of ${results.data.totalPages} pages` : `More (page ${page} of ${results.data.totalPages})`}
           </button>}
         </Combobox.Popup>

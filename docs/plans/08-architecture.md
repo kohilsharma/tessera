@@ -124,6 +124,18 @@ Use fetch fixtures for caller tests, not mocks of the picker or its internal
 hooks. Run a browser pass for focus, popup placement and keyboard selection in the
 actual app through agent-browser; jsdom cannot establish visual placement.
 
+**Follow-up regression (2026-10-18).** More had focus when an uncached page
+removed that button during loading, leaving focus on the document body. Its
+existing click handler now returns focus to the search input before advancing.
+The rendered regression tabs to More, activates it with Enter, holds page two
+pending, then selects its Story with ArrowDown/Enter without refocusing manually.
+It failed before the fix. Picker/BriefForm checks passed (24 tests, 13.00 s), as
+did focused Admin/Record merge checks (13 tests, 15.22 s). The frontend build
+passed (Vite 14.91 s), retaining the existing chunk-size warning. The orchestrator
+verified pointer activation of More against a delayed fixture API: input focus
+survived uncached page-two loading, then ArrowDown/Enter selected its Story and
+focused the clear button. Full suites were not repeated.
+
 ---
 
 ## 3. Coverage Spectrum accepts counts
