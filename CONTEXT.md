@@ -3,6 +3,10 @@
 The ubiquitous language for this project. Glossary only — no implementation details.
 Terms are canonical: use these words in code, docs, and conversation.
 
+Product scope note: [ADR-0041](docs/adr/0041-product-targets-and-student-intelligence.md)
+records later planning targets. Definitions describing the course implementation below remain
+its current vocabulary; planned extensions do not claim those capabilities are implemented.
+
 ## Core artifacts
 
 - **Story** — A persistent cluster of related Articles about one evolving real-world
@@ -28,6 +32,9 @@ Terms are canonical: use these words in code, docs, and conversation.
   This is the course's required "core business entity" (title, note, category, timestamp,
   capacity, cover image, owner). A Brief freezes a specific generation. Contrast: a Story
   is global and unowned; a Brief is personal and owned.
+  The product target also includes a saved cross-Story research answer with frozen cited
+  evidence and personal notes. This extends the meaning of a Brief beyond one Story;
+  existing Story-based Briefs remain valid. (ADR-0039)
 
 - **EvidenceSet** — The frozen, immutable list of exact Article snapshots (with stable
   evidence IDs like `A1`) used for one generation. "Frozen" means later Article edits do
@@ -111,6 +118,15 @@ Terms are canonical: use these words in code, docs, and conversation.
   which also means the demo users and the connector list. (ADR-0026)
 
 ## Knowledge graph & timeline (Phase 3.5 — bounded, GKG-backed)
+
+- **Story Milestone** *(product target)* - An evidence-backed development in a Story,
+  dated by when the event occurred where known. Its event date is distinct from when reporting
+  was published or observed. Search can retrieve relevant milestones across distinct Stories;
+  missing evidence does not establish an event's origin. (ADR-0041)
+
+- **Entity Relationship** *(product target)* - A typed, evidence-backed assertion connecting
+  Entities, with its relevant date or period and uncertainty where known. Distinct from
+  EntityEdge: co-mention alone does not establish a typed relationship. (ADR-0041)
 
 - **Entity** — A canonical person, organization or location, resolved from GKG surface-name
   strings. Not every name becomes one: a name is *promoted* only once it clears the **Entity

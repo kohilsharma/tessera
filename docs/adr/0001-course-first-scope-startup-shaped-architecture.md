@@ -1,7 +1,8 @@
 # 1. Course-first scope, startup-shaped architecture
 
 Date: 2026-07-25
-Status: Accepted
+Status: Course-first priority superseded by ADR-0038 after course completion. The architecture
+history below is retained.
 
 ## Context
 

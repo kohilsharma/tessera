@@ -1,3 +1,7 @@
+> Historical course plan, retained as implementation evidence. Its old workflow and
+> authority instructions do not govern new work. Use the [current specifications](../../../specs/startup-rework/README.md)
+> and accepted ADRs for the product rework.
+
 # 03 — Corpus and providers
 
 The recency window, `lastUpdatedAt`, DeepSeek, the two cache fixes, and more feeds.

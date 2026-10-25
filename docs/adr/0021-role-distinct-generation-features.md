@@ -2,7 +2,7 @@
 
 Date: 2026-07-26
 Status: Accepted
-Rewritten: 2026-09-08, by chapter 06 of `docs/plans/`. The Investor section below gained the
+Rewritten: 2026-09-08, by chapter 06 of `docs/archive/course/plans/`. The Investor section below gained the
 ready-to-analyse definition: a *rank* by coverage balance, never a filter. Nothing else changed.
 Depends on: ADR-0004 (distinct roles), ADR-0010 (generation contract), ADR-0009 (Admin review)
 

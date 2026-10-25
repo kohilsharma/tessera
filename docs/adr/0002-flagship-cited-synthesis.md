@@ -4,7 +4,7 @@ Date: 2026-07-25
 Status: Accepted — but the "entity graph deferred" half is **superseded by ADR-0019**
 (the graph is un-deferred as a GKG-backed, bounded Phase-3.5 feature; the cited-synthesis
 flagship decision below still stands).
-Amended 2026-09-08 (chapter 04, `docs/plans/04-reading.md` item 5): the pipeline's owned
+Amended 2026-09-08 (chapter 04, `docs/archive/course/plans/04-reading.md` item 5): the pipeline's owned
 endpoint is recorded below as it now is — a Brief is one Story plus the generation it
 froze, never a bag of pinned Articles.
 

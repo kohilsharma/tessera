@@ -15,6 +15,17 @@ That is the whole idea. You should be able to check the analysis rather than tru
 Built as a course capstone (Node/Express/TypeORM/PostgreSQL/React, JWT + RBAC), though the
 architecture is meant to outlive the course. It runs locally. Nothing is deployed.
 
+## Product rework
+
+The course is complete. The [seven ordered specifications](docs/specs/startup-rework/README.md)
+define the student-first product rework: migration, usable news evidence, Story intelligence,
+private research, redesign, learning/tutor and release verification. They have received an
+independent review; the work itself has not started. The implementation described below remains
+the current Node/Express/Vite baseline.
+
+Use the [documentation guide](docs/README.md) for current references and the
+[archive](docs/archive/README.md) for the completed course plans and dated research.
+
 ## What's in it
 
 **Ingestion** reads four sources through one connector seam: curated RSS feeds, GDELT's GKG
@@ -122,8 +133,8 @@ is configured but unreachable, search drops back to lexical-only results instead
 Hosted providers need their model id set explicitly (`EMBEDDING_MODEL`, `SYNTHESIS_MODEL`), so model
 ids stay deployment configuration rather than becoming defaults in the code. `.env.example`
 documents the rest, including the thresholds. Evidence text does leave the process for the hosted
-embedding and synthesis providers — both are free tiers chosen on access and cost, and ADR-0033 is
-explicit that this is not a no-training contract.
+embedding and synthesis providers. Cost and data handling depend on the configured host/model;
+ADR-0033 records provider history and does not promise a no-training contract.
 
 If you point synthesis at a reasoning model, give it room: it spends most of a completion budget
 thinking before it answers, so `SYNTHESIS_MAX_TOKENS` (default 4000) and `SYNTHESIS_TIMEOUT_MS`
@@ -132,7 +143,9 @@ thinking before it answers, so `SYNTHESIS_MAX_TOKENS` (default 4000) and `SYNTHE
 One trap: **switching embedding providers means re-embedding everything.** The two vector spaces
 have nothing to do with each other, and mixing them returns nonsense quietly rather than failing.
 Re-running the seed won't fix it either, since seeding is idempotent and skips what already exists.
-You have to drop the volume:
+For a disposable course demo only, the following reset deletes the database volume. Preserve
+real data and frozen evidence before changing vector spaces; the product migration follows the
+versioned transition contract in the specs. This is not a product migration procedure:
 
 ```bash
 docker compose down -v && docker compose up -d
@@ -160,7 +173,7 @@ backend/
   src/market/        quotes and in-house indicators behind one provider seam
   src/worker.ts      separate process, three BullMQ queues
 frontend/            Vite + React, Base UI, Recharts, Cytoscape.js for the graph
-docs/adr/            37 decision records; an ADR beats the spec where they disagree
+docs/adr/            41 decision records; an ADR beats the spec where they disagree
 docs/architecture/   four generated diagrams: data model, request lifecycle,
                      async pipeline, caching layers
 ```
@@ -194,8 +207,10 @@ it paces itself to one request per publisher every two seconds.
   this file says they mean, in code and in conversation
 - `DESIGN.md` — the design system: one token contract, a palette per role, and the four states
   every route has to answer for
-- `docs/adr/` — 37 architecture decisions. Where an ADR and anything else disagree, the ADR wins
+- `docs/adr/` — 41 architecture decisions. Where an ADR and anything else disagree, the ADR wins
 - `docs/architecture/` — four standalone diagrams, openable straight from the browser
+- `docs/specs/startup-rework/` — the seven reviewed product specifications, in work order
+- `docs/archive/` — historical course plans and research, retained for provenance
 
 ## Status
 
@@ -203,8 +218,9 @@ Phases 1 through 3.6 are complete: ingestion, clustering, cited generation, the 
 both timelines, and the product rebuild that gave the three roles their own theme, the Investor
 market panel, and the Admin console its user and connector management.
 
-Typed relations on graph edges are deferred (ADR-0019). Monitoring and alerting are out of scope for
-the graded build rather than missing.
+Typed relations were deferred in the course build (ADR-0019) and are planned in product spec 03.
+Monitoring and alerting were outside the graded build. The current product direction is recorded
+in ADR-0038/0041 and the ordered specs; existing Investor functionality remains preserved.
 
 The evaluation harness is the one module still to come. ADR-0011 has its scope: clustering
 precision and recall scored against the hand-authored fixtures — they are labelled, which is what

@@ -1,3 +1,7 @@
+> Historical course plan, retained as implementation evidence. Its old workflow and
+> authority instructions do not govern new work. Use the [current specifications](../../../specs/startup-rework/README.md)
+> and accepted ADRs for the product rework.
+
 # 01 — Shell
 
 Navigation, accounts, deletion, the shared pagination control, and the seed teardown.

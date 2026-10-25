@@ -7,7 +7,7 @@ ADR-0025 (embedding providers)
 Refines/corrects: v3 §9.4 (`StoryArticle`), §14.3 (composite score), §14.4 (three outcomes)
 
 > 2026-09-08 — the recency gate's default widened from 72 hours to 168 (chapter 03 of
-> `docs/plans/`). The gate itself stands; the measurement that set it at three days turned out to
+> `docs/archive/course/plans/`). The gate itself stands; the measurement that set it at three days turned out to
 > be freezing real Stories: 21 of the 30 on the live database had no member published recently
 > enough and could never accept another. One week is the corrected window, not a new decision.
 

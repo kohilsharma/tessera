@@ -1,0 +1,62 @@
+# 01. Preserve and migrate
+
+Master story IDs covered/reused: 47, 52-56, 61-66, 69.
+
+Prerequisites: accepted planning direction in ADR-0038 through ADR-0041; an identified reference checkout and database; an authorized migration start; access to Clerk and the selected OVH environment when setup is separately authorized. This spec selects no account, purchase, or deployment action.
+
+Deliverable and exit gate: a recoverable, behavior-preserving application on the selected stack, with an audited data baseline, identity mapping, route parity, a single job scheduler, and a rehearsed cutover/rollback path. Do not begin M2 admission against an unverified migration. Retain a discrepancy list for old defects and differences.
+
+Handoff to 02: a running Python/Next application reading and writing the preserved corpus, with stable UUIDs, evidence, vectors, accepted membership, fixtures, run history and source configuration. Handoff includes route and schema inventories refreshed against the actual reference, plus characterization evidence for the current behavior.
+
+## Problem Statement
+
+The course implementation is a real, populated reference with Student, Investor and Admin journeys, local UUID ownership, existing files, frozen evidence, vector data and asynchronous work. A framework change can make an empty demo appear successful while losing current user behavior or corrupting historical meaning. The work therefore needs an ordered migration that preserves what exists before any source, storage, or product redesign begins.
+
+ADR-0038 makes course technology revisitable. ADR-0041 selects the planning destination: Next.js/React/TypeScript with Tailwind and shadcn reuse; FastAPI/Uvicorn/Pydantic with SQLAlchemy, Psycopg and Alembic; PostgreSQL/pgvector; Celery/Redis with one Beat; Clerk without an MFA requirement; OVH Singapore hosting and OVH Object Storage for encrypted recovery; and OpenRouter for consolidated AI billing where suitable. These are destinations, not evidence of live capacity, access eligibility, or cost. The current visual system remains in place during parity. Expressive editorial is the later redesign direction.
+
+## Solution
+
+Establish a consistent, isolated reference before changing runtime behavior. Inventory current contracts and data, copy and restore an isolated database plus owned files, then establish a reviewed Python schema baseline without replaying destructive historical migrations. Port the API and user journeys in dependency order, followed by the job owner and frontend. Keep one migration runner, one scheduler, and one active writer per route family at each cutover point. Preserve the ability to restore or forward-repair post-switch writes.
+
+Keep existing routes and query behavior, JSON envelopes, status/error semantics, permissions, role themes, shared UI states, and files. There are 24 current frontend routes in the dated inventory; verify the live route set before treating that count as complete. Keep Student, Investor and Admin functionality through parity. Further Investor development is deferred, not deleted. Capture discrepancies between old behavior and documented invariants for explicit disposition; do not preserve accidental bugs as requirements.
+
+## User Stories
+
+1. As an existing Student, I want my account, Briefs, Flashcards, attempts, notes, citations, and files to resolve to the same Tessera identity after migration, so that a technology change does not erase or reassign my work.
+2. As an existing Investor, I want my role, dashboard, watchlist, market panels, Briefs, and permissions to remain usable, so that deferring new Investor features does not remove the ones I already have.
+3. As an Admin, I want the current source controls, run history, clustering and Entity review actions, prompt controls, and role management preserved, so that operating behavior remains available while the runtime changes.
+4. As a reader, I want the current URLs, redirects, query behavior, empty/loading/error states, and visible role themes to remain coherent, so that parity includes real journeys rather than only API responses.
+5. As an invited adult Student, I want one verified Clerk identity to map to my existing local Tessera UUID, so that provider identity never replaces the owner key used by saved records.
+6. As an Admin, I want an unverified email match or provider role claim to be insufficient to link or elevate a local account, so that identity import cannot cross ownership or grant operator access.
+7. As an Admin, I want a restored database to reconcile with Clerk identity state and local active/role state, so that recovery does not silently reactivate a disabled account or detach its records.
+8. As an Admin, I want clean and restored database setup to work without the retired Node/Express/TypeORM backend tools, so that the retired runtime is not a permanent setup dependency.
+9. As an Admin, I want one scheduler and worker execution path for scheduled and manual operations, so that a cutover does not duplicate ingestion, clustering, graph resolution, or paid work.
+10. As an Admin, I want a rehearsed cutover and rollback/repair path that accounts for writes made after switching, so that recovery does not pretend a code rollback also reverses database changes.
+11. As an Admin, I want the reference, dirty/untracked changes, database, queue state and uploads captured before migration, so that parity starts from the actual project rather than a convenient but incomplete checkout.
+
+## Implementation Decisions
+
+- **Preservation boundary.** Preserve Tessera UUIDs, foreign-key ownership, role and active state, uploaded files and their keys, Story/Article identities, historical run identities, frozen EvidenceSet bytes and hashes, prompt/model provenance, exact `vector(1024)` values and their current vector-space meaning, generated lexical indexes, native JSON and array shapes, and foreign-key delete behavior. Do not re-embed as part of the language or framework move. Same vector dimension does not prove model-space compatibility.
+- **Database adoption.** PostgreSQL remains authoritative. Inspect the actual TypeORM migration ledger, applied DDL, extensions, indexes, constraints, counts, vector nulls/dimensions, orphan rows, file checksums and queue state. Establish a reviewed Alembic baseline on existing data without auto-create or replaying old migrations. Retain the TypeORM ledger as historical evidence and allow one schema writer. Provide a clean bootstrap and a deliberate fixture/Admin seed path; seeding is not restoration.
+- **API and frontend parity.** Recheck current routes and handlers; inventory method, URL, request/response, error, pagination, query, authorization and database effects. Keep `/api/v1` semantics including explicit status and error shapes where callers depend on them. Port read paths before writes, then costly domain writes. Move current UI behavior after the API contracts settle. A 24-route inventory is dated evidence and must be reconciled before cutover.
+- **Identity.** Clerk Hobby is the selected target, with no MFA requirement. Define and rehearse verified import/link/reset/recovery, duplicate identity handling, logout/revocation and restored mapping reconciliation before changing sign-in callers. Local Tessera UUID, active flag and role remain authoritative; provider claims never grant Student, Investor or Admin privileges. Do not link by unverified matching email or automatically activate course fixtures in production. Keep a legacy JWT bridge only if actual transition needs it, with explicit callers, expiry and rollback semantics. Authentication alone will not later admit someone to the invited alpha.
+- **Jobs.** Replace three BullMQ recurring responsibilities with Celery and one Beat only after job payload, history, deduplication, retry, concurrency and manual `202 accepted` semantics are characterized. The API and Admin run history must remain useful if a worker is stopped. Drain or reconcile old queued/active/scheduled work before changing ownership. Generation's current request path remains distinct from recurring jobs. Never run Node and Python schedulers concurrently.
+- **Cutover and recovery.** Test on an isolated restored copy, compare representative reads/writes and database effects, pause writers for the final consistent snapshot as needed, drain jobs, capture a recoverable final state and cut over by route family. Before incompatible new writes, rollback can restore the old path; after them, use a tested compatible read path, forward repair or backup restoration with an explicit accounting of newer writes. Do not use destructive down migrations as rollback. Keep off-host encrypted recovery on OVH Object Storage, with database, files and usable keys. The development machine is optional, not the only recovery target.
+- **Effort checkpoints.** At the first authorized parity slice, record actual founder review, debugging and verification time against the private availability constraint. At this stage exit, derive broad remaining-effort ranges, reserving maintenance/review time, and carry the observations to 02. Next.js Node tooling/runtime remains selected; retiring the old backend is not a ban on it. Agent throughput is not a delivery forecast or a reason to silently cut scope.
+- **Current visual parity.** Keep existing role-based palettes, type, focus, contrast, reduced-motion behavior and route states in this stage. Do not reintroduce the withdrawn Bureau. Expressive editorial redesign follows data and intelligence contracts.
+
+## Testing Decisions
+
+Use the existing test/build results as the baseline, recording unavailable checks honestly. Verify a consistent isolated database and file restore before any source change. Compare schema, UUID and foreign-key counts, JSON/array values, EvidenceSet hashes and bytes, vector values and dimensions, full-text indexes, saved artifacts, role/owner boundaries and file checksums. Exercise clean bootstrap separately from migration of existing data. Verify the first-slice effort record and stage-exit reforecast are included in the handoff to 02.
+
+Characterize each route family with signed-out, Student, Investor and Admin sessions, including direct navigation, redirects, query strings, empty/populated/refused/error states and representative writes. Verify a Clerk-issued session resolves to the local UUID and role; test unverified linking, disabled users, logout/revocation and restored account state. Exercise each scheduled/manual job through one queue path, including a stopped worker, duplicate trigger, failure and pending-work drain. Rehearse rollback against post-cutover writes and demonstrate that no data is silently lost. No parity result establishes source quality, alpha admission readiness or production recovery targets until those are separately measured.
+
+## Out of Scope
+
+New sources, same-mode Article revisions, storage reduction, Story milestones, typed Entity relationships, cross-Story RAG, multi-Story Brief design, new visuals, tutor/study improvements, invitations, and automatic code or service changes. Do not delete fixture data or existing Investor behavior. Do not contact providers, enable MFA, add another graph/vector database, or claim that parity is launch readiness.
+
+## Further Notes
+
+The controlling public decisions are [ADR-0038](../../adr/0038-student-first-product-and-free-alpha.md), [ADR-0039](../../adr/0039-saved-research-and-date-aware-history.md), [ADR-0040](../../adr/0040-thirteen-plus-and-cost-first-ai-providers.md), and [ADR-0041](../../adr/0041-product-targets-and-student-intelligence.md). Existing technical decisions remain in force until specifically replaced, including Postgres graph storage (ADR-0019), provider boundaries (ADR-0003/0023/0025), cited immutable evidence (ADR-0010/0027/0034), fixture clustering boundaries (ADR-0029), and content serving rules (ADR-0032).
+
+Local context required for later ticket derivation: `full-product-spec.md` (reviewed master; do not edit), `astra-spec-review-2026-10-25.md`, `migration-plan.md`, `migration-api-inventory.md`, `migration-data-jobs-inventory.md`, `migration-frontend-inventory.md`, `build-plan.md`, `decision-chronology.md`, and `research-register.md`. These supporting notes are local planning material and are unavailable in a clean clone. Dated route counts and inventories are not live audits. This spec authorizes no implementation, purchase, or deployment and reports no empirical validation.

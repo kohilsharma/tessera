@@ -2,7 +2,7 @@
 
 Date: 2026-09-04
 Status: Accepted
-Rewritten: 2026-09-08, by chapter 06 of `docs/plans/`. Decision item 8 was added: which Ticker a
+Rewritten: 2026-09-08, by chapter 06 of `docs/archive/course/plans/`. Decision item 8 was added: which Ticker a
 Story's panel attributes itself to is an *ordering* question — title match above mentions, one
 join shared by every surface that asks it. Items 1–7 are unchanged.
 Depends on: ADR-0003 (provider-agnostic interfaces, env-configured providers, a Mock beside them),

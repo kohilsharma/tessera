@@ -1,3 +1,7 @@
+> Historical course plan, retained as implementation evidence. Its old workflow and
+> authority instructions do not govern new work. Use the [current specifications](../../../specs/startup-rework/README.md)
+> and accepted ADRs for the product rework.
+
 # 06 — Investor
 
 The watchlist, ticker attribution, and what "ready to analyse" means.

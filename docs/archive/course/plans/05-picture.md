@@ -1,3 +1,7 @@
+> Historical course plan, retained as implementation evidence. Its old workflow and
+> authority instructions do not govern new work. Use the [current specifications](../../../specs/startup-rework/README.md)
+> and accepted ADRs for the product rework.
+
 # 05 — Timeline and graph
 
 One timeline component drawn with a real charting library, and the graph remodelled.

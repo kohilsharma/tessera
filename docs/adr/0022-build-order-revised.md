@@ -4,7 +4,7 @@ Date: 2026-07-26
 Status: Accepted
 Supersedes: ADR-0016 (original four-phase order)
 Depends on: ADR-0017–0021
-Amended 2026-09-08 (chapter 04, `docs/plans/04-reading.md` item 6): the plan's review
+Amended 2026-09-08 (chapter 04, `docs/archive/course/plans/04-reading.md` item 6): the plan's review
 credited this ADR with holding "no article index". It never did — the decision it was
 remembering is the reader-surface invariant, which lives in `AGENTS.md`: every public
 read path joins through accepted Story membership (`backend/src/lib/storyMembership.ts`),

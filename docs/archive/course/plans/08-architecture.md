@@ -1,3 +1,7 @@
+> Historical course plan, retained as implementation evidence. Its old workflow and
+> authority instructions do not govern new work. Use the [current specifications](../../../specs/startup-rework/README.md)
+> and accepted ADRs for the product rework.
+
 # 08 - Architecture improvements
 
 Concentrate the behavior found in the 2026-10-17 architecture review, with the
@@ -334,7 +338,7 @@ Admin Publisher paging (page 2 of 2, 23 Publishers total), the shared Story
 picker's keyboard paging, Article and Story navigation, Graph and Timeline, and
 Student, Investor and Admin flows. The Student flow edited a Flashcard and
 confirmed its updated values in Due now and All cards. See the local
-[browser E2E report](../verification/architecture-e2e/report.md) for route-level
+browser E2E report: `docs/verification/architecture-e2e/report.md` (retained local verification record) for route-level
 results and screenshots. Successful Publisher retry recovery still has no real
 browser pass.
 
@@ -349,8 +353,8 @@ GDELT DOC endpoint returned HTTP 429 on the original check and again after a
 retry following a cooldown longer than four minutes. Both DOC-related failing
 checks came from that same upstream response; this is an external availability
 limit, not an application failure. See the local
-[provider connectivity report](../verification/architecture-e2e/provider-connectivity.md)
-and [live smoke report](../verification/architecture-e2e/live-smokes/live-smoke-report.md)
+provider connectivity report: `docs/verification/architecture-e2e/provider-connectivity.md` (retained local verification record)
+and live smoke report: `docs/verification/architecture-e2e/live-smokes/live-smoke-report.md` (retained local verification record)
 for details. The scratch browser and worker runs continued using Mock providers.
 
 Retain the existing provider adapters, accepted-membership predicate, resolved

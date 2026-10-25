@@ -2,7 +2,7 @@
 
 Date: 2026-09-03
 Status: Accepted
-Rewritten: 2026-09-08, by chapter 02 of `docs/plans/`. The Decision below is the current one; a
+Rewritten: 2026-09-08, by chapter 02 of `docs/archive/course/plans/`. The Decision below is the current one; a
 note at the head of that section says exactly what changed and what did not. The Context is
 untouched — it is the measurement the rewrite rests on.
 Withdraws: the "Evidence Registration Bureau" design system — `DESIGN.md` as it stood before this
@@ -61,7 +61,7 @@ component trees, which is a far worse trade than the austerity it replaces. The 
 palettes with their measured contrast ratios, the type scale and the component rules are in
 `DESIGN.md`; the libraries that draw them are in ADR-0030.
 
-**Motion is a vocabulary, not a prohibition** — *changed 2026-09-08, chapter 02 of `docs/plans/`*.
+**Motion is a vocabulary, not a prohibition** — *changed 2026-09-08, chapter 02 of `docs/archive/course/plans/`*.
 The original form of this decision let Bureau's motion prohibition survive into the new
 `DESIGN.md` §7 as a duration table governed by "motion carries information or it doesn't ship": a
 rule that could only remove a candidate and never generate one, which is the exact failure the

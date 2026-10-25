@@ -13,7 +13,7 @@ re-measured for contrast here.
 > The durations said how fast and never what moved, so nothing below them could be checked against
 > them. §8's citation chip and §4's mono examples lost the visible evidence id at the same time
 > (the label change itself lands with chapter 04's implementation), and §10's motion don't now
-> names what motion must not do to the reader. Chapter 02 of `docs/plans/`.
+> names what motion must not do to the reader. Chapter 02 of `docs/archive/course/plans/`.
 
 ---
 
