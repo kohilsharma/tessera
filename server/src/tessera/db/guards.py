@@ -23,6 +23,14 @@ class Refused(RuntimeError):
 
 
 def refuse_reference_database(url: URL) -> None:
+    if not url.database:
+        raise Refused("DATABASE_URL must contain an explicit database name; driver defaults are not allowed.")
+    overrides = set(url.query) & {"dbname", "host", "hostaddr", "port", "service", "conninfo"}
+    if overrides:
+        raise Refused(
+            f"connection-routing query parameters are not allowed: {', '.join(sorted(overrides))}. "
+            "Set the host, port and database in DATABASE_URL itself."
+        )
     if url.database == REFERENCE_DATABASE and os.environ.get(ALLOW_REFERENCE_ENV) != "1":
         raise Refused(
             f"refusing to touch the database named '{REFERENCE_DATABASE}': it is the reference. "

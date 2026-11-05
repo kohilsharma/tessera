@@ -50,6 +50,14 @@ sql "$db" "CREATE EXTENSION vector;
   INSERT INTO publishers VALUES ('00000000-0000-0000-0000-000000000001', 'original', NULL, ARRAY['a'], '{\"a\":1}', array_fill(0.1::real, ARRAY[1024])::vector);
   INSERT INTO child VALUES (1, '00000000-0000-0000-0000-000000000001');" >/dev/null
 "$SCRIPT" fingerprint "$db" -o "$scratch/before" > "$scratch/before.log" 2>&1
+"$SCRIPT" schema "$db" > "$scratch/schema.txt"
+cmp "$scratch/before/schema.txt" "$scratch/schema.txt"
+"$SCRIPT" schema "$db" --exclude-table publishers > "$scratch/schema-excluded.txt"
+if grep -Eq '^(table publishers |column publishers\.|index publishers |constraint publishers )' "$scratch/schema-excluded.txt"; then
+  die "schema command did not exclude publishers"
+fi
+expect_fail "$scratch/schema-bad-exclusion.log" "$SCRIPT" schema "$db" --exclude-table "bad'name"
+echo "PASS schema subcommand: fingerprint equality, table exclusion and invalid name refusal"
 
 for failure in table catalog column; do
   expect_fail "$scratch/failure-$failure.log" bash "$REPO/scripts/restore-verify.test.sh" --query-failure "$db" "$scratch/failure-$failure" "$failure"

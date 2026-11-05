@@ -1,18 +1,16 @@
 """Adopt a database TypeORM built: check its schema equals the baseline, then stamp.
 
-The comparison uses S01-01's tool (scripts/restore-verify.sh schema), which reads the
-catalog through `docker exec` on the Compose Postgres container (or PG_CONTAINER). The
-database in DATABASE_URL must live in that container, so a non-local host is refused.
-The checks and the stamp are separate steps, not one locked transaction.
+The comparison uses S01-01's shared fingerprint query on the same connection and
+transaction as the stamp. Stop other schema writers before adoption.
 """
 
 import difflib
-import subprocess
 from pathlib import Path
 
 from alembic import command
-from sqlalchemy import create_engine, pool
+from sqlalchemy import Connection, create_engine, pool, text
 from sqlalchemy.engine import URL
+from sqlalchemy.exc import SQLAlchemyError
 
 from tessera.db.engine import SERVER_DIR, alembic_config
 from tessera.db.guards import (
@@ -31,17 +29,20 @@ BASELINE_SCHEMA = Path(__file__).with_name("baseline.schema.txt")
 LEDGER_TABLES = ("migrations", "alembic_version")
 
 
-def live_schema(database: str) -> str:
-    cmd = [str(REPO_DIR / "scripts" / "restore-verify.sh"), "schema", database]
-    for table in LEDGER_TABLES:
-        cmd += ["--exclude-table", table]
+def live_schema(conn: Connection) -> str:
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise Refused(f"could not run the schema check for {database}: {error}") from error
-    if done.returncode != 0:
-        raise Refused(f"could not read the schema of {database}: {done.stderr.strip()}")
-    return done.stdout
+        conn.exec_driver_sql(
+            "SET LOCAL TimeZone='UTC'; SET LOCAL extra_float_digits=3; SET LOCAL DateStyle='ISO, MDY'; "
+            "SET LOCAL IntervalStyle='postgres'; SET LOCAL bytea_output='hex'; SET LOCAL lc_messages='C'; "
+            "SET LOCAL search_path=public;"
+        )
+        query = (REPO_DIR / "scripts" / "schema-fingerprint.sql").read_text().replace(
+            ":'excl'::text[]", "CAST(:excluded AS text[])"
+        )
+        lines = conn.execute(text(query), {"excluded": list(LEDGER_TABLES)}).scalars()
+        return "".join(line + "\n" for line in lines)
+    except (OSError, SQLAlchemyError) as error:
+        raise Refused(f"could not read the schema of {conn.engine.url.database}: {error}") from error
 
 
 def schema_diff(expected: str, actual: str) -> str:
@@ -57,22 +58,22 @@ def schema_diff(expected: str, actual: str) -> str:
 
 def adopt(url: URL) -> None:
     refuse_reference_database(url)
-    # The tool reads the database by name inside the local container; the stamp uses the URL.
-    # Only a local URL can be sure to be the same server.
-    if not url.database or url.host not in (None, "", "localhost", "127.0.0.1", "::1"):
-        raise Refused("the schema check reads the local Compose container: DATABASE_URL must name a local database.")
+    if url.host not in (None, "", "localhost", "127.0.0.1", "::1"):
+        raise Refused("stage 01 adoption requires DATABASE_URL to name a local database.")
     engine = create_engine(url, poolclass=pool.NullPool)
-    with engine.connect() as conn:
+    with engine.begin() as conn:
         newest = typeorm_ledger_max(conn)
         if table_exists(conn, "alembic_version"):
             raise Refused("this database already has an alembic_version table; nothing to adopt.")
-    if newest != TYPEORM_TERMINAL_TIMESTAMP:
-        raise Refused(
-            f"expected a TypeORM ledger ending at {TYPEORM_TERMINAL_NAME}, found "
-            f"{newest if newest is not None else 'no ledger'}. A new database is built "
-            "with 'alembic upgrade head', not adopted."
-        )
-    diff = schema_diff(BASELINE_SCHEMA.read_text(), live_schema(url.database))
-    if diff:
-        raise Refused("the schema differs from the baseline:\n" + diff)
-    command.stamp(alembic_config(url), BASELINE_REVISION)
+        if newest != TYPEORM_TERMINAL_TIMESTAMP:
+            raise Refused(
+                f"expected a TypeORM ledger ending at {TYPEORM_TERMINAL_NAME}, found "
+                f"{newest if newest is not None else 'no ledger'}. A new database is built "
+                "with 'alembic upgrade head', not adopted."
+            )
+        diff = schema_diff(BASELINE_SCHEMA.read_text(), live_schema(conn))
+        if diff:
+            raise Refused("the schema differs from the baseline:\n" + diff)
+        config = alembic_config(url)
+        config.attributes["connection"] = conn
+        command.stamp(config, BASELINE_REVISION)

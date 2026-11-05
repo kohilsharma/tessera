@@ -27,8 +27,11 @@ database whose TypeORM ledger is past the terminal migration. Never use `synchro
 metadata to create tables.
 
 `DATABASE_URL` selects the database (`postgres://` or `postgresql://`; psycopg 3 is forced).
+An explicit database name is required; driver defaults to the username or environment are refused.
 A database named `tessera` is refused unless `TESSERA_ALLOW_REFERENCE=1`, which only the
 founder-run switch (S01-27) sets.
+Connection-routing query parameters (`dbname`, `host`, `hostaddr`, `port`, `service`, `conninfo`)
+are refused; put the host, port and database in the URL itself.
 
 ### New database
 
@@ -46,9 +49,11 @@ cd server && DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clon
 ```
 
 Checks that the clone's TypeORM ledger ends at the terminal migration, then that its schema equals
-`src/tessera/db/baseline.schema.txt` (compared with `scripts/restore-verify.sh schema`, which
-needs the Compose Postgres or `PG_CONTAINER`). On a difference it prints a unified diff and stops.
-The database must be local (the tool reads it by name inside the container). The checks and the
-stamp are separate steps, not one locked transaction: stop other writers first.
+`src/tessera/db/baseline.schema.txt`, using the same query as `scripts/restore-verify.sh schema`.
+The check and stamp share one database connection and transaction; `PG_CONTAINER` does not select
+the adoption target. On a difference it prints a unified diff and stops.
+Stage 01 adoption still requires a local database URL. Stop other schema writers first: sharing
+a transaction does not lock out concurrent DDL.
 On a match it runs `alembic stamp 0001`. Stamping creates only the `alembic_version` table; no
 application table is touched, and TypeORM's `migrations` table stays as history.
+The founder approved this metadata-table exception to issue #121's zero-DDL criterion on 2026-11-05.
