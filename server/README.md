@@ -1,7 +1,8 @@
 # server/
 
 Target backend (ADR-0041): FastAPI, SQLAlchemy, Alembic, Celery. Stage 01 builds it beside the
-reference in `backend/`. Only the database layer exists so far (S01-02, #121).
+reference in `backend/`. So far: the database layer (S01-02, #121) and the app foundation with `GET /api/v1/health`
+(S01-03, #122).
 
 Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and `uv.lock`.
 
@@ -15,6 +16,41 @@ Needs Docker: tests start `pgvector/pgvector:pg16` with testcontainers. `tests/c
 later tickets `migrated_database` (a fresh database at Alembic head, cloned from a template migrated
 once per session) and `tessera.db.mapping_check.assert_mapping_matches_schema`, which a SQLAlchemy
 mapping test calls to prove its columns and types agree with the live schema.
+
+## Running the API
+
+```bash
+cd server
+DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clone \
+REDIS_URL=redis://localhost:6380/2 \
+uv run uvicorn tessera.app:create_app --factory --port 8000
+curl -i localhost:8000/api/v1/health
+```
+
+Point it at an adopted clone (see below), never at the reference database `tessera`: the app refuses that
+name, like the Alembic commands. Settings come from the environment (or a `server/.env`), under the names in
+`backend/.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
+`AUTH_RATE_LIMIT_WINDOW_MS` / `_MAX` (60000 / 30) and `GENERATION_RATE_LIMIT_WINDOW_MS` / `_MAX`
+(60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. A bad limit value stops startup.
+
+Conventions every route follows (they are what the Express reference does):
+
+- Return `tessera.lib.encoding.JSONResponse`, not a bare dict. FastAPI's own encoder prints a datetime
+  with microseconds before ours runs. Ours prints `Date.toISOString()` form (UTC, three digits,
+  truncated, `Z`) and numbers as JavaScript does (`1`, not `1.0`).
+- Raise `tessera.lib.errors.ApiError(status, message, error_code=None)` for a 4xx. Do not raise
+  `HTTPException`: a 404 or 405 from it is read as "no such route" and answers with Express's HTML page.
+- A validation failure is 422 `{"error": "<message>"}`. Use `ApiError(422, "<the reference's text>")`
+  where the frontend shows the message; the default message is the first Pydantic error.
+- Sessions come from `tessera.db.session.get_session`.
+
+## Parity harness
+
+`cd server && uv run pytest -m parity` compares FastAPI with the Express reference on two clones of a
+restored template. It needs Node, the Compose Postgres and Redis, and a template made with
+`scripts/restore-verify.sh template`. Its usage and the case-file format are in
+`docs/verification/stage-01/parity-harness.md` (local, gitignored) and in `parity/cases.py`. A plain
+`uv run pytest` does not run it.
 
 ## One schema writer
 

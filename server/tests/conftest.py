@@ -12,6 +12,8 @@ import psycopg
 import pytest
 from alembic import command
 from sqlalchemy.engine import URL
+from testcontainers.core.container import DockerContainer
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 from testcontainers.postgres import PostgresContainer
 
 from tessera.db.engine import alembic_config, to_sqlalchemy_url
@@ -87,3 +89,15 @@ def typeorm_database(postgres: PostgresContainer, migrated_database: URL) -> URL
         """,
     )
     return migrated_database
+
+
+@pytest.fixture(scope="session")
+def redis_url() -> Iterator[str]:
+    container = DockerContainer("redis:7-alpine").with_exposed_ports(6379).waiting_for(LogMessageWaitStrategy("Ready to accept connections"))
+    with container:
+        yield f"redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}/0"
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
