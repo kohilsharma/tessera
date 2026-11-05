@@ -1,19 +1,8 @@
 # Design System: Tessera
 
-Supersedes the "Evidence Registration Bureau" system (#28–#37), withdrawn 2026-09-03. That system
-was made almost entirely of prohibitions — no ambient depth, no decorative motion, no colour without
-meaning, no icons — and what shipped was Arial on beige with one keyframe in the whole application.
-**A design system made only of prohibitions produces nothing.** This one says what to do.
-
 Origin: the direction study at `docs/design-brief.md`, realised as the design canvas exported to
 `docs/Tessera Directions.html`. All six palettes below are the designer's own, with every value
 re-measured for contrast here.
-
-> 2026-09-08 — §7 was rewritten from a table of durations into a vocabulary of six named motions.
-> The durations said how fast and never what moved, so nothing below them could be checked against
-> them. §8's citation chip and §4's mono examples lost the visible evidence id at the same time
-> (the label change itself lands with chapter 04's implementation), and §10's motion don't now
-> names what motion must not do to the reader. Chapter 02 of `docs/archive/course/plans/`.
 
 ---
 
