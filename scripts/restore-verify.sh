@@ -112,9 +112,17 @@ SELECT line FROM (
     FROM pg_sequences WHERE schemaname='public'
      AND sequencename <> ALL(ARRAY(SELECT x||'_id_seq' FROM unnest(:'excl'::text[]) x))
   UNION ALL
-  SELECT 'trigger '||c.relname||' '||pg_get_triggerdef(t.oid)
+  SELECT 'trigger '||c.relname||' enabled='||t.tgenabled::text||' '||pg_get_triggerdef(t.oid)
     FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE NOT t.tgisinternal AND n.nspname='public' AND c.relname <> ALL(:'excl'::text[])
+  UNION ALL
+  -- Internal trigger names contain OIDs that change on restore; identify them by constraint and event.
+  SELECT 'constraint trigger '||kc.relname||'.'||k.conname||' on '||c.relname||' type='||t.tgtype
+         ||' function='||p.proname||' enabled='||t.tgenabled::text
+    FROM pg_trigger t JOIN pg_constraint k ON k.oid=t.tgconstraint
+    JOIN pg_class kc ON kc.oid=k.conrelid JOIN pg_class c ON c.oid=t.tgrelid
+    JOIN pg_namespace n ON n.oid=kc.relnamespace JOIN pg_proc p ON p.oid=t.tgfoid
+   WHERE t.tgisinternal AND n.nspname='public' AND kc.relname <> ALL(:'excl'::text[])
   UNION ALL
   SELECT 'view '||viewname||' '||regexp_replace(definition,'\s+',' ','g') FROM pg_views WHERE schemaname='public'
   UNION ALL
@@ -136,15 +144,17 @@ fp_table() {
   local db=$1 t=$2 out=$3 c expr row="" sel="" i=0 started
   local -a cols f
   started=$EPOCHREALTIME
-  mapfile -t cols < <(sql "$db" "SELECT attname FROM pg_attribute WHERE attrelid='public.\"$t\"'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attname COLLATE \"C\";") || exit 1
-  [ ${#cols[@]} -gt 0 ] || die "no columns for $t"
+  local names
+  names=$(sql "$db" "SELECT attname FROM pg_attribute WHERE attrelid='public.\"$t\"'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attname COLLATE \"C\";") || exit 1
+  mapfile -t cols <<<"$names"
+  [ -n "$names" ] || die "no columns for $t"
   for c in "${cols[@]}"; do
-    expr="CASE WHEN t.\"$c\" IS NULL THEN E'\\x02' ELSE t.\"$c\"::text END"
-    row+="${row:+, }$expr"
+    expr="coalesce(to_json(t.\"$c\"::text)::text, 'null')"
+    row+="${row:+, }t.\"$c\"::text"
     sel+=", coalesce(sum($(hash_of "$expr")),0)"
   done
   local res
-  res=$(sql "$db" "SELECT count(*), coalesce(sum($(hash_of "concat_ws(E'\\x1f', $row)")),0)$sel FROM public.\"$t\" t;") || exit 1
+  res=$(sql "$db" "SELECT count(*), coalesce(sum($(hash_of "json_build_array($row)::text")),0)$sel FROM public.\"$t\" t;") || exit 1
   IFS=$'\t' read -r -a f <<<"$res"
   printf '%s\t%s\t%s\n' "$t" "${f[0]}" "${f[1]}" > "$out/tables/$t.tsv"
   : > "$out/columns/$t.tsv"
@@ -199,18 +209,27 @@ cmd_fingerprint() {
     rm -rf "$out"
   fi
   mkdir -p "$out"/{tables,columns,timings}
-  local started=$EPOCHREALTIME t running=0 tables
+  local started=$EPOCHREALTIME t failed=0 names pid
+  local -a tables pids=()
   note "fingerprint $db -> $out"
   fp_schema "$db" "$out/schema.txt" "$excl"
-  mapfile -t tables < <(sql "$db" "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname <> ALL('$excl'::text[]) ORDER BY pg_total_relation_size(c.oid) DESC, 1;")
+  names=$(sql "$db" "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname <> ALL('$excl'::text[]) ORDER BY pg_total_relation_size(c.oid) DESC, 1;") || die "could not list tables"
+  [ -n "$names" ] || die "no tables to fingerprint"
+  mapfile -t tables <<<"$names"
   for t in "${tables[@]}"; do
-    if [ "$running" -ge "$JOBS" ]; then wait -n || true; running=$((running - 1)); fi
-    ( fp_table "$db" "$t" "$out" || touch "$out/FAILED" ) &
-    running=$((running + 1))
+    if [ "${#pids[@]}" -ge "$JOBS" ]; then
+      wait "${pids[0]}" || failed=1
+      pids=("${pids[@]:1}")
+    fi
+    ( fp_table "$db" "$t" "$out" ) &
+    pids+=("$!")
   done
-  wait
-  [ ! -e "$out/FAILED" ] || die "fingerprint failed for at least one table"
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  [ "$failed" -eq 0 ] || die "fingerprint failed for at least one table"
+  for t in "${tables[@]}"; do
+    [ -s "$out/tables/$t.tsv" ] && [ -s "$out/columns/$t.tsv" ] || die "incomplete fingerprint for $t"
+  done
   cat "$out"/tables/*.tsv | LC_ALL=C sort > "$out/tables.tsv"
   cat "$out"/columns/*.tsv | LC_ALL=C sort > "$out/columns.tsv"
   cat "$out"/timings/*.tsv | LC_ALL=C sort > "$out/timings.tsv"
@@ -274,6 +293,10 @@ cmd_checks() {
   [ "$n" = 0 ] && echo "PASS constraints: all validated" || { echo "FAIL constraints: $n not validated"; bad=1; }
   n=$(sql "$db" "SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='public' AND NOT i.indisvalid;")
   [ "$n" = 0 ] && echo "PASS indexes: all valid" || { echo "FAIL indexes: $n invalid"; bad=1; }
+  n=$(sql "$db" "SELECT count(*) FROM pg_trigger t JOIN pg_constraint k ON k.oid=t.tgconstraint
+                 JOIN pg_namespace ns ON ns.oid=k.connamespace
+                 WHERE ns.nspname='public' AND k.contype='f' AND t.tgenabled NOT IN ('O','A');")
+  [ "$n" = 0 ] && echo "PASS foreign key triggers: all enabled for ordinary writes" || { echo "FAIL foreign key triggers: $n disabled for ordinary writes"; bad=1; }
   # UUID integrity: uuid columns are type-enforced, so a malformed id cannot exist; the
   # fingerprint proves the ids are the same ones, and the orphan scan below proves they join.
   n=$(sql "$db" "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='uuid';")
@@ -343,10 +366,11 @@ cmd_snapshot() {
       *) die "unknown option $1" ;;
     esac
   done
-  init_container
   [ -n "$out" ] || out="$SNAP_ROOT/$(date -u +%Y%m%dT%H%M%SZ)"
+  out=$(realpath -m "$out")
   [ ! -e "$out" ] || die "$out already exists"
-  case $(cd "$REPO" && realpath -m "$out") in "$REPO"/*) die "snapshots hold user data and password hashes: keep them outside the repo" ;; esac
+  case "$out" in "$REPO"|"$REPO"/*) die "snapshots hold user data and password hashes: keep them outside the repo" ;; esac
+  init_container
   local active
   active=$(sql "$db" "SELECT count(*) FROM pg_stat_activity WHERE datname='$db' AND pid<>pg_backend_pid() AND backend_type='client backend';")
   if [ "$active" != 0 ] && [ "$allow_active" -eq 0 ]; then
