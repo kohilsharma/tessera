@@ -224,6 +224,64 @@ describe("canonical URL", () => {
   });
 });
 
+describe("parseRssFeed Atom support", () => {
+  it("reads prefixed Atom entries, alternate links, inherited bases, dates, content, and feed updates", () => {
+    const feed = parseRssFeed(`<?xml version="1.0"?>
+      <a:feed xmlns:a="http://www.w3.org/2005/Atom" xml:base="https://news.example/">
+        <a:title>Example News</a:title>
+        <a:updated>2026-10-18T12:00:00Z</a:updated>
+        <a:entry xml:base="stories/">
+          <a:title>Atom story</a:title>
+          <a:link rel="self" href="feed.xml" />
+          <a:link rel="alternate" type="application/atom+xml" href="entry.xml" />
+          <a:link href="item-1" />
+          <a:published>2026-10-17T12:00:00Z</a:published>
+          <a:updated>2026-10-18T12:00:00Z</a:updated>
+          <a:content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Before <b>bold</b> after.</div></a:content>
+        </a:entry>
+        <a:entry>
+          <a:title>HTML story</a:title>
+          <a:link href="html" />
+          <a:updated>2026-10-18T13:00:00Z</a:updated>
+          <a:content type="html"><![CDATA[<p>First &amp; useful.</p><script>discard this</script>]]></a:content>
+        </a:entry>
+        <a:entry>
+          <a:title>Summary story</a:title>
+          <a:link href="summary" />
+          <a:updated>2026-10-18T14:00:00Z</a:updated>
+          <a:summary type="html">&lt;p&gt;Summary text.&lt;/p&gt;</a:summary>
+        </a:entry>
+      </a:feed>`);
+
+    expect(feed.channelTitle).toBe("Example News");
+    expect(feed.lastBuildDate).toBe("2026-10-18T12:00:00Z");
+    expect(feed.items).toHaveLength(3);
+    expect(feed.items[0]).toMatchObject({
+      title: "Atom story",
+      link: "https://news.example/stories/item-1",
+      publishedAt: new Date("2026-10-17T12:00:00Z"),
+      text: "Before bold after.",
+    });
+    expect(feed.items[1]).toMatchObject({
+      title: "HTML story",
+      link: "https://news.example/html",
+      publishedAt: new Date("2026-10-18T13:00:00Z"),
+      text: "First & useful.",
+    });
+    expect(feed.items[2]).toMatchObject({
+      title: "Summary story",
+      publishedAt: new Date("2026-10-18T14:00:00Z"),
+      text: "Summary text.",
+    });
+  });
+
+  it("rejects unsupported XML feed formats with a clear error", () => {
+    expect(() => parseRssFeed(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" />`)).toThrow(
+      "Not an Atom 1.0 feed: no feed element",
+    );
+  });
+});
+
 describe("runConnector over an RSS feed", () => {
   // The committed fixtures are the same real documents in every test here, and a
   // canonical URL is a global identity — so without a reset, the second test to
@@ -298,6 +356,35 @@ describe("runConnector over an RSS feed", () => {
     expect(second!.duplicate).toBe(3);
     expect(countersSumToDiscovered(second!)).toBe(true);
     expect(await AppDataSource.getRepository(Article).countBy({ discoveredByConnectorId: connector.id })).toBe(3);
+  });
+
+  it("ingests Atom entries and keeps canonical identity on a re-run", async () => {
+    const connector = await createRssConnector("https://atom.example/feed.xml");
+    const fetchText: FetchText = async () => `
+      <feed xmlns="http://www.w3.org/2005/Atom">
+        <title>Atom News</title>
+        <updated>2026-10-18T12:00:00Z</updated>
+        <entry>
+          <title>Atom reporting</title>
+          <link rel="self" href="feed.xml" />
+          <link rel="alternate" href="stories/1?utm_source=feed" />
+          <published>2026-10-17T12:00:00Z</published>
+          <summary type="html">&lt;p&gt;Readable &amp;amp; useful.&lt;/p&gt;</summary>
+        </entry>
+      </feed>`;
+
+    const first = await runConnector(connector, { fetchText });
+    const second = await runConnector(connector, { fetchText });
+
+    expect(first).not.toBeNull();
+    expect(first!.inserted).toBe(1);
+    expect(first!.cursor).toBe("2026-10-18T12:00:00Z");
+    expect(second!.inserted).toBe(0);
+    expect(second!.duplicate).toBe(1);
+    const articles = await AppDataSource.getRepository(Article).findBy({ discoveredByConnectorId: connector.id });
+    expect(articles).toHaveLength(1);
+    expect(articles[0].url).toBe("https://atom.example/stories/1");
+    expect(articles[0].analysisText).toBe("Readable & useful.");
   });
 
   it("counts cross-connector sightings with no new contribution as duplicates", async () => {

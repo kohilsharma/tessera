@@ -270,7 +270,8 @@ its current vocabulary; planned extensions do not claim those capabilities are i
 ## Acquisition
 
 - **Publisher** — Who originates reporting. Owns rights fields (see *Terms Class*).
-- **IngestionConnector** — *How* Tessera discovers/receives data (RSS, GDELT_DOC, etc).
+- **IngestionConnector** — *How* Tessera discovers/receives data (RSS/Atom, GDELT_DOC, etc).
+  RSS 2.0 and Atom 1.0 share the `rss` connector kind.
   A connector is not a publisher; a GDELT connector spans many publishers. For a source that
   answers a *question* rather than streaming — the DOC API — the question is part of the
   connector: it lives in the endpoint's query string. An Admin creates, edits and deletes
@@ -342,8 +343,9 @@ its current vocabulary; planned extensions do not claim those capabilities are i
   article). (ADR-0018, ADR-0019)
 - **Window Cursor** — Where a connector's source got to, in that source's own terms: for GKG
   the 14-digit stamp of the last 15-minute window a run *finished*, for RSS the feed's
-  `lastBuildDate`, and for the DOC API **nothing at all** — its result set is re-ranked on
-  every request and truncated at GDELT's 250-record cap, so no position in it is resumable.
+  `lastBuildDate`, for Atom the feed's `updated`, and for the DOC API **nothing at all** — its
+  result set is re-ranked on every request and truncated at GDELT's 250-record cap, so no
+  position in it is resumable.
   Read back off the connector's own succeeded IngestionRuns, so it lives
   wherever the runs do. The Ingestion Worker is not a 24/7 service, so a **gap** in the
   firehose is the normal state rather than a fault: on its next run a GKG connector heals the

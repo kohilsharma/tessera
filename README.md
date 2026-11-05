@@ -28,11 +28,12 @@ Use the [documentation guide](docs/README.md) for current references and the
 
 ## What's in it
 
-**Ingestion** reads four sources through one connector seam: curated RSS feeds, GDELT's GKG
+**Ingestion** reads four sources through one connector seam: curated RSS and Atom feeds, GDELT's GKG
 firehose (a new window every 15 minutes), GDELT's DOC API, and Readability extraction off publisher
 pages. Identity is the canonical URL, so when two connectors sight the same page the second one
 *enriches* the row rather than making a duplicate. Every Publisher carries a Terms Class, and that
-is what decides whether its text can be served at all.
+is what decides whether its text can be served at all. RSS 2.0 and Atom 1.0 share the `rss`
+connector kind; adding format support does not enable a new source automatically.
 
 **Clustering** embeds each article, compares it against Story centroids, and assigns it to the
 nearest Story over a similarity threshold, with time as a hard gate. Two Publishers have to
@@ -165,7 +166,7 @@ a live health check if you want to confirm the API is actually up.
 
 ```
 backend/
-  src/ingestion/     runConnector          RSS, GKG firehose, DOC, Readability
+  src/ingestion/     runConnector          RSS/Atom, GKG firehose, DOC, Readability
   src/clustering/    runClustering         embed, centroid, nearest Story
   src/generation/    runGeneration         freeze evidence, then cited claims
   src/graph/         runEntityResolution, loadGraphView

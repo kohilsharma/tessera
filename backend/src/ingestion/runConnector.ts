@@ -791,7 +791,7 @@ type DiscoveredItem = {
 type Discovery = { items: DiscoveredItem[]; cursor: string | null; notes?: string[] };
 
 async function discoverRss(connector: IngestionConnector, deps: RunConnectorDeps): Promise<Discovery> {
-  const feed = parseRssFeed(await deps.fetchText(connector.endpoint));
+  const feed = parseRssFeed(await deps.fetchText(connector.endpoint), connector.endpoint);
   return {
     cursor: feed.lastBuildDate,
     items: feed.items.map((item) => ({
