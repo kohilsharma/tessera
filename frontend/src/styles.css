@@ -5,51 +5,9 @@
   font-synthesis: none;
 }
 
-/* The colours every live page still consumes, named from the withdrawn Bureau
-   system (#73) — now aliases onto the token contract in tokens.css rather than
-   the hexes they used to be (#75). Renaming the ~150 call sites is still #76's
-   primitives pass; this block is the two-line-per-name layer that lets the six
-   palettes actually paint before then, and #76 deletes it.
-
-   Aliased by hue and by grade, not by meaning: Bureau's names carry no semantics
-   the contract shares, so --proof-blue takes the contract's blue mark and
-   --proof-magenta its refusal ink because that is what those uses turned out to
-   be. The meaning arrives with the call-site rename, not here.
-
-   This is what makes .dark real. Left as hexes, `color-scheme: dark` would flip
-   the form controls and the scrollbars while the page kept painting Bureau's
-   cream — worse for a dark-mode reader than doing nothing at all.
-
-   Two kinds of call site could not wait for #76, because an alias cannot fix
-   them: eighteen `1px solid var(--bureau-ink)` hairlines, which in dark are
-   near-white text ink drawn around every card, panel, field and button — a
-   wireframe, not a frame; and the two places --bench-stock was a faint fill
-   rather than a surface (a bar track, an offset block), which the raised surface
-   it now aliases is too light to carry in light mode.
-
-   The hairlines split, because a border is doing one of two jobs. Structural
-   frames and dividers take --registration-rule (the contract's --rule2), which
-   measures 1.5–1.8:1 against its ground in all six — a frame you see and do not
-   read. The boundary of a *control* is the one thing WCAG 1.4.11 puts a floor
-   under, so buttons and the three field types take --quiet-ink instead, which
-   clears 3:1 everywhere. Measured, both of them, in all six. */
-:root {
-  --proof-blue: var(--left);
-  --proof-magenta: var(--diverge);
-  --registered-overlap: var(--imply);
-  --student-context: var(--agree);
-  --bureau-ink: var(--ink);
-  --stock-paper: var(--paper);
-  /* The contract's raised surface, which is what every use of this turned out to
-     be: a panel, an inset field, a filled bench. Bureau mixed its own 7% tint of
-     ink, which sat *under* paper in light — but that is Bureau's aesthetic
-     (withdrawn, ADR-0031), and an invented value is a value no palette measures. */
-  --bench-stock: var(--paper2);
-  --quiet-ink: var(--quiet);
-  --registration-rule: var(--rule2);
-  --proof-magenta-stock: var(--wash-diverge);
-  --student-context-stock: var(--wash-agree);
-}
+/* Hairlines do one of two jobs. Structural frames and dividers take --rule2
+   (1.5-1.8:1 against the ground, a frame you see and do not read). The boundary
+   of a control takes --quiet, which clears WCAG 1.4.11's 3:1 in all six palettes. */
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; overflow-x: clip; }
@@ -120,14 +78,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    APPLICATION SHELL — chrome shared by every live page, applied at
    the route table (App.tsx) rather than declared per page.
    ============================================================ */
-.site-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 62px; padding: 0 3.5vw; border-bottom: 1px solid var(--registration-rule); background: color-mix(in srgb, var(--paper) 96%, transparent); position: sticky; top: 0; z-index: 20; }
+.site-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 62px; padding: 0 3.5vw; border-bottom: 1px solid var(--rule2); background: color-mix(in srgb, var(--paper) 96%, transparent); position: sticky; top: 0; z-index: 20; }
 .site-header--masthead { grid-template-columns: 1fr; }
 
-.site-wordmark { color: var(--bureau-ink); text-decoration: none; font-weight: 800; font-size: 1rem; display: inline-flex; gap: 10px; align-items: center; width: max-content; }
+.site-wordmark { color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1rem; display: inline-flex; gap: 10px; align-items: center; width: max-content; }
 .site-mark { width: 22px; height: 22px; position: relative; display: inline-block; }
-.site-mark::before, .site-mark::after, .site-mark i { content: ""; position: absolute; border: 2px solid var(--bureau-ink); width: 11px; height: 11px; }
-.site-mark::before { inset: 0 auto auto 0; border-color: var(--proof-blue); }
-.site-mark::after { inset: auto 0 0 auto; border-color: var(--proof-magenta); }
+.site-mark::before, .site-mark::after, .site-mark i { content: ""; position: absolute; border: 2px solid var(--ink); width: 11px; height: 11px; }
+.site-mark::before { inset: 0 auto auto 0; border-color: var(--left); }
+.site-mark::after { inset: auto 0 0 auto; border-color: var(--diverge); }
 .site-mark i:first-child { inset: 0 0 auto auto; }
 .site-mark i:last-child { inset: auto auto 0 0; }
 
@@ -135,22 +93,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    word sitting on a baseline: centred in the bar instead of pushed down from its top, so
    the mark and its word share a centre line. */
 .site-nav { display: flex; align-self: stretch; }
-.site-nav a { display: inline-flex; align-items: center; gap: 7px; color: var(--quiet-ink); text-decoration: none; padding: 0 18px; font-size: .82rem; font-weight: 650; transition: color 140ms ease; }
+.site-nav a { display: inline-flex; align-items: center; gap: 7px; color: var(--quiet); text-decoration: none; padding: 0 18px; font-size: .82rem; font-weight: 650; transition: color 140ms ease; }
 .site-nav a svg { flex: none; }
-.site-nav a:hover { color: var(--bureau-ink); }
-.site-nav a[aria-current="page"] { color: var(--bureau-ink); box-shadow: inset 0 -3px var(--bureau-ink); }
+.site-nav a:hover { color: var(--ink); }
+.site-nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -3px var(--ink); }
 
 .identity-menu { justify-self: end; position: relative; }
-.identity-menu summary { list-style: none; border: 1px solid var(--registration-rule); background: none; font: 500 .78rem var(--font-mono); cursor: pointer; padding: 7px 12px; color: var(--bureau-ink); transition: border-color 140ms ease; }
+.identity-menu summary { list-style: none; border: 1px solid var(--rule2); background: none; font: 500 .78rem var(--font-mono); cursor: pointer; padding: 7px 12px; color: var(--ink); transition: border-color 140ms ease; }
 .identity-menu summary::-webkit-details-marker { display: none; }
-.identity-menu summary:hover, .identity-menu[open] summary { border-color: var(--bureau-ink); }
-.identity-menu .role-tag { border-left: 1px solid var(--registration-rule); margin-left: 8px; padding-left: 8px; color: var(--quiet-ink); }
-.identity-menu .identity-panel { position: absolute; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; min-width: 160px; border: 1px solid var(--registration-rule); background: var(--stock-paper); padding: 6px; gap: 2px; }
-.identity-menu .identity-panel a, .identity-menu .identity-panel button { text-align: left; border: 0; background: none; padding: 8px 10px; font-size: .8rem; cursor: pointer; color: var(--bureau-ink); text-decoration: none; }
-.identity-menu .identity-panel a:hover, .identity-menu .identity-panel button:hover { background: var(--bench-stock); }
-.identity-placeholder { justify-self: end; color: var(--quiet-ink); font-size: .78rem; }
-.identity-error { justify-self: end; display: inline-flex; align-items: center; gap: 8px; color: var(--quiet-ink); font-size: .78rem; }
-.identity-error button { border: 1px solid var(--registration-rule); background: transparent; padding: 4px 7px; cursor: pointer; font-size: .78rem; }
+.identity-menu summary:hover, .identity-menu[open] summary { border-color: var(--ink); }
+.identity-menu .role-tag { border-left: 1px solid var(--rule2); margin-left: 8px; padding-left: 8px; color: var(--quiet); }
+.identity-menu .identity-panel { position: absolute; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; min-width: 160px; border: 1px solid var(--rule2); background: var(--paper); padding: 6px; gap: 2px; }
+.identity-menu .identity-panel a, .identity-menu .identity-panel button { text-align: left; border: 0; background: none; padding: 8px 10px; font-size: .8rem; cursor: pointer; color: var(--ink); text-decoration: none; }
+.identity-menu .identity-panel a:hover, .identity-menu .identity-panel button:hover { background: var(--paper2); }
+.identity-placeholder { justify-self: end; color: var(--quiet); font-size: .78rem; }
+.identity-error { justify-self: end; display: inline-flex; align-items: center; gap: 8px; color: var(--quiet); font-size: .78rem; }
+.identity-error button { border: 1px solid var(--rule2); background: transparent; padding: 4px 7px; cursor: pointer; font-size: .78rem; }
 
 @media (max-width: 1050px) {
   /* The nav row is `auto` rather than 40px because six entries wrap on a narrow screen
@@ -158,7 +116,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
      line. 44px per entry is the hit target, which the old 40px row was under. */
   .site-header:not(.site-header--masthead) { grid-template-columns: 1fr auto; grid-template-rows: 62px auto; padding: 0 3.5vw; }
   .site-wordmark { grid-row: 1; grid-column: 1; }
-  .site-nav { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; border-top: 1px solid var(--registration-rule); }
+  .site-nav { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; border-top: 1px solid var(--rule2); }
   .site-nav a { flex: 1; min-height: 44px; justify-content: center; }
   .identity-menu, .identity-placeholder, .identity-error { grid-row: 1; grid-column: 2; justify-self: end; }
 }
@@ -244,72 +202,72 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    animation). Prose stays in the reading face: the monospace register is for
    values whose identity is fixed, not for sentences. */
 .state-pending {
-  border: 1px solid var(--registration-rule); border-top: 3px solid var(--proof-blue);
-  padding: 22px 24px; color: var(--quiet-ink); line-height: 1.55;
+  border: 1px solid var(--rule2); border-top: 3px solid var(--left);
+  padding: 22px 24px; color: var(--quiet); line-height: 1.55;
   animation: registration-arrives 320ms cubic-bezier(.16, 1, .3, 1) both;
 }
 
 /* Empty: an unregistered sheet — dashed rule and a crosshair, no ink. */
-.state-empty { position: relative; border: 1px dashed var(--registration-rule); background: var(--bench-stock); padding: 24px 46px 24px 22px; color: var(--quiet-ink); line-height: 1.55; }
-.state-empty::before, .state-empty::after { content: ""; position: absolute; background: var(--registration-rule); }
+.state-empty { position: relative; border: 1px dashed var(--rule2); background: var(--paper2); padding: 24px 46px 24px 22px; color: var(--quiet); line-height: 1.55; }
+.state-empty::before, .state-empty::after { content: ""; position: absolute; background: var(--rule2); }
 .state-empty::before { top: 18px; right: 14px; width: 17px; height: 1px; }
 .state-empty::after { top: 10px; right: 22px; width: 1px; height: 17px; }
 
 /* Error: registered on magenta stock, with the source edge weighted heavier
    than the pending state's — weight and fill distinguish them, not just ink.
    One look whether the caller passes bare text or paragraphs. */
-.state-error { border: 1px solid var(--proof-magenta); border-top: 5px solid var(--proof-magenta); background: var(--proof-magenta-stock); padding: 22px 24px; color: var(--bureau-ink); line-height: 1.55; }
+.state-error { border: 1px solid var(--diverge); border-top: 5px solid var(--diverge); background: var(--wash-diverge); padding: 22px 24px; color: var(--ink); line-height: 1.55; }
 
 /* Notice: a command that finished. The house pattern for a state is a coloured
    top rule (pending blue, refusal magenta), so an outcome takes the same shape in
    the agreement hue rather than inventing a treatment. It does not animate: the
    arrival keyframe belongs to work showing up, and this is work that is over. */
 .state-notice {
-  border: 1px solid var(--registration-rule); border-top: 3px solid var(--student-context);
-  background: var(--student-context-stock); padding: 22px 24px;
-  color: var(--bureau-ink); line-height: 1.55;
+  border: 1px solid var(--rule2); border-top: 3px solid var(--agree);
+  background: var(--wash-agree); padding: 22px 24px;
+  color: var(--ink); line-height: 1.55;
 }
 
 /* The destructive confirmation (#99). Deleting a connector is the one command on
    this console that cannot be undone from the console, so it interrupts and takes
    focus rather than being one press away — and it spends the interruption saying
    what survives, which a browser's own confirm() has no room to do. */
-.confirm-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, var(--bureau-ink) 46%, transparent); }
+.confirm-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 46%, transparent); }
 .confirm-popup {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(46ch, calc(100vw - 32px)); border: 1px solid var(--bureau-ink);
-  border-top: 5px solid var(--proof-magenta); background: var(--stock-paper);
-  padding: 26px 28px; color: var(--bureau-ink);
-  box-shadow: 0 18px 44px -18px color-mix(in srgb, var(--bureau-ink) 55%, transparent);
+  width: min(46ch, calc(100vw - 32px)); border: 1px solid var(--ink);
+  border-top: 5px solid var(--diverge); background: var(--paper);
+  padding: 26px 28px; color: var(--ink);
+  box-shadow: 0 18px 44px -18px color-mix(in srgb, var(--ink) 55%, transparent);
 }
 .confirm-popup h2 { margin: 0 0 12px; font: 600 1.12rem/1.25 var(--font-display); }
 .confirm-popup p { max-width: none; margin: 0 0 13px; line-height: 1.55; }
 .confirm-popup p:last-of-type { margin-bottom: 0; }
-.confirm-consequence { color: var(--quiet-ink); font-size: .88rem; }
+.confirm-consequence { color: var(--quiet); font-size: .88rem; }
 /* The typed confirmation's box: the form field's own treatment, so the dialog's
    one input is not a second invention. An email is long, so it takes the width
    and breaks nowhere. */
-.confirm-popup .confirm-type { display: block; width: 100%; border: 1px solid var(--quiet-ink); background: var(--stock-paper); padding: 10px 12px; color: var(--bureau-ink); font: 400 .92rem var(--font-ui); margin: 0 0 13px; }
-.confirm-popup .confirm-type:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); }
+.confirm-popup .confirm-type { display: block; width: 100%; border: 1px solid var(--quiet); background: var(--paper); padding: 10px 12px; color: var(--ink); font: 400 .92rem var(--font-ui); margin: 0 0 13px; }
+.confirm-popup .confirm-type:disabled { border-color: var(--rule2); background: var(--paper2); color: var(--quiet); }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 13px 16px; margin-top: 24px; }
-.confirm-actions button { border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); padding: 9px 15px; font-size: .78rem; font-weight: 650; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
-.confirm-actions button:hover:not(:disabled) { background: var(--bureau-ink); color: var(--stock-paper); }
-.confirm-actions button:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); cursor: default; }
-.confirm-actions .confirm-destroy { border-color: var(--proof-magenta); color: var(--proof-magenta); }
-.confirm-actions .confirm-destroy:hover:not(:disabled) { background: var(--proof-magenta); color: var(--stock-paper); }
+.confirm-actions button { border: 1px solid var(--quiet); background: var(--paper); color: var(--ink); padding: 9px 15px; font-size: .78rem; font-weight: 650; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
+.confirm-actions button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.confirm-actions button:disabled { border-color: var(--rule2); background: var(--paper2); color: var(--quiet); cursor: default; }
+.confirm-actions .confirm-destroy { border-color: var(--diverge); color: var(--diverge); }
+.confirm-actions .confirm-destroy:hover:not(:disabled) { background: var(--diverge); color: var(--paper); }
 
 .state-empty p, .state-error p { max-width: 68ch; margin: 0 0 13px; }
 .state-empty p:last-child, .state-error p:last-child { margin-bottom: 0; }
-.state-empty a, .state-error a { color: var(--bureau-ink); font-weight: 700; text-underline-offset: 3px; }
-.state-empty code, .state-error code { font-size: .84em; background: var(--stock-paper); border: 1px solid var(--registration-rule); padding: 1px 4px; }
+.state-empty a, .state-error a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.state-empty code, .state-error code { font-size: .84em; background: var(--paper); border: 1px solid var(--rule2); padding: 1px 4px; }
 
 /* Populated: the shared frame — a ruled register of entries. What an entry
    contains belongs to the index archetype, not here. */
 .entry-list-frame { min-width: 0; max-height: 30rem; margin: 22px 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; contain: content; }
-.entry-list-summary { margin: 0; padding: 10px 2px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
-.entry-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--registration-rule); }
-.entry-list > li { padding: 17px 2px; border-bottom: 1px solid var(--registration-rule); line-height: 1.5; }
-.entry-list a { color: var(--bureau-ink); font-weight: 700; text-underline-offset: 3px; }
+.entry-list-summary { margin: 0; padding: 10px 2px; color: var(--quiet); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.entry-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule2); }
+.entry-list > li { padding: 17px 2px; border-bottom: 1px solid var(--rule2); line-height: 1.5; }
+.entry-list a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
 
 @keyframes registration-arrives {
   from { clip-path: inset(0 0 100% 0); }
@@ -322,14 +280,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    accessible output are unchanged.
    ============================================================ */
 /* Compact pills, per the design record's one licensed use of a radius: ruled
-   neutral at rest, Bureau Ink when applied. */
-.filter-field { display: inline-flex; align-items: center; gap: 9px; margin: 0 7px 9px 0; padding: 6px 14px; border: 1px solid var(--registration-rule); border-radius: 999px; background: var(--stock-paper); color: var(--quiet-ink); font: 500 .68rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
-.filter-field:hover { border-color: var(--bureau-ink); }
+   neutral at rest, --ink when applied. */
+.filter-field { display: inline-flex; align-items: center; gap: 9px; margin: 0 7px 9px 0; padding: 6px 14px; border: 1px solid var(--rule2); border-radius: 999px; background: var(--paper); color: var(--quiet); font: 500 .68rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
+.filter-field:hover { border-color: var(--ink); }
 .filter-field :is(select, input) { min-width: 0; max-width: 100%; border: 0; background: none; padding: 2px 0; color: inherit; font: 400 .84rem/1.3 var(--font-ui); text-transform: none; letter-spacing: normal; }
-.filter-field:not(.filter-field--applied) :is(select, input) { color: var(--bureau-ink); }
+.filter-field:not(.filter-field--applied) :is(select, input) { color: var(--ink); }
 /* The dropped-open option list is the browser's own surface, not the pill's, so
    it states its colours rather than inheriting paper ink onto a paper popup. */
-.filter-field option { color: var(--bureau-ink); background: var(--stock-paper); }
+.filter-field option { color: var(--ink); background: var(--paper); }
 /* The pill supplies the boundary, so the control inside it has no border of
    its own — which makes its own focus ring non-negotiable. */
 .filter-field :is(select, input):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -338,22 +296,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    goes bold. Fill and weight, not colour alone, carry the distinction — it
    survives greyscale. color-scheme flips the native date picker's own
    furniture so it stays visible against the ink. */
-.filter-field--applied { border-color: var(--bureau-ink); background: var(--bureau-ink); color: var(--stock-paper); color-scheme: dark; }
+.filter-field--applied { border-color: var(--ink); background: var(--ink); color: var(--paper); color-scheme: dark; }
 .filter-field--applied :is(select, input) { font-weight: 700; }
 
 .typeahead-clear { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-.filter-field input[type="checkbox"] { accent-color: var(--bureau-ink); }
+.filter-field input[type="checkbox"] { accent-color: var(--ink); }
 
-.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 0; padding-top: 15px; border-top: 1px solid var(--registration-rule); }
-.pagination p { margin: 0 auto 0 0; color: var(--quiet-ink); font: 500 .68rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 22px 0 0; padding-top: 15px; border-top: 1px solid var(--rule2); }
+.pagination p { margin: 0 auto 0 0; color: var(--quiet); font: 500 .68rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 
 /* One button treatment for every action the states, controls, and records offer
    that is not the page's one command (.index-action / .record-command): ruled
    paper field, ink fill on hover, neutral stock and no implied interactivity when
    disabled. Listed in one :is() so a new consumer is one word, not four rules. */
-:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .record-attach, .timeline-period-note) button { border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); padding: 9px 15px; font-size: .78rem; font-weight: 650; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
-:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .record-attach, .timeline-period-note) button:hover:not(:disabled) { background: var(--bureau-ink); color: var(--stock-paper); }
-:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .record-attach, .timeline-period-note) button:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); cursor: default; }
+:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .timeline-period-note) button { border: 1px solid var(--quiet); background: var(--paper); color: var(--ink); padding: 9px 15px; font-size: .78rem; font-weight: 650; cursor: pointer; transition: color 140ms ease, background-color 140ms ease; }
+:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .timeline-period-note) button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+:is(.state-empty, .state-error, .pagination, .record-actions, .entry-action, .timeline-period-note) button:disabled { border-color: var(--rule2); background: var(--paper2); color: var(--quiet); cursor: default; }
 
 @media (max-width: 560px) {
   .page-ground { padding: 26px 18px 60px; }
@@ -370,14 +328,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    an index's, a form's (#35), a dashboard's (#36), and a stated page's (#37) are
    the same title in four archetypes. The face and its weight are the theme's
    (#74) — 400 for a serif that carries no bold, 700 and 800 for the two that do;
-   the size stays Bureau's fluid clamp until #76 makes the per-surface type pass,
-   because DESIGN.md §4 gives --t-display one value and no responsive story. */
+   the size is a fluid clamp, because DESIGN.md §4 gives --t-display one value and
+   no responsive story. */
 .index h1, .form-page h1, .dashboard h1, .stated-page h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.75rem, 3vw, 2.7rem); font-weight: var(--w-display); line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
 
 /* The title and the index's one action share a baseline band, and the band owns
    the space below it — the title and the action can't drift apart by editing one
    of two margins. The action is DESIGN.md's command button (paper field, hard
-   Proof Magenta offset, Proof Blue on hover, offset collapsing on press), not
+   --diverge offset, --left on hover, offset collapsing on press), not
    the ink fill: ink fill is already the register's *applied* signal
    (.filter-field--applied), and the page's one command is not a selection. */
 .index-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 24px; margin-bottom: 26px; }
@@ -387,21 +345,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    command button in three vocabularies, not three buttons that drift apart. The
    submit is the one of the three that can be refused mid-action, so it alone has
    a disabled state (DESIGN.md: neutral stock, Quiet Ink, no shadow). */
-.index-action, .record-command, .form-submit { border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); padding: 11px 18px; margin-right: 5px; font-size: .78rem; font-weight: 700; text-decoration: none; box-shadow: 5px 5px 0 var(--proof-magenta); transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease; }
-/* --on-accent, not --stock-paper: the fill is an accent in both modes, and in dark
+.index-action, .record-command, .form-submit { border: 1px solid var(--quiet); background: var(--paper); color: var(--ink); padding: 11px 18px; margin-right: 5px; font-size: .78rem; font-weight: 700; text-decoration: none; box-shadow: 5px 5px 0 var(--diverge); transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease; }
+/* --on-accent, not --paper: the fill is an accent in both modes, and in dark
    --paper is near-black, which on a blue fill is unreadable (DESIGN.md §2 rule 2). */
-.index-action:hover, .record-command:hover, .form-submit:hover:enabled { background: var(--proof-blue); color: var(--on-accent); }
-.index-action:active, .record-command:active, .form-submit:active:enabled { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--proof-magenta); }
+.index-action:hover, .record-command:hover, .form-submit:hover:enabled { background: var(--left); color: var(--on-accent); }
+.index-action:active, .record-command:active, .form-submit:active:enabled { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--diverge); }
 /* #65's switch between two readings of one search — the ranked list and the timeline.
    It sits where the index's command sits but is not one: it creates nothing and goes
    somewhere, so it takes the ruled-destination treatment of the dashboard's onward band
-   (neutral rule, stock fill on hover) rather than the command's Proof Magenta offset —
+   (neutral rule, stock fill on hover) rather than the command's --diverge offset —
    sharing that band's hover rule below rather than restating it here. */
-.index-switch { border: 1px solid var(--registration-rule); padding: 11px 16px; color: var(--bureau-ink); font-size: .78rem; font-weight: 700; text-decoration: none; text-underline-offset: 3px; transition: background-color 140ms ease; }
+.index-switch { border: 1px solid var(--rule2); padding: 11px 16px; color: var(--ink); font-size: .78rem; font-weight: 700; text-decoration: none; text-underline-offset: 3px; transition: background-color 140ms ease; }
 /* The switch that names the reading in force (chapter 07's run drill-down uses
    the same vocabulary): ink fill, so the current one of the pair is told apart
    before it is read — the applied-pill signal on the switch's own geometry. */
-.index-switch[aria-current="page"] { background: var(--bureau-ink); color: var(--stock-paper); color-scheme: dark; }
+.index-switch[aria-current="page"] { background: var(--ink); color: var(--paper); color-scheme: dark; }
 
 /* The register reads as one band on the bench rather than fields floating on
    paper: ink edge because a registered band is ruled in ink (the neutral dashed
@@ -409,7 +367,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    sit adjacent when a filter matches nothing). The pills keep their paper stock,
    so applied (ink-filled) still reads against it. Bottom padding is short by the
    pills' own 9px margin. */
-.filter-register { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 15px 16px 6px; border: 1px solid var(--registration-rule); background: var(--bench-stock); }
+.filter-register { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 15px 16px 6px; border: 1px solid var(--rule2); background: var(--paper2); }
 
 /* An entry: the record's name against its ledger of scannable facts. Both
    columns keep their gutters at every width, so nothing shifts as values
@@ -429,10 +387,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 [data-theme="studio"] .entry-title { font-size: 1.25rem; }
 .entry-title:hover, .entry-title:focus-visible { text-decoration: underline; }
 .entry-register { display: flex; min-width: 0; max-width: 100%; flex-wrap: wrap; justify-self: end; margin: 0; row-gap: 12px; }
-.entry-register > div { min-width: 0; padding: 0 17px; border-left: 1px solid var(--registration-rule); }
+.entry-register > div { min-width: 0; padding: 0 17px; border-left: 1px solid var(--rule2); }
 .entry-register > div:first-child { border-left: 0; }
 .entry-register > div:last-child { padding-right: 0; }
-.entry-register dt { margin: 0 0 5px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.entry-register dt { margin: 0 0 5px; color: var(--quiet); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 /* A value wraps inside its cell rather than setting the cell's width from its own
    length: an unbounded cell (a search result's Story title, a Publisher's domain)
    takes the row off the entry's name, and two rows whose longest value differs
@@ -446,7 +404,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    dashed plate would spend the rule DESIGN.md reserves for Evidence outside the
    active claim, and it would have to lie about a cover still in flight. */
 .entry:has(.entry-cover) { grid-template-columns: 78px minmax(min(16ch, 100%), 1fr) minmax(0, auto); }
-.entry-cover { width: 78px; aspect-ratio: 3 / 2; border: 1px solid var(--registration-rule); background: var(--bench-stock); overflow: hidden; }
+.entry-cover { width: 78px; aspect-ratio: 3 / 2; border: 1px solid var(--rule2); background: var(--paper2); overflow: hidden; }
 .entry-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* An entry's own action (detaching an Article from a Brief, #34; running or
@@ -488,11 +446,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    existing tokens rather than invented — no colour is added to the palette to
    put text on ink. */
 .record-mast {
-  --mast-stock: var(--bureau-ink);
-  --mast-quiet: color-mix(in srgb, var(--stock-paper) 72%, var(--bureau-ink));
-  --mast-rule: color-mix(in srgb, var(--stock-paper) 40%, var(--bureau-ink));
+  --mast-stock: var(--ink);
+  --mast-quiet: color-mix(in srgb, var(--paper) 72%, var(--ink));
+  --mast-rule: color-mix(in srgb, var(--paper) 40%, var(--ink));
   position: relative; overflow: hidden;
-  border: 1px solid var(--bureau-ink); background: var(--bureau-ink); color: var(--stock-paper);
+  border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
 }
 /* The offset inks registering out of true: carried from the prototype's own
    Story mast, which is this archetype's reference — the inks name the source
@@ -505,9 +463,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(115deg,
     transparent 0 63%,
-    color-mix(in srgb, var(--proof-blue) 34%, transparent) 63% 70%,
-    color-mix(in srgb, var(--registered-overlap) 45%, transparent) 70% 75%,
-    color-mix(in srgb, var(--proof-magenta) 33%, transparent) 75% 82%,
+    color-mix(in srgb, var(--left) 34%, transparent) 63% 70%,
+    color-mix(in srgb, var(--imply) 45%, transparent) 70% 75%,
+    color-mix(in srgb, var(--diverge) 33%, transparent) 75% 82%,
     transparent 82%);
 }
 /* 4vw is DESIGN.md's major sheet inset (~58px at the 1600px cap), the same one
@@ -527,10 +485,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .record-mast-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 24px; }
 .record-folio { margin: 0; color: var(--mast-quiet); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
 .record-return { max-width: 46ch; color: var(--mast-quiet); font-size: .8rem; line-height: 1.45; text-underline-offset: 3px; }
-.record-return:hover, .record-return:focus-visible { color: var(--stock-paper); }
+.record-return:hover, .record-return:focus-visible { color: var(--paper); }
 
 /* The one title a Record wears at display size. Same #74 split as the index's:
-   the theme owns the face and the weight, #76 owns the size. */
+   the theme owns the face and the weight; the size is a fluid clamp. */
 .record-mast h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.95rem, 4.5vw, 3.9rem); font-weight: var(--w-display); line-height: .96; letter-spacing: -.035em; max-width: 22ch; text-wrap: balance; overflow-wrap: anywhere; }
 .record-dek { margin: 26px 0 0; max-width: 60ch; color: var(--mast-quiet); font-size: 1.05rem; line-height: 1.55; }
 
@@ -553,7 +511,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 /* The section scale, shared with a dashboard register's heading (#36) — a part
    of a record and a register on a surface are the same rank. */
 .record-section h2, .dash-register h2, .timeline-lane h2 { font-size: clamp(1.2rem, 2vw, 1.6rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
-.record-section h2 { margin: 0 0 4px; padding-bottom: 13px; border-bottom: 1px solid var(--registration-rule); }
+.record-section h2 { margin: 0 0 4px; padding-bottom: 13px; border-bottom: 1px solid var(--rule2); }
 /* The reading measure DESIGN.md sets for prose — the register above is compact,
    the record's own text is not. */
 .record-prose { max-width: 68ch; margin: 22px 0 0; font-size: 1rem; line-height: 1.65; }
@@ -565,7 +523,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .record-section .entry-list-frame { margin-top: 0; }
 .record-section :is(.record-prose, .timeline-chart, .filter-register) + .entry-list-frame { margin-top: 22px; }
 .record-section .entry-list-frame .entry-list { border-top: 0; }
-.record-section :is(.record-prose, .timeline-chart, .filter-register) + .entry-list-frame .entry-list { border-top: 1px solid var(--registration-rule); }
+.record-section :is(.record-prose, .timeline-chart, .filter-register) + .entry-list-frame .entry-list { border-top: 1px solid var(--rule2); }
 
 /* #64 / chapter 05 item 1: the volume axis on Recharts. The charting library owns the
    bars, ticks and tooltip; this owns the frame — the hairline the baseline rests on and
@@ -574,18 +532,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    sized to the bucket count, so a short axis still fills its frame and a long one
    scrolls rather than compressing. */
 .timeline-chart { margin: 22px 0 0; }
-.timeline-chart-scroll { overflow-x: auto; border-bottom: 1px solid var(--registration-rule); }
+.timeline-chart-scroll { overflow-x: auto; border-bottom: 1px solid var(--rule2); }
 .timeline-chart-inner { position: relative; }
-.timeline-chart .recharts-cartesian-axis-tick text { fill: var(--quiet-ink); font: 500 .66rem var(--font-mono); }
+.timeline-chart .recharts-cartesian-axis-tick text { fill: var(--quiet); font: 500 .66rem var(--font-mono); }
 .timeline-chart .recharts-y-axis .recharts-cartesian-axis-tick text { text-transform: uppercase; letter-spacing: .04em; }
 .timeline-chart .recharts-cartesian-grid line, .timeline-chart .recharts-reference-line line { stroke: var(--rule); }
 /* The tooltip: a stated fact on ruled stock, in the same register as the period note —
    the count is information, not chrome, so it is not a floating glass panel. */
-.timeline-tooltip { margin: 0; border: 1px solid var(--registration-rule); background: var(--stock-paper); padding: 7px 10px; font: 500 .74rem var(--font-mono); color: var(--bureau-ink); }
+.timeline-tooltip { margin: 0; border: 1px solid var(--rule2); background: var(--paper); padding: 7px 10px; font: 500 .74rem var(--font-mono); color: var(--ink); }
 /* What the dashed rules through the axis are, one line under the chart: the marks are
    visual ties to the event rows in the register below, and a mark nobody names is a
    decoration. */
-.timeline-event-key { margin: 9px 0 0; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.timeline-event-key { margin: 9px 0 0; color: var(--quiet); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 /* A lane's compact drawing: no axes, so the frame's own rule is the baseline the whole
    set's chart above it established. */
 .timeline-chart--lane .timeline-chart-scroll { margin-top: 15px; }
@@ -599,35 +557,35 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    declarations. Its rows open on the volume's own baseline rule; a second rule under it
    would be the double-ruling the record's sections already avoid. */
 .timeline-lane { margin-top: 42px; }
-.timeline-lane h2 a { color: var(--bureau-ink); text-decoration: none; text-underline-offset: 3px; }
+.timeline-lane h2 a { color: var(--ink); text-decoration: none; text-underline-offset: 3px; }
 .timeline-lane h2 a:hover, .timeline-lane h2 a:focus-visible { text-decoration: underline; }
 .timeline-lane .timeline-chart--lane + .entry-list-frame .entry-list { border-top: 0; }
 /* #96: what a picked period did, and the way back out of it. A stated note on ruled
    stock rather than a coloured band — narrowing is a state the reader asked for, not a
    warning — and it holds its own escape, since a radio cannot be un-picked by picking it
    again. */
-.timeline-period-note { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin: 15px 0 0; border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 11px 14px; font-size: .86rem; }
+.timeline-period-note { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin: 15px 0 0; border: 1px solid var(--rule2); background: var(--paper2); padding: 11px 14px; font-size: .86rem; }
 /* A quiet answer in the register's own register: a lane with nothing in the picked period
    keeps its bars and says so, a rail search that matched no name says so — stated in words
    rather than as a missing block, because a quiet result is an answer. */
-.quiet-note { margin: 22px 0; color: var(--quiet-ink); font-size: .88rem; }
+.quiet-note { margin: 22px 0; color: var(--quiet); font-size: .88rem; }
 
 /* The rights note is a register of stated facts, not a small-print line: ruled
    rows, term in the measurement face, value in the reading face. Also the fact
    register the two stated pages borrow (#37) — they restate its dd in the
    measurement face, because theirs hold identities rather than sentences. */
 .record-note { margin: 22px 0 0; }
-.record-note > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding: 13px 2px; border-bottom: 1px solid var(--registration-rule); }
-.record-note dt { color: var(--quiet-ink); font: 500 .66rem/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.record-note > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding: 13px 2px; border-bottom: 1px solid var(--rule2); }
+.record-note dt { color: var(--quiet); font: 500 .66rem/1.5 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .record-note dd { margin: 0; max-width: 68ch; font-size: .9rem; line-height: 1.6; }
-.record-note a { color: var(--bureau-ink); font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.record-note a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; overflow-wrap: anywhere; }
 
 /* Claims, grouped by kind in the note register above: the group is the term, the
    claims are the value (#53). Each claim is a sentence over its citations, and the
    citations are set in the measurement face — they are provenance, like every
    other register in the system, not part of the sentence. */
 .claim-list { list-style: none; margin: 0; padding: 0; }
-.claim-list > li + li { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--registration-rule); }
+.claim-list > li + li { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--rule2); }
 .claim-list p { margin: 0; }
 .claim-list .claim-cites { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 9px 0 0; }
 .claim-cites a { font: 500 .68rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
@@ -647,9 +605,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    two sides are two candidate names and the cites under each are the reporting behind
    them: the same "two things, not one run of links" job, so the same rule rather than a
    second one drawn 12px to its left. */
-.claim-note { max-width: 68ch; margin: 8px 0 0; color: var(--quiet-ink); font-size: .82rem; line-height: 1.55; }
+.claim-note { max-width: 68ch; margin: 8px 0 0; color: var(--quiet); font-size: .82rem; line-height: 1.55; }
 .claim-sides { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
-.claim-sides > li { padding-left: 12px; border-left: 2px solid var(--bureau-ink); }
+.claim-sides > li { padding-left: 12px; border-left: 2px solid var(--ink); }
 .claim-sides .side-publisher { font-weight: 700; font-size: .82rem; }
 /* The headline is the reporting, so it stays in the text face; only the evidence id
    it resolves through is set as provenance. */
@@ -664,17 +622,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    already reads that way). Distinct at a glance, related by structure — and
    never colour alone: the ledger states the owner in words. */
 .record-mast--owned {
-  --mast-stock: var(--bench-stock);
-  --mast-quiet: var(--quiet-ink);
-  --mast-rule: var(--bureau-ink);
-  background: var(--bench-stock); color: var(--bureau-ink);
+  --mast-stock: var(--paper2);
+  --mast-quiet: var(--quiet);
+  --mast-rule: var(--ink);
+  background: var(--paper2); color: var(--ink);
 }
 /* The source inks stay — a Brief is assembled from registered layers too — but
    far lighter: the mixes that read as a faint misregistration on the ink sheet
    read as poster stripes on pale stock, and DESIGN.md forbids spending a source
    ink on decoration. This also keeps Quiet Ink's contrast over the bands. */
 .record-mast--owned::before { opacity: .28; }
-.record-mast--owned .record-return:hover, .record-mast--owned .record-return:focus-visible { color: var(--bureau-ink); }
+.record-mast--owned .record-return:hover, .record-mast--owned .record-return:focus-visible { color: var(--ink); }
 
 /* The cover plate: the owner's own image, registered as a sheet beside the
    identity. Always drawn, at a fixed 3:2 — an absent cover, one in flight, and
@@ -685,11 +643,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .record-cover { min-width: 0; }
 /* The form's plate is the same sheet at the same ratio (#35), so the owner
    confirms a cover in the shape it registers in — one plate, two archetypes. */
-.record-plate, .form-plate { border: 1px solid var(--registration-rule); background: var(--stock-paper); aspect-ratio: 3 / 2; overflow: hidden; }
+.record-plate, .form-plate { border: 1px solid var(--rule2); background: var(--paper); aspect-ratio: 3 / 2; overflow: hidden; }
 .record-plate img, .form-plate img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* The control names itself in the measurement face, like a ledger term, and the
    native file input stays native (#28: no custom widgets). */
-.record-cover-control { display: block; margin-top: 14px; color: var(--quiet-ink); font: 500 .66rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.record-cover-control { display: block; margin-top: 14px; color: var(--quiet); font: 500 .66rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .record-cover-control input { display: block; max-width: 100%; margin-top: 8px; font-size: .76rem; }
 /* In a 260px column the shared state blocks would spend most of it on padding. */
 .record-cover :is(.state-pending, .state-error) { margin: 14px 0 0; padding: 13px 14px; font-size: .84rem; }
@@ -701,9 +659,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    vocabulary. The field itself is the Form archetype's shared treatment (#35) —
    only its measure is this control's own, because it sits in a row with its
    command rather than in a panel. */
-.record-attach { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin: 22px 0 0; }
-.record-attach label { display: flex; flex-direction: column; gap: 7px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
-.record-attach input { width: min(38ch, 100%); }
 
 @media (max-width: 560px) {
   .record-mast-body { padding: 22px 20px 26px; }
@@ -733,35 +688,33 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    before it asks. The auth forms have nothing behind them and close with their
    one link instead (.form-aside). */
 .form-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 14px; }
-.form-folio { margin: 0; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
-.form-return { color: var(--quiet-ink); font-size: .8rem; line-height: 1.45; text-underline-offset: 3px; }
-.form-return:hover, .form-return:focus-visible { color: var(--bureau-ink); }
+.form-folio { margin: 0; color: var(--quiet); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
+.form-return { color: var(--quiet); font-size: .8rem; line-height: 1.45; text-underline-offset: 3px; }
+.form-return:hover, .form-return:focus-visible { color: var(--ink); }
 /* The index's headline scale, not the record mast's display: a form is a task,
    and the sheet below it is what the reader is here to fill in. The rule itself
    is the index's (.index h1), so the two can't drift. */
 
 /* The panel: one registered sheet on the ground, ruled in ink, at DESIGN.md's
    sheet interior. No ink on its edge — a source colour here would be decoration
-   (the Registered Color Rule); the only colour the panel spends is the magenta a
+   (DESIGN.md §2 rule 3); the only colour the panel spends is the magenta a
    refusal earns and the command's own offset. */
-.form-panel { margin-top: 24px; border: 1px solid var(--registration-rule); background: var(--stock-paper); padding: 28px; }
+.form-panel { margin-top: 24px; border: 1px solid var(--rule2); background: var(--paper); padding: 28px; }
 
 /* A field: its term in the measurement face, as in every ledger in the app, over
    its control. Rows are separated by space rather than rules — ten ruled rows
    would read as a table of something rather than one sheet to fill in. */
 .form-field { margin-top: 24px; }
 .form-field:first-child { margin-top: 0; }
-.form-field > label { display: block; margin-bottom: 8px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.form-field > label { display: block; margin-bottom: 8px; color: var(--quiet); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 
 /* One field treatment, shared with the record page's attach control (#34) so the
    app has a single input: paper stock inside an ink rule, reading face, native
    control. */
-.form-field :is(input, select, textarea), .record-attach input { border: 1px solid var(--quiet-ink); background: var(--stock-paper); padding: 10px 12px; color: var(--bureau-ink); font: 400 .92rem var(--font-ui); }
-.market-up { color: var(--up); }
+.form-field :is(input, select, textarea), .market-up { color: var(--up); }
 .market-down { color: var(--down); }
-.icon-command { display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); cursor: pointer; }
-.form-field :is(input, select, textarea):disabled, .record-attach input:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); }
-/* Fields take the sheet's measure rather than each guessing its own: a form of
+.icon-command { display: inline-grid; min-width: 44px; min-height: 44px; place-items: center; border: 1px solid var(--quiet); background: var(--paper); color: var(--ink); cursor: pointer; }
+.form-field :is(input, select, textarea):disabled, /* Fields take the sheet's measure rather than each guessing its own: a form of
    four boxes at four widths reads as an accident, and the panel is already
    narrow enough to be the measure. The exception is the one field whose content
    is two digits — a capacity box as wide as an email would misstate what it
@@ -773,17 +726,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 
 /* The failed field marks itself, so the message under it is never the only place
    the reader has to look. Magenta is the app's error register (.state-error),
-   which DESIGN.md's Registered Color Rule licenses as a validation state; the
+   which DESIGN.md §2 rule 3 allows as a validation state; the
    inset hairline doubles the rule's weight without the 1px reflow a wider border
    would cost, and carries the state into greyscale. */
-.form-field :is(input, select, textarea)[aria-invalid="true"], .record-attach input[aria-invalid="true"] { border-color: var(--proof-magenta); box-shadow: inset 0 0 0 1px var(--proof-magenta); }
-
+.form-field :is(input, select, textarea)[aria-invalid="true"], 
 /* The message: magenta ink behind a registration mark, in the reading face
    because it is a sentence. The mark is what makes it read as a stamp against
    the field rather than as more hint text. */
-.form-field-error { display: flex; gap: 9px; margin: 9px 0 0; max-width: 60ch; color: var(--proof-magenta); font-size: .85rem; font-weight: 650; line-height: 1.45; }
-.form-field-error::before { content: ""; flex: none; width: 9px; height: 9px; margin-top: .4em; background: var(--proof-magenta); }
-.form-field-hint { margin: 9px 0 0; max-width: 60ch; color: var(--quiet-ink); font-size: .84rem; line-height: 1.45; }
+.form-field-error { display: flex; gap: 9px; margin: 9px 0 0; max-width: 60ch; color: var(--diverge); font-size: .85rem; font-weight: 650; line-height: 1.45; }
+.form-field-error::before { content: ""; flex: none; width: 9px; height: 9px; margin-top: .4em; background: var(--diverge); }
+.form-field-hint { margin: 9px 0 0; max-width: 60ch; color: var(--quiet); font-size: .84rem; line-height: 1.45; }
 
 /* The cover plate beside its control, so the image and the way to change it are
    one thing. The plate's column is fixed: it holds the same shape whether an
@@ -793,11 +745,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 /* An empty plate takes the registration cross rather than reading as a failed
    image: nothing has been registered on this sheet yet. Neutral rule only — the
    source inks are not spent on an absence. */
-.form-plate:empty { background-image: linear-gradient(var(--registration-rule) 0 0), linear-gradient(var(--registration-rule) 0 0); background-position: center; background-repeat: no-repeat; background-size: 21px 1px, 1px 21px; }
+.form-plate:empty { background-image: linear-gradient(var(--rule2) 0 0), linear-gradient(var(--rule2) 0 0); background-position: center; background-repeat: no-repeat; background-size: 21px 1px, 1px 21px; }
 /* Which image the plate is showing, in the measurement face like a ledger term —
    the image itself is decorative, so this is what states it in words. The file's
    own name is not a label and keeps its own case. */
-.form-plate-note { margin: 9px 0 0; color: var(--quiet-ink); font: 500 .66rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
+.form-plate-note { margin: 9px 0 0; color: var(--quiet); font: 500 .66rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
 .form-plate-file { text-transform: none; }
 
 /* The panel's own refusal — the API's, not a field's — in the shared error
@@ -806,14 +758,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 
 /* The command closes the panel on a rule: everything above is what is being
    registered, and this is the act of registering it. */
-.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--registration-rule); }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--rule2); }
 .form-submit { cursor: pointer; }
-.form-submit:disabled { border-color: var(--registration-rule); background: var(--bench-stock); color: var(--quiet-ink); box-shadow: none; cursor: default; }
+.form-submit:disabled { border-color: var(--rule2); background: var(--paper2); color: var(--quiet); box-shadow: none; cursor: default; }
 
 /* The pair's other half, outside the sheet: it is not part of what is being
    filled in. */
-.form-aside { margin: 22px 0 0; color: var(--quiet-ink); font-size: .9rem; line-height: 1.55; }
-.form-aside a { color: var(--bureau-ink); font-weight: 700; text-underline-offset: 3px; }
+.form-aside { margin: 22px 0 0; color: var(--quiet); font-size: .9rem; line-height: 1.55; }
+.form-aside a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
 
 @media (max-width: 560px) {
   .form-panel { padding: 20px; }
@@ -834,32 +786,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    and shapes: ADR-0004 requires three distinct surfaces, so this is a
    vocabulary they share, not a template they collapse into.
    ============================================================ */
-/* The surface's own edge ink. Student Context green on the Student desk, which
-   is the one thing DESIGN.md licenses it for ("isolated to educational
-   framing"); Bureau Ink everywhere else, because a *user* role is not one of the
-   things the Registered Color Rule lets colour identify (a source role, claim
-   type, selection, validation state) — and #28's story 14 requires an ink to
-   mean the same thing on every page, which Proof Blue (a source layer, and the
-   pending state's edge) and Registered Overlap (agreement and validated
-   registration) already do. So the three surfaces are told apart by what they
-   register and how — plates, coverage bars, collection rows — and the role is
-   stated in words by .dash-folio, not by a hue. */
-.dashboard { --role-ink: var(--bureau-ink); }
-.dashboard--student { --role-ink: var(--student-context); }
+/* The surface's own edge ink: --agree on the Student desk (educational framing),
+   --ink everywhere else. A user role is not something colour identifies, so the
+   three dashboards are told apart by what they show, and .dash-folio states the
+   role in words. */
+.dashboard { --role-ink: var(--ink); }
+.dashboard--student { --role-ink: var(--agree); }
 
 /* The surface opens on its own edge, at a weight that reads as a registered edge
    rather than one more hairline rule. */
 .dash-head { border-top: 5px solid var(--role-ink); padding-top: 18px; }
-.dash-folio { margin: 0 0 11px; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
-.dash-dek { margin: 15px 0 0; max-width: 60ch; color: var(--quiet-ink); font-size: 1.02rem; line-height: 1.55; }
+.dash-folio { margin: 0 0 11px; color: var(--quiet); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
+.dash-dek { margin: 15px 0 0; max-width: 60ch; color: var(--quiet); font-size: 1.02rem; line-height: 1.55; }
 
 /* A register: its heading and its own folio on one rule — the rule a record's
    sections open on. The folio states how much the register holds, which is what
    tells three registers apart before a single row is read. */
 .dash-register { margin-top: 42px; }
-.dash-register-head, .timeline-lane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; padding-bottom: 13px; border-bottom: 1px solid var(--registration-rule); }
+.dash-register-head, .timeline-lane-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; padding-bottom: 13px; border-bottom: 1px solid var(--rule2); }
 .dash-register h2, .timeline-lane h2 { margin: 0; }
-.dash-register-folio, .timeline-lane-folio { margin: 0; color: var(--quiet-ink); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.dash-register-folio, .timeline-lane-folio { margin: 0; color: var(--quiet); font: 500 .66rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 /* Rows open on the heading's rule rather than ruling again 22px under it — the
    record archetype's own choice for the same pair. An empty state keeps its
    margin: it is an unregistered sheet on the ground, not a row in the register. */
@@ -875,13 +821,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 /* A row's address line — a connector's endpoint. The measurement face, because
    an endpoint is a value of fixed identity, and wrapping anywhere because a URL
    is the one value here that can outrun its column. */
-.dash-entry-note { margin: 7px 0 0; color: var(--quiet-ink); font: 500 .74rem/1.45 var(--font-mono); overflow-wrap: anywhere; }
+.dash-entry-note { margin: 7px 0 0; color: var(--quiet); font: 500 .74rem/1.45 var(--font-mono); overflow-wrap: anywhere; }
 /* The measure: a rule as long as the value stated beside it, on the bench, in
    the surface's ink. It restates the count and says nothing the count does not —
    DESIGN.md's Redundant Signal Rule, and no claim of certainty the data can't
    support. */
-.dash-measure { max-width: 260px; height: 6px; margin-top: 11px; background: var(--registration-rule); }
-.dash-measure i { display: block; height: 100%; width: calc(var(--share) * 100%); background: var(--role-ink, var(--bureau-ink)); }
+.dash-measure { max-width: 260px; height: 6px; margin-top: 11px; background: var(--rule2); }
+.dash-measure i { display: block; height: 100%; width: calc(var(--share) * 100%); background: var(--role-ink, var(--ink)); }
 
 /* The watchlist's Add menu (chapter 06 item 2): the sectors rollup as a source
    for the watchlist rather than a register of its own. Base UI owns the
@@ -896,8 +842,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    at the scale a total earns. Bench stock and neutral rules — a count is not a
    source layer, so it spends no ink. */
 .dash-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 12px; margin: 22px 0 0; }
-.dash-counts > div { border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 15px 17px 17px; }
-.dash-counts dt { margin: 0 0 9px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.dash-counts > div { border: 1px solid var(--rule2); background: var(--paper2); padding: 15px 17px 17px; }
+.dash-counts dt { margin: 0 0 9px; color: var(--quiet); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .dash-counts dd { margin: 0; font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 800; line-height: 1; letter-spacing: -.03em; }
 
 /* The prompt version's detail sheet (chapter 07 item 7): one registered sheet
@@ -905,19 +851,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    vocabulary, because the sheet is a record read, not a dialog interrupting.
    Its ledger reuses .entry-register; the head band carries the label and the
    close, and the duplicate command takes the row action's treatment. */
-.prompt-sheet { margin: 18px 0 0; border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 17px 19px; }
+.prompt-sheet { margin: 18px 0 0; border: 1px solid var(--rule2); background: var(--paper2); padding: 17px 19px; }
 .prompt-sheet-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
 .prompt-sheet-head h3 { margin: 0; font: 650 1.05rem/1.2 var(--font-display); letter-spacing: -.01em; }
-.prompt-sheet-head button { border: 0; background: none; padding: 0; color: var(--quiet-ink); font: 500 .7rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; text-decoration: underline; cursor: pointer; }
+.prompt-sheet-head button { border: 0; background: none; padding: 0; color: var(--quiet); font: 500 .7rem var(--font-mono); text-transform: uppercase; letter-spacing: .04em; text-decoration: underline; cursor: pointer; }
 .prompt-sheet .entry-register { margin-top: 14px; }
 .prompt-sheet .entry-action { margin-top: 14px; }
 
 /* The way off the surface: ruled destinations under everything the dashboard
    registers, not a line of links separated by interpuncts. */
-.dash-onward { display: flex; flex-wrap: wrap; margin-top: 46px; border-top: 1px solid var(--registration-rule); }
-.dash-onward a { padding: 16px 22px; border-left: 1px solid var(--registration-rule); color: var(--bureau-ink); font-size: .84rem; font-weight: 700; text-decoration: none; text-underline-offset: 3px; transition: background-color 140ms ease; }
+.dash-onward { display: flex; flex-wrap: wrap; margin-top: 46px; border-top: 1px solid var(--rule2); }
+.dash-onward a { padding: 16px 22px; border-left: 1px solid var(--rule2); color: var(--ink); font-size: .84rem; font-weight: 700; text-decoration: none; text-underline-offset: 3px; transition: background-color 140ms ease; }
 .dash-onward a:first-child { border-left: 0; padding-left: 2px; }
-.dash-onward a:hover, .dash-onward a:focus-visible, .index-switch:hover, .index-switch:focus-visible { background: var(--bench-stock); text-decoration: underline; }
+.dash-onward a:hover, .dash-onward a:focus-visible, .index-switch:hover, .index-switch:focus-visible { background: var(--paper2); text-decoration: underline; }
 
 @media (max-width: 560px) {
   .dash-register { margin-top: 34px; }
@@ -925,7 +871,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   /* Destinations become stacked ruled rows: three cells side by side at this
      width would each be two words tall. */
   .dash-onward { display: block; }
-  .dash-onward a { display: block; border-left: 0; border-bottom: 1px solid var(--registration-rule); padding: 15px 2px; }
+  .dash-onward a { display: block; border-left: 0; border-bottom: 1px solid var(--rule2); padding: 15px 2px; }
 }
 
 /* ============================================================
@@ -955,30 +901,30 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    above a manageable deck register.
    ============================================================ */
 .study-page { max-width: 1040px; }
-.study-header { display: flex; align-items: end; justify-content: space-between; gap: 28px; border-bottom: 1px solid var(--registration-rule); padding-bottom: 28px; }
-.study-kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--quiet-ink); font: 700 .72rem/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
+.study-header { display: flex; align-items: end; justify-content: space-between; gap: 28px; border-bottom: 1px solid var(--rule2); padding-bottom: 28px; }
+.study-kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--quiet); font: 700 .72rem/1.2 var(--font-mono); letter-spacing: .04em; text-transform: uppercase; }
 .study-header h1 { margin: 0; }
 .study-count { display: grid; gap: 3px; min-width: 110px; padding: 14px 16px; border: 1px solid var(--rule2); border-radius: var(--radius); background: var(--paper2); text-align: right; }
 .study-count strong { color: var(--ink); font: 800 2rem/1 var(--font-display); }
-.study-count span { color: var(--quiet-ink); font: 500 .68rem/1.2 var(--font-mono); text-transform: uppercase; }
+.study-count span { color: var(--quiet); font: 500 .68rem/1.2 var(--font-mono); text-transform: uppercase; }
 .study-create, .study-deck { margin-top: 34px; }
 .study-section-heading { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
 .study-section-heading h2 { margin: 0; font-size: 1.35rem; }
-.study-section-heading p { margin: 5px 0 0; color: var(--quiet-ink); }
+.study-section-heading p { margin: 5px 0 0; color: var(--quiet); }
 .study-create { padding: 22px; border: 1px solid var(--rule2); border-radius: var(--radius); background: var(--paper2); }
 .study-create-form { display: grid; grid-template-columns: minmax(0, 1fr) 150px 180px auto; align-items: end; gap: 12px; }
 .study-create-form label, .study-create-form > button { display: grid; gap: 7px; min-width: 0; }
-.study-create-form label > span:first-child { color: var(--quiet-ink); font: 600 .7rem/1.2 var(--font-mono); text-transform: uppercase; }
-.study-create-form input, .study-create-form select { width: 100%; min-height: 44px; border: 1px solid var(--quiet-ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 10px 12px; }
-.study-input-wrap { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid var(--quiet-ink); border-radius: var(--radius); background: var(--paper); padding: 0 12px; color: var(--quiet-ink); }
+.study-create-form label > span:first-child { color: var(--quiet); font: 600 .7rem/1.2 var(--font-mono); text-transform: uppercase; }
+.study-create-form input, .study-create-form select { width: 100%; min-height: 44px; border: 1px solid var(--quiet); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 10px 12px; }
+.study-input-wrap { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid var(--quiet); border-radius: var(--radius); background: var(--paper); padding: 0 12px; color: var(--quiet); }
 .study-input-wrap input { min-height: 40px; border: 0; outline: 0; padding: 8px 0; }
 .study-create-form > button { min-height: 44px; border: 1px solid var(--ink); border-radius: var(--radius); background: var(--ink); color: var(--paper); padding: 10px 15px; font-weight: 700; cursor: pointer; }
-.study-create-form > button:disabled { border-color: var(--rule2); background: var(--paper); color: var(--quiet-ink); cursor: default; }
+.study-create-form > button:disabled { border-color: var(--rule2); background: var(--paper); color: var(--quiet); cursor: default; }
 .study-spin { animation: study-spin .8s linear infinite; }
 @keyframes study-spin { to { transform: rotate(360deg); } }
 .study-success { margin: 14px 0 0; color: var(--agree-text); font-weight: 700; }
 .study-card { margin-top: 28px; border: 1px solid var(--rule2); border-radius: calc(var(--radius) * 1.5); background: var(--paper2); padding: clamp(24px, 5vw, 52px); box-shadow: var(--shadow); }
-.study-folio { display: flex; justify-content: space-between; gap: 12px 24px; margin: 0 0 30px; padding-bottom: 12px; border-bottom: 1px solid var(--rule2); color: var(--quiet-ink); font: 600 .68rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.study-folio { display: flex; justify-content: space-between; gap: 12px 24px; margin: 0 0 30px; padding-bottom: 12px; border-bottom: 1px solid var(--rule2); color: var(--quiet); font: 600 .68rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .study-question { margin: 0; max-width: 26ch; color: var(--ink); font: 800 var(--t-display)/1.08 var(--font-display); text-wrap: balance; }
 .study-answer { max-width: 68ch; margin: 30px 0 0; padding: 22px 0 0; border-top: 1px solid var(--rule2); font-size: 1.05rem; line-height: 1.65; }
 .study-card .claim-cites { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 18px 0 0; }
@@ -988,20 +934,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .study-card .record-actions { padding-top: 4px; }
 .study-reveal { display: inline-flex; align-items: center; gap: 8px; }
 .study-deck .filter-register { margin-bottom: 0; }
-.study-deck-card { margin: 0; padding: 20px 0; border-bottom: 1px solid var(--registration-rule); list-style: none; }
+.study-deck-card { margin: 0; padding: 20px 0; border-bottom: 1px solid var(--rule2); list-style: none; }
 .study-deck-card-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 10px; }
-.study-status, .study-card-kind { color: var(--quiet-ink); font: 600 .68rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.study-status, .study-card-kind { color: var(--quiet); font: 600 .68rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .study-status--due { color: var(--diverge-text); }
 .study-deck-question { margin: 0; color: var(--ink); font-weight: 750; font-size: 1.08rem; }
-.study-deck-answer { max-width: 68ch; margin: 8px 0 0; color: var(--quiet-ink); line-height: 1.5; }
+.study-deck-answer { max-width: 68ch; margin: 8px 0 0; color: var(--quiet); line-height: 1.5; }
 .study-deck-card .claim-cites { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 12px 0 0; }
 .study-deck-card .claim-cites a { color: var(--ink); font: 600 .68rem/1.5 var(--font-mono); text-transform: uppercase; text-underline-offset: 3px; }
 .study-deck-card .record-actions { margin-top: 12px; }
 .study-deck-card .record-actions button { min-width: 44px; min-height: 44px; padding: 0; }
 .study-deck-card form { display: grid; gap: 12px; }
-.study-deck-card form label { display: grid; gap: 6px; color: var(--quiet-ink); font: 600 .7rem/1.2 var(--font-mono); text-transform: uppercase; }
-.study-deck-card form textarea { width: 100%; min-height: 74px; border: 1px solid var(--quiet-ink); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 10px 12px; font: var(--t-body)/1.4 var(--font-ui); resize: vertical; }
-.study-deck-card > ul { margin: 12px 0 0; padding: 12px 0 0 18px; border-top: 1px dashed var(--rule2); color: var(--quiet-ink); font-size: .84rem; }
+.study-deck-card form label { display: grid; gap: 6px; color: var(--quiet); font: 600 .7rem/1.2 var(--font-mono); text-transform: uppercase; }
+.study-deck-card form textarea { width: 100%; min-height: 74px; border: 1px solid var(--quiet); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 10px 12px; font: var(--t-body)/1.4 var(--font-ui); resize: vertical; }
+.study-deck-card > ul { margin: 12px 0 0; padding: 12px 0 0 18px; border-top: 1px dashed var(--rule2); color: var(--quiet); font-size: .84rem; }
 
 @media (max-width: 720px) {
   .study-header { align-items: start; }
@@ -1029,38 +975,38 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    ruled plates: the dashboard's count register at prose scale, because these values
    are phrases and a date range rather than display numbers. Under a heavy rule, so
    the statement reads as the page's own footing and not as one more filter band. */
-.graph-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr)); gap: 12px; margin: 24px 0 0; border-top: 3px solid var(--bureau-ink); padding-top: 18px; }
-.graph-ledger > div { border: 1px solid var(--registration-rule); background: var(--bench-stock); padding: 13px 15px 15px; }
-.graph-ledger dt { margin: 0 0 7px; color: var(--quiet-ink); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.graph-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr)); gap: 12px; margin: 24px 0 0; border-top: 3px solid var(--ink); padding-top: 18px; }
+.graph-ledger > div { border: 1px solid var(--rule2); background: var(--paper2); padding: 13px 15px 15px; }
+.graph-ledger dt { margin: 0 0 7px; color: var(--quiet); font: 500 .66rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .graph-ledger dd { margin: 0; font: 700 .82rem/1.5 var(--font-mono); }
 
 /* The legend, carrying kind three ways at once so it survives greyscale and colour
    blindness (DESIGN.md's Redundant Signal Rule): the ink, the shape the canvas draws
    that kind as, and the word. Same tokens the canvas reads at draw time
    (components/graphRegister.tsx), so the key and the picture cannot disagree. */
-.graph-key { display: flex; flex-wrap: wrap; gap: 9px 22px; margin: 22px 0 0; padding: 0; list-style: none; color: var(--quiet-ink); font: 500 .68rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
+.graph-key { display: flex; flex-wrap: wrap; gap: 9px 22px; margin: 22px 0 0; padding: 0; list-style: none; color: var(--quiet); font: 500 .68rem/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; }
 .graph-key li { display: flex; align-items: center; gap: 9px; }
-.graph-key-mark { flex: none; width: 12px; height: 12px; border: 1px solid var(--registration-rule); }
-.graph-key-mark--person { border-radius: 50%; background: var(--proof-blue); }
-.graph-key-mark--organization { background: var(--proof-magenta); }
-.graph-key-mark--location { background: var(--registered-overlap); transform: rotate(45deg) scale(.86); }
+.graph-key-mark { flex: none; width: 12px; height: 12px; border: 1px solid var(--rule2); }
+.graph-key-mark--person { border-radius: 50%; background: var(--left); }
+.graph-key-mark--organization { background: var(--diverge); }
+.graph-key-mark--location { background: var(--imply); transform: rotate(45deg) scale(.86); }
 
 /* The picture: a ruled sheet on the bench like every other register, tall enough for a
    60-node force layout to settle inside and short enough that the register naming those
    60 names is visible from it. No shadow — DESIGN.md keeps the offset shadow for
    registration, and nothing is being registered here. */
 .graph-plot-frame { position: relative; }
-.graph-plot { height: clamp(340px, 60vh, 600px); margin-top: 18px; border: 1px solid var(--registration-rule); background: var(--stock-paper); }
+.graph-plot { height: clamp(340px, 60vh, 600px); margin-top: 18px; border: 1px solid var(--rule2); background: var(--paper); }
 .graph-controls { position: absolute; top: 30px; right: 12px; z-index: 2; display: grid; gap: 6px; }
-.graph-controls button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--quiet-ink); background: var(--stock-paper); color: var(--bureau-ink); cursor: pointer; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
-.graph-controls button:hover, .graph-controls button:focus-visible { border-color: var(--bureau-ink); background: var(--bureau-ink); color: var(--stock-paper); }
-.graph-tooltip { position: absolute; z-index: 3; max-width: min(280px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid var(--bureau-ink); background: var(--stock-paper); color: var(--bureau-ink); font: 500 .72rem/1.35 var(--font-ui); pointer-events: none; }
+.graph-controls button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--quiet); background: var(--paper); color: var(--ink); cursor: pointer; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+.graph-controls button:hover, .graph-controls button:focus-visible { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.graph-tooltip { position: absolute; z-index: 3; max-width: min(280px, calc(100% - 24px)); padding: 8px 10px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 500 .72rem/1.35 var(--font-ui); pointer-events: none; }
 
 /* The reporting behind one link (#69), opened inside the register row of the name on its
    other end. Opened under a neutral rule, so the drawer reads as evidence *for that row*
    rather than as a new register: the row's name is the claim, and this is what it rests on.
    The rows inside are the corpus's own entry rows, so a citation here reads and
    links exactly as it does in a Story's coverage. */
-.graph-evidence { margin: 15px 0 4px; border-top: 1px solid var(--registration-rule); padding-top: 12px; }
-.graph-evidence-note { margin: 0; color: var(--quiet-ink); font: 400 .82rem/1.5 var(--font-ui); }
+.graph-evidence { margin: 15px 0 4px; border-top: 1px solid var(--rule2); padding-top: 12px; }
+.graph-evidence-note { margin: 0; color: var(--quiet); font: 400 .82rem/1.5 var(--font-ui); }
 .graph-evidence .entry-list-frame { margin-top: 13px; }

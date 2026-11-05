@@ -28,8 +28,7 @@ import AdminIngestionRun from "./pages/AdminIngestionRun";
 // routes) and Masthead (sign-in/register/status), applied once here per
 // variant rather than by each page. `/` lands on the user's own dashboard
 // (RequireAuth bounces a signed-out visitor to /login). Every route in here is
-// one a reader reaches: the Bureau design prototype that used to sit beside
-// them at /design-prototype went with the system it demonstrated (#73).
+// one a reader reaches.
 
 // #96 moved the timeline out from under /search. `Navigate` drops the search string on its
 // own, and the search *is* the timeline, so the old address forwards with its query intact.

@@ -22,9 +22,6 @@ historical. Read a chapter only when tracing implemented behavior or a decision'
 | 07 | [Admin](course/plans/07-admin.md) |
 | 08 | [Architecture](course/plans/08-architecture.md) |
 
-The old `docs/plans/00-index.md` location is a short forwarding document for existing code
-comments. It contains no active work instructions.
-
 ## Research snapshot: 2026-10-19
 
 The original research branches were integrated with their full commit history. These reports
