@@ -124,7 +124,8 @@ function atomValue(node: XmlNode | undefined): string | null {
   const type = textOf(attrs?.["@_type"]);
   const raw = atomText(node, type === "xhtml");
   if (!raw.trim()) return null;
-  return type === "html" ? stripHtml(raw) || null : raw.replace(/\s+/g, " ").trim();
+  // Atom content may also name the media type itself (RFC 4287 4.1.3.1).
+  return type === "html" || type === "text/html" ? stripHtml(raw) || null : raw.replace(/\s+/g, " ").trim();
 }
 
 function atomBase(node: XmlNode): string | null {
@@ -144,7 +145,7 @@ function resolveAtomLink(href: string, base: string | null): string {
 function parseAtomFeed(xml: string, baseUrl: string | null): ParsedFeed {
   const document = atomParser.parse(xml) as XmlNode[];
   const feed = document.find((node) => Object.keys(node).some((key) => key.split(":").at(-1) === "feed"));
-  if (!feed) throw new Error("Not an Atom 1.0 feed: no feed element");
+  if (!feed) throw new Error("Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element");
 
   const feedBase = atomBase(feed) ? resolveAtomLink(atomBase(feed)!, baseUrl) : baseUrl;
   const items = atomChildren(feed, "entry").map((entry): FeedItem => {

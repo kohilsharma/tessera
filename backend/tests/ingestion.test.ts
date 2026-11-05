@@ -277,8 +277,15 @@ describe("parseRssFeed Atom support", () => {
 
   it("rejects unsupported XML feed formats with a clear error", () => {
     expect(() => parseRssFeed(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" />`)).toThrow(
-      "Not an Atom 1.0 feed: no feed element",
+      "Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element",
     );
+  });
+
+  it("strips markup from Atom content typed as text/html", () => {
+    const feed = parseRssFeed(`<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+      <title>Typed</title><content type="text/html">&lt;p&gt;Hello &amp;amp; world&lt;/p&gt;</content>
+    </entry></feed>`);
+    expect(feed.items[0].text).toBe("Hello & world");
   });
 });
 
