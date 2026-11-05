@@ -1,8 +1,7 @@
 # Design System: Tessera
 
-Origin: the direction study at `docs/design-brief.md`, realised as the design canvas exported to
-`docs/Tessera Directions.html`. All six palettes below are the designer's own, with every value
-re-measured for contrast here.
+Source: the design canvas `docs/Tessera Directions.html` (from `docs/design-brief.md`). Every
+palette value is re-measured for contrast here.
 
 ---
 
@@ -10,14 +9,9 @@ re-measured for contrast here.
 
 **The product looks like who you are.**
 
-Tessera has three users with genuinely different jobs — a student learning, an investor deciding, an
-admin operating — and it wears a different face for each. Not a different app: the *same*
-components, the same layouts, the same words, re-tinted and re-typed by role. Signing in is a small
-piece of theatre where the product becomes yours.
-
-Underneath that, one thing never changes: **provenance is structural.** Every claim carries its
-citation, every citation opens, and "says who?" is always one click away. Colour, weight and
-position exist to make that relationship legible — and, where it earns it, delightful.
+Three roles with different jobs (a student learning, an investor deciding, an admin operating)
+get the *same* components, layouts and words, re-tinted and re-typed by role. One thing never
+changes: **provenance is structural.** Every claim carries its citation, and every citation opens.
 
 ## 2. The token contract
 
@@ -25,9 +19,8 @@ Every theme declares **the same twenty-two custom properties** and differs only 
 the whole mechanism: a component that reaches for `var(--agree)` is correct under all six palettes,
 so the themes cannot drift apart and nothing is duplicated per role.
 
-Implemented in `frontend/src/tokens.css` (#74). `frontend/src/tokens.test.ts` holds that file to
-this section hex for hex and re-measures every ratio, so §2 and §3 are the specification in both
-directions: edit them and the suite fails until the stylesheet follows.
+Implemented in `frontend/src/tokens.css`; `frontend/src/tokens.test.ts` holds it to §3 hex for hex
+and re-measures every ratio, so editing §3 fails the suite until the stylesheet follows.
 
 | Token | Role |
 |---|---|
@@ -159,13 +152,9 @@ Light: ink 16.3, quiet 4.9, marks 3.1–4.9, focus 3.0. Small text uses the `-te
 `--left` becomes `#3a66eb`, `--centre` `#736f7e`.
 Dark: ink 16.3, quiet 6.9, accents 6.9–9.6.
 
-**The dark grounds are deliberately different from each other** — Newsroom a warm charcoal
-(`#141310`), Studio a violet-cast near-black (`#16151d`), Terminal a cold blue-black (`#0b0e11`).
-A shared dark ground would erase role theming exactly when it is being demonstrated.
-
-All values above are the designer's own, taken from `docs/Tessera Directions.html`. Two were
-corrected here: `--focus` failed WCAG 2.2's 3:1 in both light themes, and the `-text` variants were
-added because several light-theme accents are marks-only at their given lightness.
+The three dark grounds differ on purpose (warm charcoal, violet-cast, cold blue-black): a shared
+dark ground would erase role theming. `--focus` and the `-text` variants were corrected from the
+designer's values for WCAG contrast.
 
 ## 4. Typography
 
@@ -208,8 +197,7 @@ Studio uses **soft layered shadows** — and only Studio. Nothing floats for dec
 
 ## 6. Layout and breakpoints
 
-The page caps at **1600px** and centres. Three widths, inherited from the previous system so the
-existing verification screenshots stay comparable:
+The page caps at **1600px** and centres. Three widths:
 
 | Width | What changes |
 |---|---|
@@ -264,8 +252,7 @@ includes the sign-in transition.
 Icons are **Phosphor** throughout — regular as the default, bold for emphasis, duotone where a
 surface wants warmth (Studio uses duotone most). Never emoji.
 
-The four page archetypes survive from the previous system and keep their names: **Index** (a
-filtered, paginated list), **Record** (one thing and its evidence), **Form** (create and edit),
+Four page archetypes: **Index** (a filtered, paginated list), **Record** (one thing and its evidence), **Form** (create and edit),
 **Dashboard** (registers of one role's work).
 
 **The four states are mandatory on every route**, and three of them must look different from each
@@ -296,17 +283,13 @@ what it is showing ("5 of 31"). No page grows without limit; no page scrolls hor
 
 ## 9. Libraries
 
-See ADR-0030, which names where each of these lives in the code — kept true as of chapter 05.
-Behaviour comes from **Base UI**, charts from **Recharts**, the graph from **Cytoscape** with
+ADR-0030 names where each lives in the code. Behaviour comes from **Base UI**, charts from **Recharts**, the graph from **Cytoscape** with
 **fcose**, motion from **Motion**, icons from **Phosphor**. Styling is **CSS Modules** over the
 token contract — no utility-class framework. TanStack Table is the pick for the first surface that
 needs client-side column sorting; none has arrived, so it is not installed.
 
-Nothing is hand-rolled that a library does properly. The previous system's hand-drawn CSS bars and
-icon-free surfaces are the specific failure this replaces. One examined exception: a **meter** — a
-register row's measure or a dashboard measure bar, one filled span stating one value with the
-number printed beside it — is not a chart, and Recharts has no meter; the reasoning and the
-upgrade trigger are recorded in ADR-0030.
+Nothing is hand-rolled that a library does properly. One exception: a **meter** (one filled span
+stating one value, with the number beside it) is not a chart and stays CSS (ADR-0030).
 
 ## 10. Don'ts
 
