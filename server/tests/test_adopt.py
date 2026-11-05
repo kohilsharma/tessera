@@ -60,11 +60,21 @@ def test_adopt_refuses_a_database_without_the_typeorm_ledger(migrated_database):
 
 def test_adopt_refuses_a_ledger_that_stops_before_the_terminal_migration(postgres, typeorm_database):
     run_sql(postgres, typeorm_database.database, "DELETE FROM migrations WHERE id = 39")
-    with pytest.raises(Refused, match="no ledger|expected a TypeORM ledger ending"):
+    with pytest.raises(Refused, match="found 1755778000000"):
         adopt(typeorm_database)
 
 
 def test_adopt_refuses_a_ledger_past_the_terminal_migration(postgres, typeorm_database):
     run_sql(postgres, typeorm_database.database, "INSERT INTO migrations VALUES (40, 1755780000000, 'New1755780000000')")
-    with pytest.raises(Refused, match="still advanced by TypeORM|expected a TypeORM ledger"):
+    with pytest.raises(Refused, match="found 1755780000000"):
         adopt(typeorm_database)
+
+
+def test_adopt_refuses_an_empty_database_with_no_ledger(empty_database):
+    with pytest.raises(Refused, match="found no ledger"):
+        adopt(empty_database)
+
+
+def test_adopt_refuses_a_remote_host(typeorm_database):
+    with pytest.raises(Refused, match="local"):
+        adopt(typeorm_database.set(host="db.example.com"))

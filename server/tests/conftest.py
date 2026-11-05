@@ -14,8 +14,8 @@ from alembic import command
 from sqlalchemy.engine import URL
 from testcontainers.postgres import PostgresContainer
 
-from tessera.db.adopt import TYPEORM_TERMINAL_TIMESTAMP, alembic_config
-from tessera.db.engine import to_sqlalchemy_url
+from tessera.db.engine import alembic_config, to_sqlalchemy_url
+from tessera.db.guards import TYPEORM_TERMINAL_NAME, TYPEORM_TERMINAL_TIMESTAMP
 
 IMAGE = "pgvector/pgvector:pg16"
 TEMPLATE = "tessera_test_template"
@@ -83,7 +83,7 @@ def typeorm_database(postgres: PostgresContainer, migrated_database: URL) -> URL
         CREATE TABLE migrations (id integer NOT NULL PRIMARY KEY, "timestamp" bigint NOT NULL, name varchar NOT NULL);
         INSERT INTO migrations VALUES
           (38, 1755778000000, 'RecordMergedBriefs1755778000000'),
-          (39, {TYPEORM_TERMINAL_TIMESTAMP}, 'LinkIngestionRunsToArticles1755779000000');
+          (39, {TYPEORM_TERMINAL_TIMESTAMP}, '{TYPEORM_TERMINAL_NAME}');
         """,
     )
     return migrated_database

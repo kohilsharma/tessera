@@ -14,6 +14,10 @@ REFERENCE_DATABASE = "tessera"
 ALLOW_REFERENCE_ENV = "TESSERA_ALLOW_REFERENCE"
 
 
+def table_exists(conn: Connection, name: str) -> bool:
+    return conn.execute(text("SELECT to_regclass(:name) IS NOT NULL"), {"name": f"public.{name}"}).scalar_one()
+
+
 class Refused(RuntimeError):
     """A guard stopped the run. The message says why and what to do instead."""
 
@@ -29,7 +33,7 @@ def refuse_reference_database(url: URL) -> None:
 
 def typeorm_ledger_max(conn: Connection) -> int | None:
     """Highest timestamp in TypeORM's `migrations` ledger, or None when there is no ledger."""
-    if not conn.execute(text("SELECT to_regclass('public.migrations') IS NOT NULL")).scalar_one():
+    if not table_exists(conn, "migrations"):
         return None
     return conn.execute(text("SELECT max(timestamp) FROM public.migrations")).scalar_one()
 

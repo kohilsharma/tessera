@@ -246,7 +246,9 @@ cmd_schema() {
   local db="" excl_list=() tmp
   while [ $# -gt 0 ]; do
     case $1 in
-      --exclude-table) excl_list+=("${2:?--exclude-table needs a name}"); shift 2 ;;
+      --exclude-table)
+        [[ "${2:?--exclude-table needs a name}" =~ ^[A-Za-z0-9_]+$ ]] || die "bad table name '$2'"
+        excl_list+=("$2"); shift 2 ;;
       -*) die "unknown option $1" ;;
       *) db=$1; shift ;;
     esac

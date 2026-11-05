@@ -48,5 +48,7 @@ cd server && DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clon
 Checks that the clone's TypeORM ledger ends at the terminal migration, then that its schema equals
 `src/tessera/db/baseline.schema.txt` (compared with `scripts/restore-verify.sh schema`, which
 needs the Compose Postgres or `PG_CONTAINER`). On a difference it prints a unified diff and stops.
+The database must be local (the tool reads it by name inside the container). The checks and the
+stamp are separate steps, not one locked transaction: stop other writers first.
 On a match it runs `alembic stamp 0001`. Stamping creates only the `alembic_version` table; no
 application table is touched, and TypeORM's `migrations` table stays as history.

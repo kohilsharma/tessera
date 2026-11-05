@@ -7,9 +7,6 @@ from sqlalchemy.dialects import postgresql
 _ALIASES = {
     "varchar": "character varying",
     "float": "double precision",
-    "timestamptz": "timestamp with time zone",
-    "int": "integer",
-    "bool": "boolean",
 }
 
 
@@ -33,7 +30,7 @@ def mapping_problems(conn: Connection, table: Table, *, exhaustive: bool = True)
             "FROM pg_attribute a WHERE a.attrelid = to_regclass(:name) "
             "AND a.attnum > 0 AND NOT a.attisdropped"
         ),
-        {"name": f"public.{table.name}"},
+        {"name": f'public."{table.name}"'},
     ).all()
     if not rows:
         return [f"table {table.name} does not exist"]

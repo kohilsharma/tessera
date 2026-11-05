@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from tessera.db.adopt import adopt
+from tessera.db.adopt import BASELINE_REVISION, adopt
 from tessera.db.engine import database_url
 from tessera.db.guards import Refused
 
@@ -12,10 +12,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.parse_args(argv)
     try:
         adopt(database_url())
-    except Refused as refusal:
+    except (Refused, RuntimeError) as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
-    print("adopted: stamped revision 0001, no application DDL run")
+    print(f"adopted: stamped revision {BASELINE_REVISION}, no application DDL run")
     return 0
 
 

@@ -5,7 +5,8 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 
-from tessera.db.adopt import BASELINE_SCHEMA, REPO_DIR, alembic_config, live_schema
+from tessera.db.adopt import BASELINE_SCHEMA, REPO_DIR, live_schema
+from tessera.db.engine import alembic_config
 from tessera.db.guards import Refused
 
 
