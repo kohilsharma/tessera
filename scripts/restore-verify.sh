@@ -17,11 +17,12 @@
 # 128-bit halves if this ever guards something adversarial.
 set -euo pipefail
 
-REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 PG_USER=${PG_USER:-tessera}
 SNAP_ROOT=${TESSERA_SNAPSHOT_ROOT:-$HOME/tessera-snapshots}
 REFERENCE_DB=tessera
 JOBS=${FINGERPRINT_JOBS:-4}
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "error: FINGERPRINT_JOBS must be a positive integer" >&2; exit 1; }
 UPLOADS_SRC=${UPLOADS_SRC:-$REPO/backend/uploads}
 ISOLATED_RE='^tessera_[a-z0-9_]{1,50}$'
 
@@ -51,6 +52,14 @@ sql() { # sql DB "statement": run one statement with the session prelude
 need_isolated() {
   [ "$1" != "$REFERENCE_DB" ] || die "refusing to touch the reference database '$REFERENCE_DB'"
   [[ "$1" =~ $ISOLATED_RE ]] || die "database name '$1' must match $ISOLATED_RE"
+}
+
+# This tool marks every database it creates by writing restores/<name>/meta.tsv, and drop
+# refuses a name without one, so a hand-made tessera_* database cannot be dropped by mistake.
+restore_dir() { echo "$SNAP_ROOT/restores/$1"; }
+need_made_here() {
+  need_isolated "$1"
+  [ -f "$(restore_dir "$1")/meta.tsv" ] || die "$1 was not created by this tool (no $(restore_dir "$1")/meta.tsv); drop it by hand if you are sure"
 }
 
 # --- fingerprint -------------------------------------------------------------
@@ -127,7 +136,7 @@ fp_table() {
   local db=$1 t=$2 out=$3 c expr row="" sel="" i=0 started
   local -a cols f
   started=$EPOCHREALTIME
-  mapfile -t cols < <(sql "$db" "SELECT attname FROM pg_attribute WHERE attrelid='public.\"$t\"'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attname COLLATE \"C\";")
+  mapfile -t cols < <(sql "$db" "SELECT attname FROM pg_attribute WHERE attrelid='public.\"$t\"'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attname COLLATE \"C\";") || exit 1
   [ ${#cols[@]} -gt 0 ] || die "no columns for $t"
   for c in "${cols[@]}"; do
     expr="CASE WHEN t.\"$c\" IS NULL THEN E'\\x02' ELSE t.\"$c\"::text END"
@@ -135,7 +144,7 @@ fp_table() {
     sel+=", coalesce(sum($(hash_of "$expr")),0)"
   done
   local res
-  res=$(sql "$db" "SELECT count(*), coalesce(sum($(hash_of "concat_ws(E'\\x1f', $row)")),0)$sel FROM public.\"$t\" t;")
+  res=$(sql "$db" "SELECT count(*), coalesce(sum($(hash_of "concat_ws(E'\\x1f', $row)")),0)$sel FROM public.\"$t\" t;") || exit 1
   IFS=$'\t' read -r -a f <<<"$res"
   printf '%s\t%s\t%s\n' "$t" "${f[0]}" "${f[1]}" > "$out/tables/$t.tsv"
   : > "$out/columns/$t.tsv"
@@ -174,8 +183,8 @@ cmd_fingerprint() {
   local db="" out="" excl_list=()
   while [ $# -gt 0 ]; do
     case $1 in
-      -o|--out) out=$2; shift 2 ;;
-      --exclude-table) excl_list+=("$2"); shift 2 ;;
+      -o|--out) out=${2:?-o needs a directory}; shift 2 ;;
+      --exclude-table) excl_list+=("${2:?--exclude-table needs a name}"); shift 2 ;;
       -*) die "unknown option $1" ;;
       *) db=$1; shift ;;
     esac
@@ -184,7 +193,12 @@ cmd_fingerprint() {
   [ -n "$out" ] || out="$SNAP_ROOT/fingerprints/${db}_$(date -u +%Y%m%dT%H%M%SZ)"
   init_container
   local excl="{$(IFS=,; echo "${excl_list[*]:-}")}"
-  rm -rf "$out"; mkdir -p "$out"/{tables,columns,timings}
+  # Only replace a directory an earlier fingerprint made; never wipe an arbitrary path.
+  if [ -e "$out" ]; then
+    [ -f "$out/meta.tsv" ] && [ -f "$out/tables.tsv" ] || die "$out exists and is not a fingerprint directory; refusing to remove it"
+    rm -rf "$out"
+  fi
+  mkdir -p "$out"/{tables,columns,timings}
   local started=$EPOCHREALTIME t running=0 tables
   note "fingerprint $db -> $out"
   fp_schema "$db" "$out/schema.txt" "$excl"
@@ -263,7 +277,7 @@ cmd_checks() {
   # UUID integrity: uuid columns are type-enforced, so a malformed id cannot exist; the
   # fingerprint proves the ids are the same ones, and the orphan scan below proves they join.
   n=$(sql "$db" "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='uuid';")
-  echo "PASS uuid: $n uuid-typed columns (well-formed by type)"
+  echo "INFO uuid: $n uuid-typed columns (well-formed by type; this is not a pass/fail test)"
   local rows t c
   # Foreign-key orphans, one query per constraint, built from the catalog.
   rows=$(sql "$db" "SELECT k.conname, c.relname,
@@ -295,7 +309,7 @@ cmd_checks() {
   done <<<"$rows"
   # EvidenceSets: the stored articleCount must equal the frozen rows, and no row may be orphaned.
   if [ "$(sql "$db" "SELECT to_regclass('public.evidence_sets') IS NOT NULL;")" = t ]; then
-    line=$(sql "$db" "SELECT count(*), count(*) FILTER (WHERE es.\"articleCount\" <> x.n), count(*) FILTER (WHERE length(es.\"contentHash\") <> 64)
+    line=$(sql "$db" "SELECT count(*), count(*) FILTER (WHERE es.\"articleCount\" <> x.n), count(*) FILTER (WHERE es.\"contentHash\" !~ '^[0-9a-f]{64}\$')
                       FROM evidence_sets es LEFT JOIN LATERAL (SELECT count(*) n FROM evidence_set_articles a WHERE a.\"evidenceSetId\"=es.id) x ON true;")
     local sets cmis hlen
     IFS=$'\t' read -r sets cmis hlen <<<"$line"
@@ -323,8 +337,8 @@ cmd_snapshot() {
   local db=$REFERENCE_DB out="" allow_active=0
   while [ $# -gt 0 ]; do
     case $1 in
-      --db) db=$2; shift 2 ;;
-      --out) out=$2; shift 2 ;;
+      --db) db=${2:?--db needs a name}; shift 2 ;;
+      --out) out=${2:?--out needs a directory}; shift 2 ;;
       --allow-active) allow_active=1; shift ;;
       *) die "unknown option $1" ;;
     esac
@@ -350,14 +364,11 @@ cmd_snapshot() {
   cmd_fingerprint "$db" -o "$out/fingerprint-before" >/dev/null
   note "pg_dump -Fc $db"
   docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d "$db" -Fc --no-owner --no-privileges > "$out/db.dump"
-  if [ -d "$UPLOADS_SRC" ]; then
-    note "copy uploads"
-    manifest_of "$UPLOADS_SRC" > "$out/uploads.sha256"
-    cp -a "$UPLOADS_SRC" "$out/uploads"
-    cmd_check_files "$out/uploads" "$out/uploads.sha256" >&2
-  else
-    : > "$out/uploads.sha256"; mkdir -p "$out/uploads"
-  fi
+  [ -d "$UPLOADS_SRC" ] || die "uploads directory $UPLOADS_SRC not found (set UPLOADS_SRC)"
+  note "copy uploads"
+  manifest_of "$UPLOADS_SRC" > "$out/uploads.sha256"
+  cp -a "$UPLOADS_SRC" "$out/uploads"
+  cmd_check_files "$out/uploads" "$out/uploads.sha256" >&2
   note "fingerprint after dump"
   cmd_fingerprint "$db" -o "$out/fingerprint-after" >/dev/null
   if ! cmd_compare "$out/fingerprint-before" "$out/fingerprint-after" > "$out/before-after.txt"; then
@@ -369,13 +380,13 @@ cmd_snapshot() {
   echo "$out"
 }
 
-# restore SNAPSHOT [--name NAME] [--fingerprint]: new isolated database plus uploads directory.
+# restore SNAPSHOT [--name NAME] [--verify]: new isolated database plus uploads directory.
 cmd_restore() {
   [ $# -ge 1 ] || die "usage: restore SNAPSHOT_DIR [--name NAME] [--verify]"
   local snap=$1 name="" verify=0; shift
   while [ $# -gt 0 ]; do
     case $1 in
-      --name) name=$2; shift 2 ;;
+      --name) name=${2:?--name needs a value}; shift 2 ;;
       --verify) verify=1; shift ;;
       *) die "unknown option $1" ;;
     esac
@@ -392,7 +403,8 @@ cmd_restore() {
     sql postgres "DROP DATABASE \"$name\";" || true
     die "pg_restore failed; $name dropped"
   fi
-  local dir="$SNAP_ROOT/restores/$name"
+  local dir; dir=$(restore_dir "$name")
+  [ ! -e "$dir" ] || { sql postgres "DROP DATABASE \"$name\";" || true; die "$dir already exists; restored database $name dropped"; }
   mkdir -p "$dir"
   cp -a "$snap/uploads" "$dir/uploads"
   cp "$snap/uploads.sha256" "$dir/uploads.sha256"
@@ -419,19 +431,21 @@ cmd_template() { # template SNAPSHOT [NAME]: restore, verify, leave idle for CRE
 cmd_clone() { # clone TEMPLATE NEW
   [ $# -eq 2 ] || die "usage: clone TEMPLATE_DB NEW_DB"
   need_isolated "$1"; need_isolated "$2"
+  [ ! -e "$(restore_dir "$2")" ] || die "$(restore_dir "$2") already exists"
   init_container
   sql postgres "CREATE DATABASE \"$2\" TEMPLATE \"$1\";" || die "clone failed (is something connected to $1?)"
-  mkdir -p "$SNAP_ROOT/restores/$2"
-  [ ! -d "$SNAP_ROOT/restores/$1/uploads" ] || cp -a "$SNAP_ROOT/restores/$1/uploads" "$SNAP_ROOT/restores/$2/uploads"
+  mkdir -p "$(restore_dir "$2")"
+  printf 'cloned_from\t%s\n' "$1" > "$(restore_dir "$2")/meta.tsv"
+  [ ! -d "$(restore_dir "$1")/uploads" ] || cp -a "$(restore_dir "$1")/uploads" "$(restore_dir "$2")/uploads"
   echo "$2"
 }
 
 cmd_drop() { # drop NAME
   [ $# -eq 1 ] || die "usage: drop DB"
-  need_isolated "$1"
+  need_made_here "$1"
   init_container
   sql postgres "DROP DATABASE IF EXISTS \"$1\";"
-  rm -rf "$SNAP_ROOT/restores/$1"
+  rm -rf "$(restore_dir "$1")"
   note "dropped $1"
 }
 
@@ -446,7 +460,12 @@ cmd_tamper() {
 # selftest SNAPSHOT: restore, prove equal, change one value, prove it is reported, drop.
 cmd_selftest() {
   [ $# -eq 1 ] || die "usage: selftest SNAPSHOT_DIR"
-  local snap=$1 name="tessera_selftest_$(date -u +%Y%m%d_%H%M%S)"
+  local snap=$1
+  # Global, not local: the EXIT trap runs after this function has returned or died.
+  SELFTEST_DB="tessera_selftest_$(date -u +%Y%m%d_%H%M%S)"
+  local name=$SELFTEST_DB
+  # Leave nothing behind on failure; a successful run drops explicitly below.
+  trap '(cmd_drop "$SELFTEST_DB") 2>/dev/null || true' EXIT
   cmd_restore "$snap" --name "$name" --verify
   echo "--- tamper: one value in $name"
   cmd_tamper "$name"
@@ -455,6 +474,7 @@ cmd_selftest() {
   if cmd_compare "$snap/fingerprint" "$fp"; then
     cmd_drop "$name"; die "SELFTEST FAILED: a changed value went unnoticed"
   fi
+  trap - EXIT
   echo "SELFTEST PASSED: equal after restore, difference reported after one change"
   cmd_drop "$name"
 }
@@ -480,6 +500,7 @@ restore-verify.sh COMMAND
   checks DB                        constraint/index validity, FK orphans, UUID shape, vector
                                    dimensions, EvidenceSet counts.
   check-files DIR MANIFEST         sha256sum comparison of an uploads directory.
+  tamper DB                        change one value in an isolated database (used by selftest).
   selftest SNAP                    restore, prove equal, change one value, prove it is reported.
 
 Environment: TESSERA_SNAPSHOT_ROOT (default ~/tessera-snapshots), PG_CONTAINER,
