@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from parity.cases import load_all
-from parity.compare import Response, _walk, compare, format_report
+from parity.compare import Response, walk, compare, format_report
 from parity.conftest import RESULTS
 from parity.db_effects import effects, snapshot
 from parity.stacks import Pair
@@ -35,7 +35,7 @@ def _run(case, pair: Pair) -> list[str]:
             tree_a = effects(before[0], snapshot(ca, tables), db_ignores)
             tree_b = effects(before[1], snapshot(cb, tables), db_ignores)
             walked: list[str] = []
-            _walk(tree_a, tree_b, "$", walked)
+            walk(tree_a, tree_b, "$", walked)
             diffs += [line.replace("body ", "db ", 1) for line in walked]
     return diffs
 

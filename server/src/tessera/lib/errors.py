@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from tessera.lib.encoding import JSONResponse
 
@@ -20,8 +21,9 @@ class ApiError(Exception):
         self.error_code = error_code
 
 
-def mark_error_code(request: Request, code: str) -> None:
-    request.scope.setdefault("state", {})["error_code"] = code
+def mark_error_code(scope: Scope, code: str) -> None:
+    """Names the failure in the `request.completed` log line."""
+    scope.setdefault("state", {})["error_code"] = code
 
 
 def validation_message(exc: RequestValidationError) -> str:
@@ -51,7 +53,7 @@ def install_error_handlers(app: FastAPI) -> None:
         body: dict[str, str] = {"error": exc.message}
         if exc.error_code:
             body["errorCode"] = exc.error_code
-            mark_error_code(request, exc.error_code)
+            mark_error_code(request.scope, exc.error_code)
         return JSONResponse(body, status_code=exc.status_code)
 
     @app.exception_handler(RequestValidationError)

@@ -47,7 +47,6 @@ class Case:
     headers: list[str] = field(default_factory=list)
     ignore: list[Ignore] = field(default_factory=list)
     pending: str | None = None
-    family: str = ""
 
     @property
     def compared_headers(self) -> list[str]:
@@ -62,7 +61,7 @@ def load_file(path: Path) -> list[Case]:
             if not entry.get("reason", "").strip():
                 raise ValueError(f"{path.name}: ignore {entry.get('path')!r} in case {raw.get('id')!r} has no reason")
             ignores.append(Ignore(entry["path"], entry["reason"], entry.get("pattern")))
-        cases.append(Case(**raw, ignore=ignores, family=path.stem))
+        cases.append(Case(**raw, ignore=ignores))
     return cases
 
 

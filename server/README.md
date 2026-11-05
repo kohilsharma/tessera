@@ -12,7 +12,7 @@ Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and 
 cd server && uv run pytest
 ```
 
-Needs Docker: tests start `pgvector/pgvector:pg16` with testcontainers. `tests/conftest.py` gives
+Needs Docker: tests start `pgvector/pgvector:pg16` and `redis:7-alpine` with testcontainers. `tests/conftest.py` gives
 later tickets `migrated_database` (a fresh database at Alembic head, cloned from a template migrated
 once per session) and `tessera.db.mapping_check.assert_mapping_matches_schema`, which a SQLAlchemy
 mapping test calls to prove its columns and types agree with the live schema.
@@ -32,6 +32,8 @@ name, like the Alembic commands. Settings come from the environment (or a `serve
 `backend/.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
 `AUTH_RATE_LIMIT_WINDOW_MS` / `_MAX` (60000 / 30) and `GENERATION_RATE_LIMIT_WINDOW_MS` / `_MAX`
 (60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. A bad limit value stops startup.
+uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, so behind the Next rewrite the limiter keys on
+the browser address, where Express keys on the socket address (Next itself). Keep that default.
 
 Conventions every route follows (they are what the Express reference does):
 

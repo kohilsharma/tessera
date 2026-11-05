@@ -90,6 +90,17 @@ def test_a_request_id_is_echoed_and_logged(make_app, caplog):
     assert isinstance(completed.fields["durationMs"], float)
 
 
+def test_story_and_connector_ids_in_the_url_are_logged(make_app, caplog):
+    client = make_app()
+    with caplog.at_level(logging.INFO, logger="tessera"):
+        client.get("/api/v1/stories/story-1/x")
+        client.get("/api/v1/admin/connectors/c-9?x=1")
+
+    ids = [r.fields for r in caplog.records if r.getMessage() == "request.completed"]
+    assert ids[0]["storyId"] == "story-1" and "connectorId" not in ids[0]
+    assert ids[1]["connectorId"] == "c-9" and "storyId" not in ids[1]
+
+
 def test_a_request_id_is_generated_when_none_is_sent(make_app):
     res = make_app().get("/api/v1/health")
 

@@ -121,7 +121,7 @@ def _check_ignores(case: Case, tree_a: Any, tree_b: Any) -> list[str]:
     return diffs
 
 
-def _walk(a: Any, b: Any, path: str, diffs: list[str]) -> None:
+def walk(a: Any, b: Any, path: str, diffs: list[str]) -> None:
     if isinstance(a, Obj) and isinstance(b, Obj):
         keys_a, keys_b = [k for k, _ in a], [k for k, _ in b]
         map_a, map_b = dict(a), dict(b)
@@ -135,12 +135,12 @@ def _walk(a: Any, b: Any, path: str, diffs: list[str]) -> None:
         if common_a != [k for k in keys_b if k in map_a]:
             diffs.append(f"body {path}: key order differs: A {json.dumps(keys_a)} | B {json.dumps(keys_b)}")
         for key in common_a:
-            _walk(map_a[key], map_b[key], f"{path}.{key}", diffs)
+            walk(map_a[key], map_b[key], f"{path}.{key}", diffs)
     elif isinstance(a, list) and isinstance(b, list) and not isinstance(a, Obj) and not isinstance(b, Obj):
         if len(a) != len(b):
             diffs.append(f"body {path}: list length A {len(a)} | B {len(b)}")
         for index, (item_a, item_b) in enumerate(zip(a, b)):
-            _walk(item_a, item_b, f"{path}[{index}]", diffs)
+            walk(item_a, item_b, f"{path}[{index}]", diffs)
     elif type(a) is not type(b) or a != b:
         diffs.append(f"body {path}: A {show(a)} | B {show(b)}")
 
@@ -166,7 +166,7 @@ def compare(case: Case, a: Response, b: Response) -> list[str]:
             return diffs
         ignored = _check_ignores(case, tree_a, tree_b)
         walked: list[str] = []
-        _walk(tree_a, tree_b, "$", walked)
+        walk(tree_a, tree_b, "$", walked)
         # A field ignored on one side only is already reported above; the walk would say it twice.
         reported = {line.split(":")[0] for line in ignored if "present in" in line}
         diffs.extend(ignored)

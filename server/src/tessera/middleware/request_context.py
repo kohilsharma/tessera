@@ -5,6 +5,7 @@ Port of the first half of `backend/src/app.ts` (pino-http request id, `request.c
 gets `X-Request-Id`, the sanitized body and a `request.completed` line.
 """
 
+import re
 import time
 import traceback
 from uuid import uuid4
@@ -13,7 +14,17 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tessera.lib.encoding import JSONResponse
+from tessera.lib.errors import mark_error_code
 from tessera.lib.logging import log
+
+
+_STORY_ID = re.compile(r"/stories/([^/?]+)")
+_CONNECTOR_ID = re.compile(r"/connectors/([^/?]+)")
+
+
+def _first(pattern: re.Pattern[str], text: str) -> str | None:
+    match = pattern.search(text)
+    return match.group(1) if match else None
 
 
 class RequestContextMiddleware:
@@ -57,7 +68,7 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         except Exception as exc:
-            state["error_code"] = "internal_error"
+            mark_error_code(scope, "internal_error")
             # The cause belongs in the operator's log, not in the body.
             log(
                 "error",
@@ -75,6 +86,8 @@ class RequestContextMiddleware:
             "error" if status >= 500 else "warn" if status >= 400 else "info",
             "request.completed",
             requestId=request_id,
+            connectorId=_first(_CONNECTOR_ID, original_url),
+            storyId=_first(_STORY_ID, original_url),
             durationMs=round((time.perf_counter() - started) * 1000, 2),
             resultStatus=status,
             errorCode=state.get("error_code") or (f"http_{status}" if status >= 400 else None),

@@ -75,7 +75,7 @@ def _port_free(port: int) -> bool:
 @dataclass
 class Stack:
     label: str  # "A" or "B"
-    name: str  # server kind
+    kind: str  # "express" or "fastapi"
     port: int
     database: str
     redis_url: str
@@ -92,11 +92,11 @@ class Stack:
 
     def start(self) -> None:
         if not _port_free(self.port):
-            raise RuntimeError(f"port {self.port} is in use; stop that server or set PARITY_{self.name.upper()}_PORT")
+            raise RuntimeError(f"port {self.port} is in use; stop that server or set PARITY_{self.kind.upper()}_PORT")
         redis.from_url(self.redis_url).flushdb()
         env = {**os.environ, **MOCK_ENV, "DATABASE_URL": self.database_url, "REDIS_URL": self.redis_url, "PORT": str(self.port)}
         env.pop("NODE_ENV", None)  # the reference uses its in-memory limiter under test; parity wants Redis
-        if self.name == "express":
+        if self.kind == "express":
             env["UPLOADS_DIR"] = str(SNAPSHOT_ROOT / "restores" / self.database / "uploads")
             env["JWT_SECRET"] = "parity-run-secret"
             command, cwd = ["npx", "tsx", "src/index.ts"], REPO / "backend"
@@ -109,14 +109,14 @@ class Stack:
         deadline = time.time() + 90
         while time.time() < deadline:
             if self.process.poll() is not None:
-                raise RuntimeError(f"{self.name} exited with {self.process.returncode} before it was ready")
+                raise RuntimeError(f"{self.kind} exited with {self.process.returncode} before it was ready")
             try:
                 if self.client.get(f"{self.base}/api/v1/health").status_code == 200:
                     return
             except httpx.TransportError:
                 pass
             time.sleep(0.5)
-        raise RuntimeError(f"{self.name} was not healthy within 90 s")
+        raise RuntimeError(f"{self.kind} was not healthy within 90 s")
 
     def stop(self) -> None:
         if self.process and self.process.poll() is None:

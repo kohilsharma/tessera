@@ -13,6 +13,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tessera.lib.encoding import JSONResponse
+from tessera.lib.errors import mark_error_code
 from tessera.lib.rate_limit import RateLimitStore
 
 
@@ -60,7 +61,7 @@ class RateLimitMiddleware:
         }
 
         if count > limit.max:
-            scope.setdefault("state", {})["error_code"] = "rate_limited"
+            mark_error_code(scope, "rate_limited")
             response = JSONResponse(
                 {"error": "Too many requests", "errorCode": "rate_limited"},
                 status_code=429,
@@ -79,9 +80,7 @@ class RateLimitMiddleware:
         await self.app(scope, receive, send_with_info)
 
     def _match(self, scope: Scope) -> Limit | None:
-        path = scope["path"]
-        if len(path) > 1 and path.endswith("/"):
-            path = path[:-1]
+        path = scope["path"]  # the outer middleware already dropped a trailing slash
         for limit in self.limits:
             if limit.pattern.match(path) and (limit.methods is None or scope["method"] in limit.methods):
                 return limit
