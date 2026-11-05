@@ -21,15 +21,15 @@ cytoscape.use(fcose);
 // word itself in the legend and in every register row — so the graph reads in greyscale, and
 // to anyone who cannot tell #1458a6 from #492e84.
 //
-// The inks are read from the Bureau tokens at draw time so the canvas cannot drift from the
+// The inks are read from the contract tokens at draw time so the canvas cannot drift from the
 // legend beside it, which takes the same tokens through CSS. No hex here: DESIGN.md keeps the
 // palette at `:root` and has pages consume it, and a fallback copy would be a second palette
 // to keep in step — jsdom resolves no custom properties, but jsdom also renders no canvas, so
 // nothing there ever observes the value.
 const KIND_MARK: Record<EntityKind, { shape: Css.NodeShape; token: string }> = {
-  person: { shape: "ellipse", token: "--proof-blue" },
-  organization: { shape: "rectangle", token: "--proof-magenta" },
-  location: { shape: "diamond", token: "--registered-overlap" },
+  person: { shape: "ellipse", token: "--left" },
+  organization: { shape: "rectangle", token: "--diverge" },
+  location: { shape: "diamond", token: "--imply" },
 };
 
 function token(name: string): string {
@@ -277,14 +277,14 @@ function stylesheet(): StylesheetJson {
         width: "mapData(share, 0, 1, 16, 44)",
         height: "mapData(share, 0, 1, 16, 44)",
         "border-width": 1,
-        "border-color": token("--bureau-ink"),
+        "border-color": token("--ink"),
         "font-family": token("--font-ui"),
         "font-size": 11,
         "font-weight": 700,
-        color: token("--bureau-ink"),
+        color: token("--ink"),
         "text-valign": "bottom",
         "text-margin-y": 4,
-        "text-background-color": token("--stock-paper"),
+        "text-background-color": token("--paper"),
         "text-background-opacity": 0.85,
         "text-background-padding": "2px",
         // The zoom threshold: below it a label would render smaller than this and is
@@ -303,8 +303,8 @@ function stylesheet(): StylesheetJson {
         width: 10,
         height: 10,
         "border-width": 1,
-        "border-color": token("--registration-rule"),
-        "background-color": token("--bench-stock"),
+        "border-color": token("--rule2"),
+        "background-color": token("--paper2"),
         "background-opacity": 0.55,
         label: "",
       },
@@ -321,7 +321,7 @@ function stylesheet(): StylesheetJson {
       selector: "edge",
       style: {
         width: "mapData(share, 0, 1, 1, 5)",
-        "line-color": token("--quiet-ink"),
+        "line-color": token("--quiet"),
         opacity: 0.55,
         "curve-style": "straight",
       },

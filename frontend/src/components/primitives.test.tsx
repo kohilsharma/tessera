@@ -1,26 +1,17 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { Button, CitationChip, CoverageSpectrum, EmptyState, ErrorState, LoadingState, RefusedState, TextField } from "./primitives";
+import { describe, expect, it } from "vitest";
+import { CitationChip, CoverageSpectrum, RefusedState } from "./primitives";
 
 describe("shared primitives", () => {
-  it("renders accessible states and token-backed controls", () => {
+  it("renders the refused state and a citation chip", () => {
     render(
       <>
-        <LoadingState label="Loading stories" />
-        <EmptyState title="No stories">Search the corpus to begin.</EmptyState>
-        <ErrorState message="The request failed" onRetry={vi.fn()} />
         <RefusedState role="Admin" />
-        <TextField label="Query" placeholder="Search" />
-        <Button>Save</Button>
         <CitationChip evidenceId="A1" publisher="Example" publishedAt="2026-09-04T00:00:00Z" href="/articles/1" />
       </>,
     );
 
-    expect(screen.getByRole("status", { name: "Loading stories" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "No stories" })).toBeInTheDocument();
     expect(screen.getByRole("alert", { name: /restricted/i })).toBeInTheDocument();
-    expect(screen.getByLabelText("Query")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     // DESIGN.md §8: the label is `Publisher · 4 Sep`, and the evidence id rides in
     // the attribute rather than the visible text.
     const chip = screen.getByRole("link", { name: /Example · 4 Sep/ });

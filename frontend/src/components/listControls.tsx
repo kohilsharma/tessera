@@ -478,7 +478,7 @@ export type PaginationEnvelope = Omit<ListEnvelope<unknown>, "items">;
 // read from its first page. The URL-driven lists use `useListQueryParams`
 // instead, which pages through the address bar; this is the stateful sibling.
 // The one page size, because the plans set one for the whole product: "Page size is 20
-// everywhere a list paginates, unless an item says otherwise" (docs/plans/00-index.md).
+// everywhere a list paginates, unless an item says otherwise" (docs/archive/course/plans/00-index.md).
 // Client-paged rails read it from here so they cannot drift from the routes, which take
 // theirs from listQuery's DEFAULT_PAGE_SIZE. A list that genuinely needs another number
 // passes it and says why at the call site.

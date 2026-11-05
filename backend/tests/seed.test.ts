@@ -164,7 +164,7 @@ describe("npm run seed", () => {
     // resolve, which made the only RSS connector unrunnable.
     const rss = connectors.filter((connector) => connector.kind === "rss");
     expect(rss.length).toBeGreaterThanOrEqual(8);
-    // 16 as of chapter 03 (docs/plans/): the leaning spread is the reason the list
+    // 16 as of chapter 03 (docs/archive/course/plans/): the leaning spread is the reason the list
     // grew, and the ceiling is still real — every feed costs the quarter-hour tick
     // a request and the extraction run a publisher's worth of page fetches.
     expect(rss.length).toBeLessThanOrEqual(16);

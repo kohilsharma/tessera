@@ -8,7 +8,7 @@ import StudentDashboard from "./StudentDashboard";
 import { jsonResponse, listEnvelope, renderWithProviders } from "../test/renderWithProviders";
 
 // The dashboards' first test file. jsdom does no layout and no cascade, so what
-// the Bureau rollout (#36) did to these pages is a browser check, not a test —
+// the visual treatment of these pages is a browser check, not a test —
 // what is testable is the content contract the registers now carry: the rows
 // each role's list, and the refusal a role that isn't yours gets.
 

@@ -62,7 +62,7 @@ const SEED_RSS_FEEDS: { name: string; endpoint: string; feedProvidesFullText: bo
     feedProvidesFullText: false,
   },
   { name: "TechCrunch (RSS)", endpoint: "https://techcrunch.com/feed/", feedProvidesFullText: false },
-  // Chapter 03 of docs/plans/: clustering needs two distinct publishers on the same
+  // Chapter 03 of docs/archive/course/plans/: clustering needs two distinct publishers on the same
   // event, and chapter 06's coverage-balance ranking needs a leaning spread — the
   // ten feeds above cover left, lean-left and centre only, so the additions are big
   // outlets across the spectrum, several of them deliberately right-wing to balance

@@ -211,11 +211,11 @@ export function TimelineChart({
                 />
                 <Tooltip
                   content={<TimelineTooltip granularity={granularity} />}
-                  cursor={{ fill: "var(--bench-stock)" }}
+                  cursor={{ fill: "var(--paper2)" }}
                   isAnimationActive={false}
                 />
                 {marks.map((at) => (
-                  <ReferenceLine key={at} x={at} stroke="var(--registered-overlap)" strokeDasharray="3 4" />
+                  <ReferenceLine key={at} x={at} stroke="var(--imply)" strokeDasharray="3 4" />
                 ))}
                 <Bar
                   dataKey="count"
@@ -228,7 +228,7 @@ export function TimelineChart({
                   {data.map(({ periodStart }) => (
                     <Cell
                       key={periodStart}
-                      fill={periodStart === selected ? "var(--bureau-ink)" : "var(--proof-blue)"}
+                      fill={periodStart === selected ? "var(--ink)" : "var(--left)"}
                       stroke={periodStart === focused ? "var(--focus)" : undefined}
                       strokeWidth={periodStart === focused ? 2 : undefined}
                     />

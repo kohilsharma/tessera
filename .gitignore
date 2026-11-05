@@ -23,8 +23,16 @@ coverage/
 .scratch/
 *.local
 
-# Stale Python venv (project is Node — see ADR-0005)
-backend/.venv/
+# Python (server/, stage 01)
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Next.js (web/, stage 01)
+.next/
+next-env.d.ts
 
 # Local disk storage for uploaded Brief cover images (ADR-0015)
 backend/uploads/
@@ -42,7 +50,6 @@ Thumbs.db
 
 # Agent tool state (regenerated on activation)
 .serena/
-.hallmark/
 
 # TS incremental build cache
 *.tsbuildinfo
@@ -53,7 +60,7 @@ agent/
 # Design-exploration screenshots (kept locally, not in history)
 shots/
 
-semantic-review/
+# Cover uploads written with the repo root as cwd (UPLOADS_DIR defaults to cwd/uploads)
 uploads/
 
 # --- Kept locally, out of the published repo -------------------------------
