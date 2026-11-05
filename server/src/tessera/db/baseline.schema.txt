@@ -1,0 +1,628 @@
+column analysis_claims.claimType character varying not null
+column analysis_claims.createdAt timestamp with time zone not null default now()
+column analysis_claims.displayOrder integer not null
+column analysis_claims.generationRunId uuid not null
+column analysis_claims.id uuid not null default gen_random_uuid()
+column analysis_claims.text text not null
+column articles.analysisText text
+column articles.analysisTextMode character varying not null
+column articles.createdAt timestamp with time zone not null default now()
+column articles.discoveredByConnectorId uuid
+column articles.embedding vector(1024)
+column articles.extractionAttemptedAt timestamp with time zone
+column articles.id uuid not null default gen_random_uuid()
+column articles.ingestionRunId uuid
+column articles.publishedAt timestamp with time zone not null
+column articles.publisherId uuid not null
+column articles.searchVector tsvector generated as (setweight(to_tsvector('english'::regconfig, (title)::text), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE("analysisText", ''::text)), 'B'::"char"))
+column articles.storyAssignmentScore double precision
+column articles.storyAssignmentStatus character varying
+column articles.storyId uuid
+column articles.title character varying not null
+column articles.tone double precision
+column articles.url character varying not null
+column claim_evidence.articleId uuid not null
+column claim_evidence.claimId uuid not null
+column claim_evidence.evidenceId character varying not null
+column claim_evidence.relationship character varying
+column clustering_runs.assigned integer not null default 0
+column clustering_runs.completedAt timestamp with time zone
+column clustering_runs.considered integer not null default 0
+column clustering_runs.embedded integer not null default 0
+column clustering_runs.errorSummary text
+column clustering_runs.heldForReview integer not null default 0
+column clustering_runs.id uuid not null default gen_random_uuid()
+column clustering_runs.seeded integer not null default 0
+column clustering_runs.startedAt timestamp with time zone not null
+column clustering_runs.status character varying not null
+column clustering_runs.storiesCreated integer not null default 0
+column clustering_runs.unclustered integer not null default 0
+column entities.canonicalName text not null
+column entities.featureId character varying
+column entities.id uuid not null default gen_random_uuid()
+column entities.kind character varying not null
+column entities.normalizedName text not null
+column entities.ticker character varying
+column entity_aliases.createdAt timestamp with time zone not null default now()
+column entity_aliases.featureKey text not null default ''::text
+column entity_aliases.kind character varying not null
+column entity_aliases.normalizedName text not null
+column entity_aliases.targetNormalizedName text not null
+column entity_edges.articleId uuid not null
+column entity_edges.entityAId uuid not null
+column entity_edges.entityBId uuid not null
+column entity_edges.id uuid not null default gen_random_uuid()
+column entity_merge_proposals.id uuid not null default gen_random_uuid()
+column entity_merge_proposals.mergedArticleCount integer not null
+column entity_merge_proposals.mergedEntityId uuid not null
+column entity_merge_proposals.similarity real not null
+column entity_merge_proposals.survivorArticleCount integer not null
+column entity_merge_proposals.survivorEntityId uuid not null
+column entity_merge_refusals.featureKey text not null default ''::text
+column entity_merge_refusals.kind character varying not null
+column entity_merge_refusals.normalizedNameA text not null
+column entity_merge_refusals.normalizedNameB text not null
+column entity_merge_refusals.refusedAt timestamp with time zone not null default now()
+column entity_merge_refusals.refusedByUserId uuid
+column entity_resolution_runs.annotationsRead integer not null default 0
+column entity_resolution_runs.articlesRead integer not null default 0
+column entity_resolution_runs.belowFloor integer not null default 0
+column entity_resolution_runs.completedAt timestamp with time zone
+column entity_resolution_runs.considered integer not null default 0
+column entity_resolution_runs.demoted integer not null default 0
+column entity_resolution_runs.edgesBuilt integer not null default 0
+column entity_resolution_runs.errorSummary text
+column entity_resolution_runs.id uuid not null default gen_random_uuid()
+column entity_resolution_runs.merged integer not null default 0
+column entity_resolution_runs.promoted integer not null default 0
+column entity_resolution_runs.proposed integer not null default 0
+column entity_resolution_runs.startedAt timestamp with time zone not null
+column entity_resolution_runs.status character varying not null
+column evidence_set_articles.analysisTextModeSnapshot character varying
+column evidence_set_articles.articleContentHash character varying not null
+column evidence_set_articles.articleId uuid not null
+column evidence_set_articles.evidenceId character varying not null
+column evidence_set_articles.evidenceSetId uuid not null
+column evidence_set_articles.includedExcerptSnapshot text not null
+column evidence_set_articles.publishedAtSnapshot timestamp with time zone
+column evidence_set_articles.publisherDomainSnapshot character varying
+column evidence_set_articles.publisherIdSnapshot uuid
+column evidence_set_articles.publisherNameSnapshot character varying
+column evidence_set_articles.selectionReason character varying not null
+column evidence_set_articles.sourceRank integer not null
+column evidence_set_articles.titleSnapshot character varying
+column evidence_set_articles.urlSnapshot character varying
+column evidence_sets.articleCount integer not null
+column evidence_sets.contentHash character varying not null
+column evidence_sets.createdAt timestamp with time zone not null default now()
+column evidence_sets.dataMode character varying
+column evidence_sets.distinctPublisherCount integer not null
+column evidence_sets.id uuid not null default gen_random_uuid()
+column evidence_sets.storyId uuid
+column flashcard_citations.articleId uuid not null
+column flashcard_citations.evidenceId character varying not null
+column flashcard_citations.flashcardId uuid not null
+column flashcard_generation_cache.contentHash character varying not null
+column flashcard_generation_cache.createdAt timestamp with time zone not null default now()
+column flashcard_generation_cache.response text not null
+column flashcard_question_cache.contentHash character varying not null
+column flashcard_question_cache.createdAt timestamp with time zone not null default now()
+column flashcard_question_cache.question text not null
+column flashcard_reviews.dueAt timestamp with time zone not null
+column flashcard_reviews.easeFactor double precision not null
+column flashcard_reviews.flashcardId uuid not null
+column flashcard_reviews.grade smallint not null
+column flashcard_reviews.id uuid not null default gen_random_uuid()
+column flashcard_reviews.intervalDays integer not null
+column flashcard_reviews.ownerId uuid not null
+column flashcard_reviews.repetitions integer not null
+column flashcard_reviews.reviewedAt timestamp with time zone not null
+column flashcards.answer text not null default ''::text
+column flashcards.claimId uuid
+column flashcards.createdAt timestamp with time zone not null default now()
+column flashcards.dueAt timestamp with time zone not null default now()
+column flashcards.easeFactor double precision not null default 2.5
+column flashcards.evidenceSetId uuid
+column flashcards.generationRunId uuid
+column flashcards.id uuid not null default gen_random_uuid()
+column flashcards.intervalDays integer not null default 0
+column flashcards.lastReviewedAt timestamp with time zone
+column flashcards.ownerId uuid not null
+column flashcards.question text not null
+column flashcards.repetitions integer not null default 0
+column generation_runs.completedAt timestamp with time zone not null
+column generation_runs.evidenceSetId uuid not null
+column generation_runs.failureCode character varying
+column generation_runs.failureMessage text
+column generation_runs.id uuid not null default gen_random_uuid()
+column generation_runs.lens character varying not null
+column generation_runs.model character varying not null
+column generation_runs.promptVersion character varying not null
+column generation_runs.provider character varying not null
+column generation_runs.rawResponse text
+column generation_runs.startedAt timestamp with time zone not null
+column generation_runs.status character varying not null
+column generation_runs.storyId uuid not null
+column generation_runs.triggeredByUserId uuid
+column generation_runs.validationResult jsonb
+column gkg_annotations.articleId uuid not null
+column gkg_annotations.charOffset integer not null
+column gkg_annotations.id uuid not null default gen_random_uuid()
+column gkg_annotations.kind character varying not null
+column gkg_annotations.locationDetail jsonb
+column gkg_annotations.surfaceName text not null
+column ingestion_connectors.createdAt timestamp with time zone not null default now()
+column ingestion_connectors.enabled boolean not null default true
+column ingestion_connectors.endpoint character varying not null
+column ingestion_connectors.feedProvidesFullText boolean
+column ingestion_connectors.id uuid not null default gen_random_uuid()
+column ingestion_connectors.kind character varying not null
+column ingestion_connectors.name character varying not null
+column ingestion_run_enrichments.articleId uuid not null
+column ingestion_run_enrichments.runId uuid not null
+column ingestion_runs.completedAt timestamp with time zone
+column ingestion_runs.connectorId uuid
+column ingestion_runs.connectorName character varying
+column ingestion_runs.cursor character varying
+column ingestion_runs.discovered integer not null default 0
+column ingestion_runs.duplicate integer not null default 0
+column ingestion_runs.enriched integer not null default 0
+column ingestion_runs.errorSummary text
+column ingestion_runs.failed integer not null default 0
+column ingestion_runs.id uuid not null default gen_random_uuid()
+column ingestion_runs.inserted integer not null default 0
+column ingestion_runs.rejectedByPolicy integer not null default 0
+column ingestion_runs.startedAt timestamp with time zone not null
+column ingestion_runs.status character varying not null
+column intelligence_briefs.articleCapacityLimit integer not null default 20
+column intelligence_briefs.category character varying not null
+column intelligence_briefs.coverImageKey character varying
+column intelligence_briefs.createdAt timestamp with time zone not null default now()
+column intelligence_briefs.generationRunId uuid
+column intelligence_briefs.id uuid not null default gen_random_uuid()
+column intelligence_briefs.note text
+column intelligence_briefs.ownerId uuid not null
+column intelligence_briefs.storyId uuid not null
+column intelligence_briefs.title character varying not null
+column intelligence_briefs.updatedAt timestamp with time zone not null default now()
+column prompt_templates.createdAt timestamp with time zone not null default now()
+column prompt_templates.createdByUserId uuid
+column prompt_templates.id uuid not null default gen_random_uuid()
+column prompt_templates.isCurrent boolean not null default false
+column prompt_templates.params jsonb not null
+column prompt_templates.version character varying not null
+column publishers.createdAt timestamp with time zone not null default now()
+column publishers.domain character varying not null
+column publishers.id uuid not null default gen_random_uuid()
+column publishers.leaning character varying
+column publishers.leaningSource character varying
+column publishers.name character varying not null
+column publishers.termsClass character varying not null default 'licensed'::character varying
+column rejected_story_assignments.articleId uuid not null
+column rejected_story_assignments.rejectedAt timestamp with time zone not null default now()
+column rejected_story_assignments.rejectedByUserId uuid
+column rejected_story_assignments.storyId uuid not null
+column stories.category character varying not null
+column stories.clusteringRunId uuid
+column stories.createdAt timestamp with time zone not null default now()
+column stories.embedding vector(1024)
+column stories.firstSeenAt timestamp with time zone not null
+column stories.id uuid not null default gen_random_uuid()
+column stories.lastSeenAt timestamp with time zone not null
+column stories.lastUpdatedAt timestamp with time zone not null default now()
+column stories.searchVector tsvector generated as (setweight(to_tsvector('english'::regconfig, (title)::text), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'B'::"char"))
+column stories.slug character varying not null
+column stories.summary text
+column stories.title character varying not null
+column story_merge_records.articles jsonb not null
+column story_merge_records.briefIds uuid[] not null default '{}'::uuid[]
+column story_merge_records.createdAt timestamp with time zone not null default now()
+column story_merge_records.evidenceSetIds uuid[] not null default '{}'::uuid[]
+column story_merge_records.generationRunIds uuid[] not null default '{}'::uuid[]
+column story_merge_records.id uuid not null default gen_random_uuid()
+column story_merge_records.mergedStory jsonb not null
+column story_merge_records.mergedStoryId uuid not null
+column story_merge_records.rejectedAssignments jsonb not null
+column story_merge_records.survivorStoryId uuid not null
+column users.active boolean not null default true
+column users.colorMode character varying not null default 'system'::character varying
+column users.createdAt timestamp with time zone not null default now()
+column users.email character varying not null
+column users.id uuid not null default gen_random_uuid()
+column users.passwordHash character varying not null
+column users.role character varying not null
+column watchlist_items.createdAt timestamp with time zone not null default now()
+column watchlist_items.id uuid not null default gen_random_uuid()
+column watchlist_items.kind character varying not null
+column watchlist_items.ownerId uuid not null
+column watchlist_items.value character varying not null
+constraint analysis_claims analysis_claims_claimType_check CHECK ((("claimType")::text = ANY ((ARRAY['consensus'::character varying, 'source_specific'::character varying, 'contradiction'::character varying, 'student_context'::character varying, 'investor_implication'::character varying])::text[])))
+constraint analysis_claims analysis_claims_generationRunId_fkey FOREIGN KEY ("generationRunId") REFERENCES generation_runs(id) ON DELETE CASCADE
+constraint analysis_claims analysis_claims_pkey PRIMARY KEY (id)
+constraint articles CHK_articles_story_assignment_pairing CHECK ((("storyId" IS NULL) = ("storyAssignmentStatus" IS NULL)))
+constraint articles CHK_articles_story_assignment_status CHECK ((("storyAssignmentStatus" IS NULL) OR (("storyAssignmentStatus")::text = ANY ((ARRAY['auto_accepted'::character varying, 'pending_review'::character varying])::text[]))))
+constraint articles FK_articles_ingestion_run_set_null FOREIGN KEY ("ingestionRunId") REFERENCES ingestion_runs(id) ON DELETE SET NULL
+constraint articles articles_analysisTextMode_check CHECK ((("analysisTextMode")::text = ANY ((ARRAY['metadata_only'::character varying, 'feed_excerpt'::character varying, 'api_content'::character varying, 'licensed_full_text'::character varying, 'manual_fixture'::character varying])::text[])))
+constraint articles articles_discoveredByConnectorId_fkey FOREIGN KEY ("discoveredByConnectorId") REFERENCES ingestion_connectors(id) ON DELETE SET NULL
+constraint articles articles_pkey PRIMARY KEY (id)
+constraint articles articles_publisherId_fkey FOREIGN KEY ("publisherId") REFERENCES publishers(id)
+constraint articles articles_storyId_fkey FOREIGN KEY ("storyId") REFERENCES stories(id) ON DELETE CASCADE
+constraint articles articles_url_key UNIQUE (url)
+constraint claim_evidence claim_evidence_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint claim_evidence claim_evidence_claimId_fkey FOREIGN KEY ("claimId") REFERENCES analysis_claims(id) ON DELETE CASCADE
+constraint claim_evidence claim_evidence_pkey PRIMARY KEY ("claimId", "evidenceId")
+constraint claim_evidence claim_evidence_relationship_check CHECK (((relationship)::text = ANY ((ARRAY['supports'::character varying, 'contradicts'::character varying])::text[])))
+constraint clustering_runs clustering_runs_pkey PRIMARY KEY (id)
+constraint clustering_runs clustering_runs_status_check CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'succeeded'::character varying, 'failed'::character varying])::text[])))
+constraint entities CHK_entities_ticker CHECK (((ticker IS NULL) OR (((kind)::text = 'organization'::text) AND ((ticker)::text ~ '^[A-Z][A-Z0-9]{0,6}([.\-][A-Z]{1,3})?$'::text))))
+constraint entities entities_kind_check CHECK (((kind)::text = ANY ((ARRAY['person'::character varying, 'organization'::character varying, 'location'::character varying])::text[])))
+constraint entities entities_pkey PRIMARY KEY (id)
+constraint entity_aliases CHK_entity_aliases_not_self CHECK (("targetNormalizedName" <> "normalizedName"))
+constraint entity_aliases entity_aliases_kind_check CHECK (((kind)::text = ANY ((ARRAY['person'::character varying, 'organization'::character varying, 'location'::character varying])::text[])))
+constraint entity_aliases entity_aliases_pkey PRIMARY KEY (kind, "normalizedName", "featureKey")
+constraint entity_edges CHK_entity_edges_ordered CHECK (("entityAId" < "entityBId"))
+constraint entity_edges entity_edges_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint entity_edges entity_edges_entityAId_fkey FOREIGN KEY ("entityAId") REFERENCES entities(id) ON DELETE CASCADE
+constraint entity_edges entity_edges_entityBId_fkey FOREIGN KEY ("entityBId") REFERENCES entities(id) ON DELETE CASCADE
+constraint entity_edges entity_edges_pkey PRIMARY KEY (id)
+constraint entity_merge_proposals CHK_entity_merge_proposals_distinct CHECK (("survivorEntityId" <> "mergedEntityId"))
+constraint entity_merge_proposals entity_merge_proposals_mergedEntityId_fkey FOREIGN KEY ("mergedEntityId") REFERENCES entities(id) ON DELETE CASCADE
+constraint entity_merge_proposals entity_merge_proposals_pkey PRIMARY KEY (id)
+constraint entity_merge_proposals entity_merge_proposals_survivorEntityId_fkey FOREIGN KEY ("survivorEntityId") REFERENCES entities(id) ON DELETE CASCADE
+constraint entity_merge_refusals CHK_entity_merge_refusals_ordered CHECK (("normalizedNameA" < "normalizedNameB"))
+constraint entity_merge_refusals entity_merge_refusals_kind_check CHECK (((kind)::text = ANY ((ARRAY['person'::character varying, 'organization'::character varying, 'location'::character varying])::text[])))
+constraint entity_merge_refusals entity_merge_refusals_pkey PRIMARY KEY (kind, "featureKey", "normalizedNameA", "normalizedNameB")
+constraint entity_merge_refusals entity_merge_refusals_refusedByUserId_fkey FOREIGN KEY ("refusedByUserId") REFERENCES users(id) ON DELETE SET NULL
+constraint entity_resolution_runs entity_resolution_runs_pkey PRIMARY KEY (id)
+constraint entity_resolution_runs entity_resolution_runs_status_check CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'succeeded'::character varying, 'failed'::character varying])::text[])))
+constraint evidence_set_articles CHK_evidence_snapshot_all_or_none CHECK ((num_nonnulls("titleSnapshot", "urlSnapshot", "publishedAtSnapshot", "analysisTextModeSnapshot", "publisherIdSnapshot", "publisherNameSnapshot", "publisherDomainSnapshot") = ANY ((ARRAY[0, 7])::text[])))
+constraint evidence_set_articles evidence_set_articles_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint evidence_set_articles evidence_set_articles_evidenceSetId_evidenceId_key UNIQUE ("evidenceSetId", "evidenceId")
+constraint evidence_set_articles evidence_set_articles_evidenceSetId_fkey FOREIGN KEY ("evidenceSetId") REFERENCES evidence_sets(id) ON DELETE CASCADE
+constraint evidence_set_articles evidence_set_articles_pkey PRIMARY KEY ("evidenceSetId", "articleId")
+constraint evidence_set_articles evidence_set_articles_selectionReason_check CHECK ((("selectionReason")::text = ANY ((ARRAY['earliest_reporting'::character varying, 'latest_reporting'::character varying, 'centroid_rank'::character varying])::text[])))
+constraint evidence_sets CHK_evidence_sets_data_mode CHECK ((("dataMode")::text = ANY ((ARRAY['metadata_only'::character varying, 'feed_excerpt'::character varying, 'api_content'::character varying, 'licensed_full_text'::character varying, 'manual_fixture'::character varying])::text[])))
+constraint evidence_sets evidence_sets_pkey PRIMARY KEY (id)
+constraint evidence_sets evidence_sets_storyId_fkey FOREIGN KEY ("storyId") REFERENCES stories(id) ON DELETE CASCADE
+constraint flashcard_citations flashcard_citations_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint flashcard_citations flashcard_citations_flashcardId_fkey FOREIGN KEY ("flashcardId") REFERENCES flashcards(id) ON DELETE CASCADE
+constraint flashcard_citations flashcard_citations_pkey PRIMARY KEY ("flashcardId", "evidenceId")
+constraint flashcard_generation_cache flashcard_generation_cache_pkey PRIMARY KEY ("contentHash")
+constraint flashcard_question_cache flashcard_question_cache_pkey PRIMARY KEY ("contentHash")
+constraint flashcard_reviews CHK_flashcard_reviews_grade CHECK (((grade >= 0) AND (grade <= 5)))
+constraint flashcard_reviews CHK_flashcard_reviews_schedule CHECK (((repetitions >= 0) AND ("easeFactor" >= (1.3)::double precision) AND ("intervalDays" >= 0)))
+constraint flashcard_reviews flashcard_reviews_flashcardId_fkey FOREIGN KEY ("flashcardId") REFERENCES flashcards(id) ON DELETE CASCADE
+constraint flashcard_reviews flashcard_reviews_ownerId_fkey FOREIGN KEY ("ownerId") REFERENCES users(id) ON DELETE CASCADE
+constraint flashcard_reviews flashcard_reviews_pkey PRIMARY KEY (id)
+constraint flashcards CHK_flashcards_ease_factor CHECK (("easeFactor" >= (1.3)::double precision))
+constraint flashcards CHK_flashcards_interval CHECK ((("intervalDays" >= 0) AND (repetitions >= 0)))
+constraint flashcards flashcards_claimId_fkey FOREIGN KEY ("claimId") REFERENCES analysis_claims(id) ON DELETE CASCADE
+constraint flashcards flashcards_evidenceSetId_fkey FOREIGN KEY ("evidenceSetId") REFERENCES evidence_sets(id) ON DELETE CASCADE
+constraint flashcards flashcards_generationRunId_fkey FOREIGN KEY ("generationRunId") REFERENCES generation_runs(id) ON DELETE CASCADE
+constraint flashcards flashcards_ownerId_fkey FOREIGN KEY ("ownerId") REFERENCES users(id) ON DELETE CASCADE
+constraint flashcards flashcards_pkey PRIMARY KEY (id)
+constraint generation_runs CHK_generation_runs_failure_code CHECK ((("failureCode")::text = ANY ((ARRAY['provider_error'::character varying, 'unparseable_output'::character varying, 'schema_violation'::character varying, 'invalid_citations'::character varying, 'below_claim_floor'::character varying, 'content_changed'::character varying])::text[])))
+constraint generation_runs generation_runs_check CHECK ((((status)::text = 'failed'::text) = ("failureCode" IS NOT NULL)))
+constraint generation_runs generation_runs_evidenceSetId_fkey FOREIGN KEY ("evidenceSetId") REFERENCES evidence_sets(id) ON DELETE CASCADE
+constraint generation_runs generation_runs_lens_check CHECK (((lens)::text = ANY ((ARRAY['student_context'::character varying, 'investor_implication'::character varying])::text[])))
+constraint generation_runs generation_runs_pkey PRIMARY KEY (id)
+constraint generation_runs generation_runs_status_check CHECK (((status)::text = ANY ((ARRAY['completed'::character varying, 'failed'::character varying])::text[])))
+constraint generation_runs generation_runs_storyId_fkey FOREIGN KEY ("storyId") REFERENCES stories(id) ON DELETE CASCADE
+constraint generation_runs generation_runs_triggeredByUserId_fkey FOREIGN KEY ("triggeredByUserId") REFERENCES users(id) ON DELETE SET NULL
+constraint gkg_annotations gkg_annotations_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint gkg_annotations gkg_annotations_charOffset_check CHECK (("charOffset" >= 0))
+constraint gkg_annotations gkg_annotations_kind_check CHECK (((kind)::text = ANY ((ARRAY['person'::character varying, 'organization'::character varying, 'location'::character varying, 'theme'::character varying])::text[])))
+constraint gkg_annotations gkg_annotations_pkey PRIMARY KEY (id)
+constraint ingestion_connectors ingestion_connectors_kind_check CHECK (((kind)::text = ANY ((ARRAY['gdelt_gkg'::character varying, 'gdelt_doc'::character varying, 'rss'::character varying, 'readability'::character varying])::text[])))
+constraint ingestion_connectors ingestion_connectors_name_key UNIQUE (name)
+constraint ingestion_connectors ingestion_connectors_pkey PRIMARY KEY (id)
+constraint ingestion_run_enrichments ingestion_run_enrichments_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint ingestion_run_enrichments ingestion_run_enrichments_pkey PRIMARY KEY ("runId", "articleId")
+constraint ingestion_run_enrichments ingestion_run_enrichments_runId_fkey FOREIGN KEY ("runId") REFERENCES ingestion_runs(id) ON DELETE CASCADE
+constraint ingestion_runs FK_ingestion_runs_connector_set_null FOREIGN KEY ("connectorId") REFERENCES ingestion_connectors(id) ON DELETE SET NULL
+constraint ingestion_runs ingestion_runs_pkey PRIMARY KEY (id)
+constraint ingestion_runs ingestion_runs_status_check CHECK (((status)::text = ANY ((ARRAY['running'::character varying, 'succeeded'::character varying, 'failed'::character varying])::text[])))
+constraint intelligence_briefs intelligence_briefs_articleCapacityLimit_check CHECK (("articleCapacityLimit" > 0))
+constraint intelligence_briefs intelligence_briefs_category_check CHECK (((category)::text = ANY ((ARRAY['politics'::character varying, 'business'::character varying, 'technology'::character varying, 'science'::character varying, 'health'::character varying, 'world'::character varying, 'sports'::character varying, 'entertainment'::character varying])::text[])))
+constraint intelligence_briefs intelligence_briefs_generationRunId_fkey FOREIGN KEY ("generationRunId") REFERENCES generation_runs(id) ON DELETE SET NULL
+constraint intelligence_briefs intelligence_briefs_ownerId_fkey FOREIGN KEY ("ownerId") REFERENCES users(id) ON DELETE CASCADE
+constraint intelligence_briefs intelligence_briefs_pkey PRIMARY KEY (id)
+constraint intelligence_briefs intelligence_briefs_storyId_fkey FOREIGN KEY ("storyId") REFERENCES stories(id) ON DELETE CASCADE
+constraint intelligence_briefs intelligence_briefs_title_check CHECK ((char_length(TRIM(BOTH FROM title)) > 0))
+constraint prompt_templates prompt_templates_createdByUserId_fkey FOREIGN KEY ("createdByUserId") REFERENCES users(id) ON DELETE SET NULL
+constraint prompt_templates prompt_templates_pkey PRIMARY KEY (id)
+constraint prompt_templates prompt_templates_version_key UNIQUE (version)
+constraint publishers publishers_domain_key UNIQUE (domain)
+constraint publishers publishers_leaning_check CHECK (((leaning IS NULL) OR ((leaning)::text = ANY ((ARRAY['left'::character varying, 'lean_left'::character varying, 'center'::character varying, 'lean_right'::character varying, 'right'::character varying])::text[]))))
+constraint publishers publishers_leaning_source_check CHECK ((("leaningSource" IS NULL) OR (("leaningSource")::text = 'allsides'::text)))
+constraint publishers publishers_leaning_sourced_check CHECK (((leaning IS NULL) = ("leaningSource" IS NULL)))
+constraint publishers publishers_pkey PRIMARY KEY (id)
+constraint publishers publishers_termsClass_check CHECK ((("termsClass")::text = ANY ((ARRAY['open_metadata'::character varying, 'syndicated_excerpt'::character varying, 'internal_only'::character varying, 'licensed'::character varying])::text[])))
+constraint rejected_story_assignments rejected_story_assignments_articleId_fkey FOREIGN KEY ("articleId") REFERENCES articles(id) ON DELETE CASCADE
+constraint rejected_story_assignments rejected_story_assignments_pkey PRIMARY KEY ("articleId", "storyId")
+constraint rejected_story_assignments rejected_story_assignments_rejectedByUserId_fkey FOREIGN KEY ("rejectedByUserId") REFERENCES users(id) ON DELETE SET NULL
+constraint rejected_story_assignments rejected_story_assignments_storyId_fkey FOREIGN KEY ("storyId") REFERENCES stories(id) ON DELETE CASCADE
+constraint stories stories_category_check CHECK (((category)::text = ANY ((ARRAY['politics'::character varying, 'business'::character varying, 'technology'::character varying, 'science'::character varying, 'health'::character varying, 'world'::character varying, 'sports'::character varying, 'entertainment'::character varying])::text[])))
+constraint stories stories_clusteringRunId_fkey FOREIGN KEY ("clusteringRunId") REFERENCES clustering_runs(id) ON DELETE SET NULL
+constraint stories stories_pkey PRIMARY KEY (id)
+constraint stories stories_slug_key UNIQUE (slug)
+constraint story_merge_records story_merge_records_pkey PRIMARY KEY (id)
+constraint story_merge_records story_merge_records_survivorStoryId_fkey FOREIGN KEY ("survivorStoryId") REFERENCES stories(id) ON DELETE CASCADE
+constraint trigger analysis_claims.analysis_claims_generationRunId_fkey on analysis_claims type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger analysis_claims.analysis_claims_generationRunId_fkey on analysis_claims type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger analysis_claims.analysis_claims_generationRunId_fkey on generation_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger analysis_claims.analysis_claims_generationRunId_fkey on generation_runs type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger articles.FK_articles_ingestion_run_set_null on articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger articles.FK_articles_ingestion_run_set_null on articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger articles.FK_articles_ingestion_run_set_null on ingestion_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger articles.FK_articles_ingestion_run_set_null on ingestion_runs type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger articles.articles_discoveredByConnectorId_fkey on articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger articles.articles_discoveredByConnectorId_fkey on articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger articles.articles_discoveredByConnectorId_fkey on ingestion_connectors type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger articles.articles_discoveredByConnectorId_fkey on ingestion_connectors type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger articles.articles_publisherId_fkey on articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger articles.articles_publisherId_fkey on articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger articles.articles_publisherId_fkey on publishers type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger articles.articles_publisherId_fkey on publishers type=9 function=RI_FKey_noaction_del enabled=O
+constraint trigger articles.articles_storyId_fkey on articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger articles.articles_storyId_fkey on articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger articles.articles_storyId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger articles.articles_storyId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger claim_evidence.claim_evidence_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger claim_evidence.claim_evidence_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger claim_evidence.claim_evidence_articleId_fkey on claim_evidence type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger claim_evidence.claim_evidence_articleId_fkey on claim_evidence type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger claim_evidence.claim_evidence_claimId_fkey on analysis_claims type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger claim_evidence.claim_evidence_claimId_fkey on analysis_claims type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger claim_evidence.claim_evidence_claimId_fkey on claim_evidence type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger claim_evidence.claim_evidence_claimId_fkey on claim_evidence type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_edges.entity_edges_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_edges.entity_edges_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger entity_edges.entity_edges_articleId_fkey on entity_edges type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_edges.entity_edges_articleId_fkey on entity_edges type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_edges.entity_edges_entityAId_fkey on entities type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_edges.entity_edges_entityAId_fkey on entities type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger entity_edges.entity_edges_entityAId_fkey on entity_edges type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_edges.entity_edges_entityAId_fkey on entity_edges type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_edges.entity_edges_entityBId_fkey on entities type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_edges.entity_edges_entityBId_fkey on entities type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger entity_edges.entity_edges_entityBId_fkey on entity_edges type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_edges.entity_edges_entityBId_fkey on entity_edges type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_mergedEntityId_fkey on entities type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_mergedEntityId_fkey on entities type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_mergedEntityId_fkey on entity_merge_proposals type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_mergedEntityId_fkey on entity_merge_proposals type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_survivorEntityId_fkey on entities type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_survivorEntityId_fkey on entities type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_survivorEntityId_fkey on entity_merge_proposals type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_merge_proposals.entity_merge_proposals_survivorEntityId_fkey on entity_merge_proposals type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_merge_refusals.entity_merge_refusals_refusedByUserId_fkey on entity_merge_refusals type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger entity_merge_refusals.entity_merge_refusals_refusedByUserId_fkey on entity_merge_refusals type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger entity_merge_refusals.entity_merge_refusals_refusedByUserId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger entity_merge_refusals.entity_merge_refusals_refusedByUserId_fkey on users type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_articleId_fkey on evidence_set_articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_articleId_fkey on evidence_set_articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_evidenceSetId_fkey on evidence_set_articles type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_evidenceSetId_fkey on evidence_set_articles type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_evidenceSetId_fkey on evidence_sets type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger evidence_set_articles.evidence_set_articles_evidenceSetId_fkey on evidence_sets type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger evidence_sets.evidence_sets_storyId_fkey on evidence_sets type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger evidence_sets.evidence_sets_storyId_fkey on evidence_sets type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger evidence_sets.evidence_sets_storyId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger evidence_sets.evidence_sets_storyId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcard_citations.flashcard_citations_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcard_citations.flashcard_citations_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcard_citations.flashcard_citations_articleId_fkey on flashcard_citations type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcard_citations.flashcard_citations_articleId_fkey on flashcard_citations type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcard_citations.flashcard_citations_flashcardId_fkey on flashcard_citations type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcard_citations.flashcard_citations_flashcardId_fkey on flashcard_citations type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcard_citations.flashcard_citations_flashcardId_fkey on flashcards type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcard_citations.flashcard_citations_flashcardId_fkey on flashcards type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_flashcardId_fkey on flashcard_reviews type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_flashcardId_fkey on flashcard_reviews type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_flashcardId_fkey on flashcards type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_flashcardId_fkey on flashcards type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_ownerId_fkey on flashcard_reviews type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_ownerId_fkey on flashcard_reviews type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_ownerId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcard_reviews.flashcard_reviews_ownerId_fkey on users type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcards.flashcards_claimId_fkey on analysis_claims type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcards.flashcards_claimId_fkey on analysis_claims type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcards.flashcards_claimId_fkey on flashcards type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcards.flashcards_claimId_fkey on flashcards type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcards.flashcards_evidenceSetId_fkey on evidence_sets type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcards.flashcards_evidenceSetId_fkey on evidence_sets type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcards.flashcards_evidenceSetId_fkey on flashcards type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcards.flashcards_evidenceSetId_fkey on flashcards type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcards.flashcards_generationRunId_fkey on flashcards type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcards.flashcards_generationRunId_fkey on flashcards type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcards.flashcards_generationRunId_fkey on generation_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcards.flashcards_generationRunId_fkey on generation_runs type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger flashcards.flashcards_ownerId_fkey on flashcards type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger flashcards.flashcards_ownerId_fkey on flashcards type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger flashcards.flashcards_ownerId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger flashcards.flashcards_ownerId_fkey on users type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger generation_runs.generation_runs_evidenceSetId_fkey on evidence_sets type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger generation_runs.generation_runs_evidenceSetId_fkey on evidence_sets type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger generation_runs.generation_runs_evidenceSetId_fkey on generation_runs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger generation_runs.generation_runs_evidenceSetId_fkey on generation_runs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger generation_runs.generation_runs_storyId_fkey on generation_runs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger generation_runs.generation_runs_storyId_fkey on generation_runs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger generation_runs.generation_runs_storyId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger generation_runs.generation_runs_storyId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger generation_runs.generation_runs_triggeredByUserId_fkey on generation_runs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger generation_runs.generation_runs_triggeredByUserId_fkey on generation_runs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger generation_runs.generation_runs_triggeredByUserId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger generation_runs.generation_runs_triggeredByUserId_fkey on users type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger gkg_annotations.gkg_annotations_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger gkg_annotations.gkg_annotations_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger gkg_annotations.gkg_annotations_articleId_fkey on gkg_annotations type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger gkg_annotations.gkg_annotations_articleId_fkey on gkg_annotations type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_articleId_fkey on ingestion_run_enrichments type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_articleId_fkey on ingestion_run_enrichments type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_runId_fkey on ingestion_run_enrichments type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_runId_fkey on ingestion_run_enrichments type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_runId_fkey on ingestion_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger ingestion_run_enrichments.ingestion_run_enrichments_runId_fkey on ingestion_runs type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger ingestion_runs.FK_ingestion_runs_connector_set_null on ingestion_connectors type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger ingestion_runs.FK_ingestion_runs_connector_set_null on ingestion_connectors type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger ingestion_runs.FK_ingestion_runs_connector_set_null on ingestion_runs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger ingestion_runs.FK_ingestion_runs_connector_set_null on ingestion_runs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_generationRunId_fkey on generation_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_generationRunId_fkey on generation_runs type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_generationRunId_fkey on intelligence_briefs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_generationRunId_fkey on intelligence_briefs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_ownerId_fkey on intelligence_briefs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_ownerId_fkey on intelligence_briefs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_ownerId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_ownerId_fkey on users type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_storyId_fkey on intelligence_briefs type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_storyId_fkey on intelligence_briefs type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_storyId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger intelligence_briefs.intelligence_briefs_storyId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger prompt_templates.prompt_templates_createdByUserId_fkey on prompt_templates type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger prompt_templates.prompt_templates_createdByUserId_fkey on prompt_templates type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger prompt_templates.prompt_templates_createdByUserId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger prompt_templates.prompt_templates_createdByUserId_fkey on users type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_articleId_fkey on articles type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_articleId_fkey on articles type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_articleId_fkey on rejected_story_assignments type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_articleId_fkey on rejected_story_assignments type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_rejectedByUserId_fkey on rejected_story_assignments type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_rejectedByUserId_fkey on rejected_story_assignments type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_rejectedByUserId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_rejectedByUserId_fkey on users type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_storyId_fkey on rejected_story_assignments type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_storyId_fkey on rejected_story_assignments type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_storyId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger rejected_story_assignments.rejected_story_assignments_storyId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger stories.stories_clusteringRunId_fkey on clustering_runs type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger stories.stories_clusteringRunId_fkey on clustering_runs type=9 function=RI_FKey_setnull_del enabled=O
+constraint trigger stories.stories_clusteringRunId_fkey on stories type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger stories.stories_clusteringRunId_fkey on stories type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger story_merge_records.story_merge_records_survivorStoryId_fkey on stories type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger story_merge_records.story_merge_records_survivorStoryId_fkey on stories type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger story_merge_records.story_merge_records_survivorStoryId_fkey on story_merge_records type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger story_merge_records.story_merge_records_survivorStoryId_fkey on story_merge_records type=5 function=RI_FKey_check_ins enabled=O
+constraint trigger watchlist_items.watchlist_items_ownerId_fkey on users type=17 function=RI_FKey_noaction_upd enabled=O
+constraint trigger watchlist_items.watchlist_items_ownerId_fkey on users type=9 function=RI_FKey_cascade_del enabled=O
+constraint trigger watchlist_items.watchlist_items_ownerId_fkey on watchlist_items type=17 function=RI_FKey_check_upd enabled=O
+constraint trigger watchlist_items.watchlist_items_ownerId_fkey on watchlist_items type=5 function=RI_FKey_check_ins enabled=O
+constraint users users_colorMode_check CHECK ((("colorMode")::text = ANY ((ARRAY['system'::character varying, 'light'::character varying, 'dark'::character varying])::text[])))
+constraint users users_email_key UNIQUE (email)
+constraint users users_pkey PRIMARY KEY (id)
+constraint users users_role_check CHECK (((role)::text = ANY ((ARRAY['student'::character varying, 'investor'::character varying, 'admin'::character varying])::text[])))
+constraint watchlist_items UQ_watchlist_owner_kind_value UNIQUE ("ownerId", kind, value)
+constraint watchlist_items watchlist_items_kind_check CHECK (((kind)::text = ANY ((ARRAY['sector'::character varying, 'ticker'::character varying])::text[])))
+constraint watchlist_items watchlist_items_ownerId_fkey FOREIGN KEY ("ownerId") REFERENCES users(id) ON DELETE CASCADE
+constraint watchlist_items watchlist_items_pkey PRIMARY KEY (id)
+extension pg_trgm 1.6
+extension plpgsql 1.0
+extension uuid-ossp 1.1
+extension vector 0.8.6
+index analysis_claims IDX_analysis_claims_run valid=true CREATE INDEX "IDX_analysis_claims_run" ON public.analysis_claims USING btree ("generationRunId", "displayOrder")
+index analysis_claims analysis_claims_pkey valid=true CREATE UNIQUE INDEX analysis_claims_pkey ON public.analysis_claims USING btree (id)
+index articles IDX_articles_clustering_candidates valid=true CREATE INDEX "IDX_articles_clustering_candidates" ON public.articles USING btree ("analysisTextMode", "storyId")
+index articles IDX_articles_embedding_hnsw valid=true CREATE INDEX "IDX_articles_embedding_hnsw" ON public.articles USING hnsw (embedding vector_cosine_ops)
+index articles IDX_articles_extraction_candidates valid=true CREATE INDEX "IDX_articles_extraction_candidates" ON public.articles USING btree ("createdAt") WHERE (("extractionAttemptedAt" IS NULL) AND (("analysisTextMode")::text = 'feed_excerpt'::text))
+index articles IDX_articles_pending_review valid=true CREATE INDEX "IDX_articles_pending_review" ON public.articles USING btree ("storyAssignmentScore" DESC) WHERE (("storyAssignmentStatus")::text = 'pending_review'::text)
+index articles IDX_articles_publishedAt valid=true CREATE INDEX "IDX_articles_publishedAt" ON public.articles USING btree ("publishedAt")
+index articles IDX_articles_publisher_publishedAt valid=true CREATE INDEX "IDX_articles_publisher_publishedAt" ON public.articles USING btree ("publisherId", "publishedAt")
+index articles IDX_articles_searchVector valid=true CREATE INDEX "IDX_articles_searchVector" ON public.articles USING gin ("searchVector")
+index articles IDX_articles_storyId valid=true CREATE INDEX "IDX_articles_storyId" ON public.articles USING btree ("storyId")
+index articles articles_pkey valid=true CREATE UNIQUE INDEX articles_pkey ON public.articles USING btree (id)
+index articles articles_url_key valid=true CREATE UNIQUE INDEX articles_url_key ON public.articles USING btree (url)
+index claim_evidence claim_evidence_pkey valid=true CREATE UNIQUE INDEX claim_evidence_pkey ON public.claim_evidence USING btree ("claimId", "evidenceId")
+index clustering_runs IDX_clustering_runs_startedAt valid=true CREATE INDEX "IDX_clustering_runs_startedAt" ON public.clustering_runs USING btree ("startedAt" DESC)
+index clustering_runs clustering_runs_pkey valid=true CREATE UNIQUE INDEX clustering_runs_pkey ON public.clustering_runs USING btree (id)
+index entities UQ_entities_identity valid=true CREATE UNIQUE INDEX "UQ_entities_identity" ON public.entities USING btree (kind, "normalizedName", COALESCE("featureId", ''::character varying))
+index entities entities_pkey valid=true CREATE UNIQUE INDEX entities_pkey ON public.entities USING btree (id)
+index entity_aliases IDX_entity_aliases_target valid=true CREATE INDEX "IDX_entity_aliases_target" ON public.entity_aliases USING btree (kind, "featureKey", "targetNormalizedName")
+index entity_aliases entity_aliases_pkey valid=true CREATE UNIQUE INDEX entity_aliases_pkey ON public.entity_aliases USING btree (kind, "normalizedName", "featureKey")
+index entity_edges IDX_entity_edges_articleId valid=true CREATE INDEX "IDX_entity_edges_articleId" ON public.entity_edges USING btree ("articleId")
+index entity_edges IDX_entity_edges_entityBId valid=true CREATE INDEX "IDX_entity_edges_entityBId" ON public.entity_edges USING btree ("entityBId")
+index entity_edges UQ_entity_edges_citation valid=true CREATE UNIQUE INDEX "UQ_entity_edges_citation" ON public.entity_edges USING btree ("entityAId", "entityBId", "articleId")
+index entity_edges entity_edges_pkey valid=true CREATE UNIQUE INDEX entity_edges_pkey ON public.entity_edges USING btree (id)
+index entity_merge_proposals IDX_entity_merge_proposals_mergedEntityId valid=true CREATE INDEX "IDX_entity_merge_proposals_mergedEntityId" ON public.entity_merge_proposals USING btree ("mergedEntityId")
+index entity_merge_proposals UQ_entity_merge_proposals_pair valid=true CREATE UNIQUE INDEX "UQ_entity_merge_proposals_pair" ON public.entity_merge_proposals USING btree ("survivorEntityId", "mergedEntityId")
+index entity_merge_proposals entity_merge_proposals_pkey valid=true CREATE UNIQUE INDEX entity_merge_proposals_pkey ON public.entity_merge_proposals USING btree (id)
+index entity_merge_refusals IDX_entity_merge_refusals_refusedByUserId valid=true CREATE INDEX "IDX_entity_merge_refusals_refusedByUserId" ON public.entity_merge_refusals USING btree ("refusedByUserId")
+index entity_merge_refusals entity_merge_refusals_pkey valid=true CREATE UNIQUE INDEX entity_merge_refusals_pkey ON public.entity_merge_refusals USING btree (kind, "featureKey", "normalizedNameA", "normalizedNameB")
+index entity_resolution_runs IDX_entity_resolution_runs_startedAt valid=true CREATE INDEX "IDX_entity_resolution_runs_startedAt" ON public.entity_resolution_runs USING btree ("startedAt" DESC)
+index entity_resolution_runs entity_resolution_runs_pkey valid=true CREATE UNIQUE INDEX entity_resolution_runs_pkey ON public.entity_resolution_runs USING btree (id)
+index evidence_set_articles evidence_set_articles_evidenceSetId_evidenceId_key valid=true CREATE UNIQUE INDEX "evidence_set_articles_evidenceSetId_evidenceId_key" ON public.evidence_set_articles USING btree ("evidenceSetId", "evidenceId")
+index evidence_set_articles evidence_set_articles_pkey valid=true CREATE UNIQUE INDEX evidence_set_articles_pkey ON public.evidence_set_articles USING btree ("evidenceSetId", "articleId")
+index evidence_sets evidence_sets_pkey valid=true CREATE UNIQUE INDEX evidence_sets_pkey ON public.evidence_sets USING btree (id)
+index flashcard_citations flashcard_citations_pkey valid=true CREATE UNIQUE INDEX flashcard_citations_pkey ON public.flashcard_citations USING btree ("flashcardId", "evidenceId")
+index flashcard_generation_cache flashcard_generation_cache_pkey valid=true CREATE UNIQUE INDEX flashcard_generation_cache_pkey ON public.flashcard_generation_cache USING btree ("contentHash")
+index flashcard_question_cache flashcard_question_cache_pkey valid=true CREATE UNIQUE INDEX flashcard_question_cache_pkey ON public.flashcard_question_cache USING btree ("contentHash")
+index flashcard_reviews IDX_flashcard_reviews_owner_card valid=true CREATE INDEX "IDX_flashcard_reviews_owner_card" ON public.flashcard_reviews USING btree ("ownerId", "flashcardId", "reviewedAt")
+index flashcard_reviews flashcard_reviews_pkey valid=true CREATE UNIQUE INDEX flashcard_reviews_pkey ON public.flashcard_reviews USING btree (id)
+index flashcards IDX_flashcards_owner_due valid=true CREATE INDEX "IDX_flashcards_owner_due" ON public.flashcards USING btree ("ownerId", "dueAt")
+index flashcards UQ_flashcards_owner_claim valid=true CREATE UNIQUE INDEX "UQ_flashcards_owner_claim" ON public.flashcards USING btree ("ownerId", "claimId")
+index flashcards flashcards_pkey valid=true CREATE UNIQUE INDEX flashcards_pkey ON public.flashcards USING btree (id)
+index generation_runs IDX_generation_runs_reuse valid=true CREATE INDEX "IDX_generation_runs_reuse" ON public.generation_runs USING btree ("storyId", lens, "promptVersion", provider, model) WHERE ((status)::text = 'completed'::text)
+index generation_runs generation_runs_pkey valid=true CREATE UNIQUE INDEX generation_runs_pkey ON public.generation_runs USING btree (id)
+index gkg_annotations UQ_gkg_annotations_occurrence valid=true CREATE UNIQUE INDEX "UQ_gkg_annotations_occurrence" ON public.gkg_annotations USING btree ("articleId", kind, "charOffset", md5("surfaceName"))
+index gkg_annotations gkg_annotations_pkey valid=true CREATE UNIQUE INDEX gkg_annotations_pkey ON public.gkg_annotations USING btree (id)
+index ingestion_connectors ingestion_connectors_name_key valid=true CREATE UNIQUE INDEX ingestion_connectors_name_key ON public.ingestion_connectors USING btree (name)
+index ingestion_connectors ingestion_connectors_pkey valid=true CREATE UNIQUE INDEX ingestion_connectors_pkey ON public.ingestion_connectors USING btree (id)
+index ingestion_run_enrichments ingestion_run_enrichments_pkey valid=true CREATE UNIQUE INDEX ingestion_run_enrichments_pkey ON public.ingestion_run_enrichments USING btree ("runId", "articleId")
+index ingestion_runs IDX_ingestion_runs_connector_startedAt valid=true CREATE INDEX "IDX_ingestion_runs_connector_startedAt" ON public.ingestion_runs USING btree ("connectorId", "startedAt" DESC)
+index ingestion_runs ingestion_runs_pkey valid=true CREATE UNIQUE INDEX ingestion_runs_pkey ON public.ingestion_runs USING btree (id)
+index intelligence_briefs IDX_intelligence_briefs_ownerId valid=true CREATE INDEX "IDX_intelligence_briefs_ownerId" ON public.intelligence_briefs USING btree ("ownerId")
+index intelligence_briefs intelligence_briefs_pkey valid=true CREATE UNIQUE INDEX intelligence_briefs_pkey ON public.intelligence_briefs USING btree (id)
+index prompt_templates UQ_prompt_templates_current valid=true CREATE UNIQUE INDEX "UQ_prompt_templates_current" ON public.prompt_templates USING btree ("isCurrent") WHERE "isCurrent"
+index prompt_templates prompt_templates_pkey valid=true CREATE UNIQUE INDEX prompt_templates_pkey ON public.prompt_templates USING btree (id)
+index prompt_templates prompt_templates_version_key valid=true CREATE UNIQUE INDEX prompt_templates_version_key ON public.prompt_templates USING btree (version)
+index publishers publishers_domain_key valid=true CREATE UNIQUE INDEX publishers_domain_key ON public.publishers USING btree (domain)
+index publishers publishers_pkey valid=true CREATE UNIQUE INDEX publishers_pkey ON public.publishers USING btree (id)
+index rejected_story_assignments rejected_story_assignments_pkey valid=true CREATE UNIQUE INDEX rejected_story_assignments_pkey ON public.rejected_story_assignments USING btree ("articleId", "storyId")
+index stories IDX_stories_category valid=true CREATE INDEX "IDX_stories_category" ON public.stories USING btree (category)
+index stories IDX_stories_clusteringRunId valid=true CREATE INDEX "IDX_stories_clusteringRunId" ON public.stories USING btree ("clusteringRunId")
+index stories IDX_stories_embedding_hnsw valid=true CREATE INDEX "IDX_stories_embedding_hnsw" ON public.stories USING hnsw (embedding vector_cosine_ops)
+index stories IDX_stories_firstSeenAt valid=true CREATE INDEX "IDX_stories_firstSeenAt" ON public.stories USING btree ("firstSeenAt")
+index stories IDX_stories_searchVector valid=true CREATE INDEX "IDX_stories_searchVector" ON public.stories USING gin ("searchVector")
+index stories stories_pkey valid=true CREATE UNIQUE INDEX stories_pkey ON public.stories USING btree (id)
+index stories stories_slug_key valid=true CREATE UNIQUE INDEX stories_slug_key ON public.stories USING btree (slug)
+index story_merge_records IDX_story_merge_records_survivor valid=true CREATE INDEX "IDX_story_merge_records_survivor" ON public.story_merge_records USING btree ("survivorStoryId", "createdAt" DESC)
+index story_merge_records story_merge_records_pkey valid=true CREATE UNIQUE INDEX story_merge_records_pkey ON public.story_merge_records USING btree (id)
+index users users_email_key valid=true CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)
+index users users_pkey valid=true CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)
+index watchlist_items IDX_watchlist_items_owner valid=true CREATE INDEX "IDX_watchlist_items_owner" ON public.watchlist_items USING btree ("ownerId", "createdAt" DESC)
+index watchlist_items UQ_watchlist_owner_kind_value valid=true CREATE UNIQUE INDEX "UQ_watchlist_owner_kind_value" ON public.watchlist_items USING btree ("ownerId", kind, value)
+index watchlist_items watchlist_items_pkey valid=true CREATE UNIQUE INDEX watchlist_items_pkey ON public.watchlist_items USING btree (id)
+table analysis_claims kind=r
+table articles kind=r
+table claim_evidence kind=r
+table clustering_runs kind=r
+table entities kind=r
+table entity_aliases kind=r
+table entity_edges kind=r
+table entity_merge_proposals kind=r
+table entity_merge_refusals kind=r
+table entity_resolution_runs kind=r
+table evidence_set_articles kind=r
+table evidence_sets kind=r
+table flashcard_citations kind=r
+table flashcard_generation_cache kind=r
+table flashcard_question_cache kind=r
+table flashcard_reviews kind=r
+table flashcards kind=r
+table generation_runs kind=r
+table gkg_annotations kind=r
+table ingestion_connectors kind=r
+table ingestion_run_enrichments kind=r
+table ingestion_runs kind=r
+table intelligence_briefs kind=r
+table prompt_templates kind=r
+table publishers kind=r
+table rejected_story_assignments kind=r
+table stories kind=r
+table story_merge_records kind=r
+table users kind=r
+table watchlist_items kind=r

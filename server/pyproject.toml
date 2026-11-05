@@ -1,0 +1,29 @@
+[project]
+name = "tessera"
+version = "0.0.0"
+description = "Tessera server: FastAPI, SQLAlchemy, Alembic, Celery (stage 01 target stack)."
+requires-python = "==3.13.*"
+dependencies = [
+    "alembic==1.18.4",
+    "sqlalchemy==2.0.49",
+    "psycopg[binary]==3.3.3",
+]
+
+[project.scripts]
+tessera-db = "tessera.db.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.0.2",
+    "testcontainers[postgres]==4.14.1",
+]
+
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tessera"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -241,6 +241,23 @@ cmd_fingerprint() {
   echo "$out"
 }
 
+# schema DB [--exclude-table T]...: the fingerprint's schema.txt alone, on stdout (S01-02 adoption check).
+cmd_schema() {
+  local db="" excl_list=() tmp
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --exclude-table) excl_list+=("${2:?--exclude-table needs a name}"); shift 2 ;;
+      -*) die "unknown option $1" ;;
+      *) db=$1; shift ;;
+    esac
+  done
+  [ -n "$db" ] || die "usage: schema DB [--exclude-table T]..."
+  init_container
+  tmp=$(mktemp)
+  fp_schema "$db" "$tmp" "{$(IFS=,; echo "${excl_list[*]:-}")}" || { rm -f "$tmp"; die "could not read the schema of $db"; }
+  cat "$tmp"; rm -f "$tmp"
+}
+
 # --- compare -----------------------------------------------------------------
 
 cmd_compare() {
@@ -520,6 +537,7 @@ restore-verify.sh COMMAND
   fingerprint DB [-o DIR] [--exclude-table T]...
                                    schema catalog lines + per-table row count and content hash
                                    + per-column hashes + evidence/vector/sequence digests.
+  schema DB [--exclude-table T]... the schema catalog lines alone, on stdout (no row hashing).
   compare DIR_A DIR_B              readable diff of two fingerprints; exit 1 if they differ.
   checks DB                        constraint/index validity, FK orphans, UUID shape, vector
                                    dimensions, EvidenceSet counts.
@@ -541,6 +559,7 @@ main() {
     clone) cmd_clone "$@" ;;
     drop) cmd_drop "$@" ;;
     fingerprint) cmd_fingerprint "$@" ;;
+    schema) cmd_schema "$@" ;;
     compare) cmd_compare "$@" ;;
     checks) cmd_checks "$@" ;;
     check-files) cmd_check_files "$@" ;;
