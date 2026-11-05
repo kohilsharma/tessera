@@ -15,8 +15,8 @@ reviewed work contracts; they do not claim the migration or new features are imp
 | [Project README](../README.md) | What the current Node/Express/Vite implementation does and how to run it. |
 | [Architecture diagrams](architecture/) | Recorded data and execution views; recheck them against the implementation when changing that area. |
 
-The implementation remains the course-era stack until the migration is authorized and completed.
-The selected Python/Next stack and student intelligence extensions are planning destinations.
+The implementation remains the course-era stack until stage 01's migration (epic #119, approved
+2026-11-05) completes. The student intelligence extensions in stages 02-07 are planning destinations.
 Use the spec's exit evidence to decide when a stage is complete; documentation review alone is
 not source-quality, cost, capacity or recovery proof.
 

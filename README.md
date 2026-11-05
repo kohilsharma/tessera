@@ -20,8 +20,9 @@ architecture is meant to outlive the course. It runs locally. Nothing is deploye
 The course is complete. The [seven ordered specifications](docs/specs/startup-rework/README.md)
 define the student-first product rework: migration, usable news evidence, Story intelligence,
 private research, redesign, learning/tutor and release verification. They have received an
-independent review; the work itself has not started. The implementation described below remains
-the current Node/Express/Vite baseline.
+independent review. Stage 01, the migration to FastAPI and Next.js, is approved and tracked as
+GitHub epic #119; no new-stack code exists yet. The implementation described below remains the
+current Node/Express/Vite baseline.
 
 Use the [documentation guide](docs/README.md) for current references and the
 [archive](docs/archive/README.md) for the completed course plans and dated research.
@@ -208,7 +209,7 @@ it paces itself to one request per publisher every two seconds.
   this file says they mean, in code and in conversation
 - `DESIGN.md` — the design system: one token contract, a palette per role, and the four states
   every route has to answer for
-- `docs/adr/` — 41 architecture decisions. Where an ADR and anything else disagree, the ADR wins
+- `docs/adr/` — the architecture decisions. Where an ADR and anything else disagree, the ADR wins
 - `docs/architecture/` — four standalone diagrams, openable straight from the browser
 - `docs/specs/startup-rework/` — the seven reviewed product specifications, in work order
 - `docs/archive/` — historical course plans and research, retained for provenance
@@ -223,7 +224,5 @@ Typed relations were deferred in the course build (ADR-0019) and are planned in 
 Monitoring and alerting were outside the graded build. The current product direction is recorded
 in ADR-0038/0041 and the ordered specs; existing Investor functionality remains preserved.
 
-The evaluation harness is the one module still to come. ADR-0011 has its scope: clustering
-precision and recall scored against the hand-authored fixtures — they are labelled, which is what
-makes those numbers quotable at all — plus the generation validation pass rate, degradable to a
-one-shot script over the same corpus.
+The course evaluation harness scoped in ADR-0011 (clustering precision and recall against the
+labelled fixtures, plus the generation validation pass rate) was never built.

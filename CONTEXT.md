@@ -372,45 +372,22 @@ its current vocabulary; planned extensions do not claim those capabilities are i
   timestamp is old, and that would insert, prune, and re-insert them window after window. (#45,
   #46)
 
-## Deferred (startup-only, behind interfaces — NOT in graded build)
+## Not built
 
-- **Typed RelationAssertion** — Typed edges (acquired/sued/partnered) beyond co-occurrence.
-  GKG doesn't provide them; needs a separate LLM extraction pipeline. Highest risk. (ADR-0019)
-- **Neo4j / Apache AGE** — The graph ships in **plain Postgres** tables + recursive CTEs; a
-  dedicated graph store is an optional later projection, not built. (ADR-0019)
-- **Story-scoped graph** — rejected on measurement, not taste: GKG Annotations land on
-  `metadata_only` firehose rows, which never cluster, so a graph scoped to the Story in view is
-  an empty graph. The graph reads the retained firehose instead, and ADR-0019's "noisy
-  duplicate nodes" risk is answered by the *Entity Promotion Floor* and the per-Entity edge
-  bound. (ADR-0019, ADR-0028)
-- **TrackedTopic / Notification / change-detection** — Monitoring mini-product (alert on what
-  changed), cut from graded build. Distinct from the Timeline *view*, which ships. (ADR-0011, ADR-0020)
-- **Refresh-token rotation** — Deferred security hardening; plain JWT ships. (ADR-0013)
-- **Local embedding serving (bge-m3 via TEI)** — Optional local provider behind the
-  `EmbeddingProvider` interface; a **hosted embedding API** is the default. The vector space
-  stays `vector(1024)` either way. (ADR-0017, ADR-0023)
+- **Typed RelationAssertion**: typed edges (acquired/sued/partnered) beyond co-occurrence. GKG
+  does not provide them; they need a separate LLM extraction pipeline. Planned in spec 03.
+  (ADR-0019)
+- **Neo4j / Apache AGE**: the graph lives in plain Postgres tables and recursive CTEs. (ADR-0019)
+- **Story-scoped graph**: rejected on measurement. GKG Annotations land on `metadata_only`
+  firehose rows, which never cluster, so a graph scoped to the Story in view is empty. The graph
+  reads the retained firehose; the *Entity Promotion Floor* and the per-Entity edge bound answer
+  the duplicate-node risk. (ADR-0019, ADR-0028)
+- **TrackedTopic / Notification / change-detection**: an alerting mini-product, distinct from the
+  Timeline *view*, which exists. (ADR-0011, ADR-0020)
+- **Local embedding serving (bge-m3 via TEI)**: an optional provider behind `EmbeddingProvider`;
+  a hosted API is the default and the space stays `vector(1024)`. (ADR-0017, ADR-0023)
+- **Evaluation harness**: clustering precision/recall and generation pass-rate over the fixtures.
+  Scoped in ADR-0011, never built in the course.
 
-## Kept but sequenced last (degradable)
-
-- **Evaluation harness** — Clustering precision/recall + generation pass-rate over fixtures.
-  Built AFTER the flagship; collapses to a one-shot "eval sliver" if time is short. (ADR-0011)
-
-## Decision index
-
-All decisions are recorded in `docs/adr/0001`–`0029`. The 2026-09-01 additions open Phase 3.5: ADR-0028 corrects ADR-0019's Story-scoping clause after measuring zero cross-connector overlap between the GKG firehose and the RSS feeds — the graph is firehose-derived, rolling and entity-centric, its Entities promoted on a frequency floor — and ADR-0029 opens the Curated Corpus to entity resolution while ADR-0026 keeps it closed to clustering. The 2026-08-31 additions open Phase 3:
-ADR-0025 puts embeddings and synthesis behind one OpenAI-compatible transport with
-NVIDIA-hosted defaults (superseding ADR-0023's hosted-default clause, not its `vector(1024)`
-decision), ADR-0026 fixes clustering as a single similarity knob with no singleton Stories and
-a closed Curated Corpus, and ADR-0027 settles what ADR-0010 left open — deterministic evidence
-selection, partial claim acceptance with a floor, and repair in place of a model-escalation
-ladder. ADR-0024 (2026-08-30) makes Analysis
-Text Mode an ordered ladder, adds the `metadata_only` rung for GKG-discovered Articles, and
-separates enrichment from duplication at the connector seam. ADR-0023 (2026-08-21) moves embedding
-serving to a hosted API default after a system-RAM measurement on the demo machine; the
-`vector(1024)` space and provider interface are unchanged. The 2026-07-26 additions
-(ADR-0017–0022) un-defer the knowledge graph + timeline (GKG-backed, bounded), upgrade
-embeddings (@ vector(1024)), pin the ingestion architecture (GDELT GKG firehose), add
-role features (flashcards / Admin tuning / investor consensus), and revise the build order.
-They **supersede** parts of ADR-0002 (→0019), ADR-0008 (→0017), ADR-0011 (→0020), ADR-0016
-(→0022). The old `ai-news-intelligence-spec.md`
-is a superseded draft — do not build from it.
+Decisions live in `docs/adr/`; the filenames are the index, and a superseding ADR names the one
+it replaces.
