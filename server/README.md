@@ -31,7 +31,8 @@ Point it at an adopted clone (see below), never at the reference database `tesse
 name, like the Alembic commands. Settings come from the environment (or a `server/.env`), under the names in
 `backend/.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
 `AUTH_RATE_LIMIT_WINDOW_MS` / `_MAX` (60000 / 30) and `GENERATION_RATE_LIMIT_WINDOW_MS` / `_MAX`
-(60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. A bad limit value stops startup.
+(60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. Invalid limit values fall back to
+the reference defaults. Auth and generation share the reference's Redis bucket per client address.
 uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, so behind the Next rewrite the limiter keys on
 the browser address, where Express keys on the socket address (Next itself). Keep that default.
 
@@ -45,6 +46,10 @@ Conventions every route follows (they are what the Express reference does):
 - A validation failure is 422 `{"error": "<message>"}`. Use `ApiError(422, "<the reference's text>")`
   where the frontend shows the message; the default message is the first Pydantic error.
 - Sessions come from `tessera.db.session.get_session`.
+- Use `APIRouter(prefix="/api/v1", route_class=tessera.lib.routing.ExpressRoute)` for route families.
+  It preserves case-insensitive paths and HEAD on GET routes without changing captured identifier case.
+  The shared JSON response adds Express-style weak ETags and honors conditional GETs. Request context
+  parses JSON before the limiter and router, so malformed JSON returns the reference's sanitized 500.
 
 ## Parity harness
 

@@ -4,14 +4,19 @@ Timestamps are `Date.toISOString()`: UTC, exactly three fractional digits, trunc
 rounded), `Z` suffix. Floats print as JavaScript prints numbers, so `1.0` is `1`.
 """
 
+import base64
+import hashlib
 import json
 import math
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from fastapi.responses import Response
+from starlette.datastructures import Headers
+from starlette.types import Receive, Scope, Send
 
 
 def iso_ms(moment: datetime) -> str:
@@ -96,3 +101,20 @@ class JSONResponse(Response):
 
     def render(self, content: Any) -> bytes:
         return dumps(content).encode("utf-8")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # Express's etag package hashes the bytes with SHA-1 and prefixes their hexadecimal length.
+        digest = base64.b64encode(hashlib.sha1(self.body, usedforsecurity=False).digest()).decode().rstrip("=")
+        self.headers.setdefault("ETag", f'W/"{len(self.body):x}-{digest}"')
+        headers = Headers(scope=scope)
+        tags = [tag.strip().removeprefix("W/") for tag in headers.get("if-none-match", "").split(",")]
+        fresh = (scope["method"] in ("GET", "HEAD") and 200 <= self.status_code < 300
+                 and not re.search(r"(?:^|,)\s*no-cache\s*(?:,|$)", headers.get("cache-control", ""))
+                 and not headers.get("if-modified-since")
+                 and ("*" in tags or self.headers["etag"].removeprefix("W/") in tags))
+        if fresh:
+            kept = {name: value for name, value in self.headers.items()
+                    if name not in ("content-type", "content-length", "transfer-encoding")}
+            await Response(status_code=304, headers=kept)(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)

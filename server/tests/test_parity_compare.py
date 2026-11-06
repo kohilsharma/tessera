@@ -60,6 +60,11 @@ def test_an_ignored_field_may_differ_when_both_sides_match_its_pattern():
     assert compare(case(ignore=[ignore]), a, b) == []
 
 
+def test_database_ignores_do_not_enter_the_response_comparator():
+    ignores = [Ignore("db.briefs.id", "id of newly created row"), Ignore("$.timestamp", "wall clock")]
+    assert compare(case(ignore=ignores), json_response('{"timestamp":"a"}'), json_response('{"timestamp":"b"}')) == []
+
+
 def test_an_ignored_field_in_the_wrong_format_is_still_a_difference():
     ignore = Ignore("$.timestamp", "wall clock", r"^\d{4}-\d\d-\d\dT[\d:.]+Z$")
     a = json_response('{"timestamp":"2026-11-05T10:00:00.123Z"}')

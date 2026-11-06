@@ -5,12 +5,15 @@ Port of the first half of `backend/src/app.ts` (pino-http request id, `request.c
 gets `X-Request-Id`, the sanitized body and a `request.completed` line.
 """
 
+import json
 import re
 import time
 import traceback
+import zlib
 from uuid import uuid4
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tessera.lib.encoding import JSONResponse
@@ -63,9 +66,39 @@ class RequestContextMiddleware:
                 status = message["status"]
                 response_started = True
                 MutableHeaders(scope=message)["X-Request-Id"] = request_id
+                MutableHeaders(scope=message)["X-Powered-By"] = "Express"
+            elif message["type"] == "http.response.body" and scope["method"] == "HEAD":
+                message = {**message, "body": b""}
             await send(message)
 
         try:
+            # express.json() runs before routing and rate limits, with strict JSON and a 100 KiB cap.
+            headers = Headers(scope=scope)
+            if headers.get("content-type", "").split(";", 1)[0].strip().lower() == "application/json":
+                body = bytearray()
+                async for chunk in Request(scope, receive).stream():
+                    if len(body) + len(chunk) > 100 * 1024:
+                        raise ValueError("request entity too large")
+                    body.extend(chunk)
+                replayed = b""
+                if body:
+                    raw = _decoded_body(bytes(body), headers)
+                    text = _decode_charset(raw, headers)
+                    if text.lstrip()[:1] not in ("{", "["):
+                        raise ValueError("JSON body must be an object or array")
+                    json.loads(text, parse_constant=_invalid_json_constant)
+                    replayed = text.encode()
+                original_receive = receive
+                delivered = False
+
+                async def replay_body() -> Message:
+                    nonlocal delivered
+                    if not delivered:
+                        delivered = True
+                        return {"type": "http.request", "body": replayed, "more_body": False}
+                    return await original_receive()
+
+                receive = replay_body
             await self.app(scope, receive, send_with_id)
         except Exception as exc:
             mark_error_code(scope, "internal_error")
@@ -94,3 +127,35 @@ class RequestContextMiddleware:
             method=scope["method"],
             path=original_url,
         )
+
+
+def _invalid_json_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _decoded_body(body: bytes, headers: Headers) -> bytes:
+    limit = 100 * 1024
+    encoding = headers.get("content-encoding", "identity").lower()
+    if encoding in ("gzip", "deflate"):
+        # Cap while inflating: a tiny compressed body must not expand without bound like Express's raw-body.
+        decoder = zlib.decompressobj(zlib.MAX_WBITS | 16 if encoding == "gzip" else zlib.MAX_WBITS)
+        body = decoder.decompress(body, limit + 1)
+        if not decoder.eof or decoder.unconsumed_tail or len(body) > limit:
+            raise ValueError("request entity too large or incomplete")
+    elif encoding != "identity":
+        raise ValueError(f"unsupported content encoding: {encoding}")
+    if len(body) > limit:
+        raise ValueError("request entity too large")
+    return body
+
+
+def _decode_charset(body: bytes, headers: Headers) -> str:
+    # body-parser accepts utf-* only and defaults to utf-8; anything else is an internal 500.
+    charset = "utf-8"
+    for part in headers.get("content-type", "").split(";")[1:]:
+        name, _, value = part.strip().partition("=")
+        if name.lower() == "charset":
+            charset = value.strip().strip('"')
+    if not charset.lower().startswith("utf-"):
+        raise ValueError(f"unsupported charset: {charset}")
+    return body.decode("utf-8-sig" if charset.lower() in ("utf-8", "utf8") else charset)

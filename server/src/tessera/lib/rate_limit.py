@@ -1,7 +1,7 @@
 """Fixed-window rate limiting on Redis, replacing express-rate-limit + rate-limit-redis.
 
 A window opens at the first hit on a key and lasts `window_ms`; the count that passes `max` is
-refused until it closes. Each limiter gets its own key prefix.
+refused until it closes. The reference's auth and generation stores share a key per client address.
 """
 
 from typing import Protocol
@@ -23,7 +23,7 @@ KEY_PREFIX = "tessera:rate-limit:"
 
 
 class RateLimitStore(Protocol):
-    async def hit(self, key: str, window_ms: int) -> tuple[int, int]:
+    async def hit(self, key: str, window_ms: int | float) -> tuple[int, int]:
         """Count one hit; return (hits in the window, milliseconds until it closes)."""
         ...
 
@@ -32,7 +32,6 @@ class RedisStore:
     def __init__(self, client: Redis) -> None:
         self._script = client.register_script(_HIT)
 
-    async def hit(self, key: str, window_ms: int) -> tuple[int, int]:
+    async def hit(self, key: str, window_ms: int | float) -> tuple[int, int]:
         count, ttl = await self._script(keys=[KEY_PREFIX + key], args=[window_ms])
         return int(count), int(ttl)
-

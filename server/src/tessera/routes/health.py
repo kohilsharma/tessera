@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.logging import log
+from tessera.lib.routing import ExpressRoute
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
 
 @router.get("/health")

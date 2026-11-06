@@ -1,7 +1,7 @@
 """Rate limits applied by path before routing, as `backend/src/app.ts` mounts them.
 
-Auth: register and login share one bucket (any method). Generation: POST on the four expensive routes
-share another. A request counts even when it goes on to fail validation or auth, like the reference.
+Auth and generation share the reference's Redis bucket per client address (D15). Each path still
+uses its own limit. A request counts even when it goes on to fail validation or auth.
 """
 
 import math
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from tessera.lib.encoding import JSONResponse
+from tessera.lib.encoding import JSONResponse, js_number
 from tessera.lib.errors import mark_error_code
 from tessera.lib.rate_limit import RateLimitStore
 
@@ -20,17 +20,17 @@ from tessera.lib.rate_limit import RateLimitStore
 @dataclass(frozen=True)
 class Limit:
     name: str
-    window_ms: int
-    max: int
+    window_ms: int | float
+    max: int | float
     pattern: re.Pattern[str]
     methods: frozenset[str] | None = None  # None: every method
 
 
-def auth_limit(window_ms: int, max_hits: int) -> Limit:
+def auth_limit(window_ms: int | float, max_hits: int | float) -> Limit:
     return Limit("auth", window_ms, max_hits, re.compile(r"^/api/v1/auth/(register|login)$"))
 
 
-def generation_limit(window_ms: int, max_hits: int) -> Limit:
+def generation_limit(window_ms: int | float, max_hits: int | float) -> Limit:
     # app.post paths in Express match case-insensitively.
     pattern = re.compile(r"^/api/v1/(stories/[^/]+/(analysis|market-read)|flashcards(/search)?)$", re.IGNORECASE)
     return Limit("generation", window_ms, max_hits, pattern, frozenset({"POST"}))
@@ -49,15 +49,17 @@ class RateLimitMiddleware:
             return
 
         client = scope.get("client")
-        count, ttl_ms = await self.store.hit(f"{limit.name}:{client[0] if client else 'unknown'}", limit.window_ms)
+        count, ttl_ms = await self.store.hit(client[0] if client else "unknown", limit.window_ms)
         remaining = max(0, limit.max - count)
+        maximum = js_number(float(limit.max))
+        remaining_text = js_number(float(remaining))
         window_s = math.ceil(limit.window_ms / 1000)
         info = {
-            "X-RateLimit-Limit": str(limit.max),
-            "X-RateLimit-Remaining": str(remaining),
+            "X-RateLimit-Limit": maximum,
+            "X-RateLimit-Remaining": remaining_text,
             "X-RateLimit-Reset": str(math.ceil((time.time() * 1000 + ttl_ms) / 1000)),
-            "RateLimit-Policy": f"{limit.max};w={window_s}",
-            "RateLimit": f"limit={limit.max}, remaining={remaining}, reset={math.ceil(ttl_ms / 1000)}",
+            "RateLimit-Policy": f"{maximum};w={window_s}",
+            "RateLimit": f"limit={maximum}, remaining={remaining_text}, reset={math.ceil(ttl_ms / 1000)}",
         }
 
         if count > limit.max:

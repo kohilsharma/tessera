@@ -1,5 +1,6 @@
 # Auth validation and the auth rate limit. Express answers these from POST /api/v1/auth/login, which
-# FastAPI does not have until S01-06 (#124 owns login). The pytest suite proves the 422 and 429
+# S01-06 (#125) retires instead of porting. That ticket replaces these probes with supported
+# endpoints and records the auth transition. The pytest suite proves the 422 and 429
 # shapes against test-only routes in the meantime (server/tests/test_app.py).
 
 [[case]]
@@ -7,7 +8,7 @@ id = "login-validation-422"
 method = "POST"
 path = "/api/v1/auth/login"
 body = {}
-pending = "needs POST /auth/login, ported in S01-06; 422 shape is covered by tests/test_app.py"
+pending = "S01-06 (#125) must replace retired login with a supported validation probe; house 422 is unit-tested"
 headers = ["x-ratelimit-limit", "ratelimit-policy"]
 
 [[case]]
@@ -15,5 +16,5 @@ id = "auth-rate-limit-429"
 method = "POST"
 path = "/api/v1/auth/login"
 body = {}
-pending = "needs POST /auth/login and 31 requests, ported in S01-06; 429 shape is covered by tests/test_app.py"
+pending = "S01-06 (#125) must replace retired login with a supported repeated-request probe; house 429 is unit-tested"
 headers = ["retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "ratelimit-policy"]

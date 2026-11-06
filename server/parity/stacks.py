@@ -7,7 +7,6 @@ providers, and no Node worker runs. The reference database `tessera` is never na
 """
 
 import os
-import shutil
 import signal
 import socket
 import subprocess
@@ -130,9 +129,16 @@ class Stack:
     def reset_redis(self) -> None:
         redis.from_url(self.redis_url).flushdb()
 
-    def send(self, method: str, path: str, query: dict, body, request_id: str) -> Response:
+    def send(self, method: str, path: str, query: dict, body, request_id: str,
+             request_headers: dict[str, str] | None = None, raw_body: str | None = None) -> Response:
+        payload = {}
+        if raw_body is not None:
+            payload = {"content": raw_body.encode()}
+        elif body is not None:
+            payload = {"json": body}
         res = self.client.request(
-            method, self.base + path, params=query or None, json=body, headers={"X-Request-Id": request_id}
+            method, self.base + path, params=query or None, **payload,
+            headers={**(request_headers or {}), "X-Request-Id": request_id}
         )
         headers: dict[str, str] = {}
         for name, value in res.headers.multi_items():
@@ -181,7 +187,6 @@ def drop_pair(pair: Pair) -> None:
             restore_verify("drop", stack.database)
         except RuntimeError as exc:
             print(f"warning: could not drop {stack.database}: {exc}", file=sys.stderr)
-        shutil.rmtree(SNAPSHOT_ROOT / "restores" / stack.database, ignore_errors=True)
 
 
 def fingerprint_matches_template(pair: Pair, template: str, out_dir: Path) -> list[str]:

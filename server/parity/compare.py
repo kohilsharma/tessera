@@ -100,9 +100,10 @@ def _apply_ignores(ignores: list[Ignore], tree: Any) -> dict[str, dict[str, Any]
 
 def _check_ignores(case: Case, tree_a: Any, tree_b: Any) -> list[str]:
     diffs: list[str] = []
-    a = _apply_ignores(case.ignore, tree_a)
-    b = _apply_ignores(case.ignore, tree_b)
-    for ignore in case.ignore:
+    ignores = [ignore for ignore in case.ignore if not ignore.path.startswith("db.")]
+    a = _apply_ignores(ignores, tree_a)
+    b = _apply_ignores(ignores, tree_b)
+    for ignore in ignores:
         found_a, found_b = a[ignore.path], b[ignore.path]
         for where in sorted(set(found_a) | set(found_b)):
             if where in found_a and where not in found_b:
@@ -162,6 +163,8 @@ def compare(case: Case, a: Response, b: Response) -> list[str]:
         try:
             tree_a, tree_b = parse(a.body), parse(b.body)
         except json.JSONDecodeError as exc:
+            if a.body == b.body:
+                return diffs
             diffs.append(f"body is not valid JSON: {exc}")
             return diffs
         ignored = _check_ignores(case, tree_a, tree_b)

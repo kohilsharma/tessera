@@ -9,6 +9,8 @@ writes = false          # a write case gets fresh clones; read-only cases share 
 session = "none"        # S01-06 adds role sessions
 tables = []             # tables whose row-level effects are compared
 headers = ["content-type", "x-request-id"]   # extra headers to compare (these two always are)
+request_headers = { "If-None-Match" = "*" }  # sent to both stacks
+raw_body = "{bad"       # a literal body; omit `body` when this is set
 pending = "S01-06: ..." # optional: not runnable yet, reported as pending
 
 [[case.ignore]]
@@ -45,6 +47,8 @@ class Case:
     writes: bool = False
     tables: list[str] = field(default_factory=list)
     headers: list[str] = field(default_factory=list)
+    request_headers: dict[str, str] = field(default_factory=dict)
+    raw_body: str | None = None
     ignore: list[Ignore] = field(default_factory=list)
     pending: str | None = None
 

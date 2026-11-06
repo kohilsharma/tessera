@@ -17,6 +17,7 @@ from tessera.db.guards import refuse_reference_database
 from tessera.lib.errors import install_error_handlers
 from tessera.lib.logging import configure_logging
 from tessera.lib.rate_limit import RedisStore
+from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
 from tessera.routes import health
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # No /docs or /openapi.json: the reference serves neither, and those paths answer 404 there.
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+    app.router.route_class = ExpressRoute
     app.state.engine = engine
     install_error_handlers(app)
     limits = [

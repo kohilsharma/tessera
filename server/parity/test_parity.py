@@ -25,8 +25,8 @@ def _run(case, pair: Pair) -> list[str]:
     tables = case.tables
     with _connect(pair.a) as ca, _connect(pair.b) as cb:
         before = (snapshot(ca, tables), snapshot(cb, tables)) if tables else None
-        a = pair.a.send(case.method, case.path, case.query, case.body, request_id)
-        b = pair.b.send(case.method, case.path, case.query, case.body, request_id)
+        a = pair.a.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body)
+        b = pair.b.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body)
         if os.environ.get("PARITY_BREAK") == case.id:  # self-test: prove a broken case shows a diff
             b = Response(b.status, b.headers, b.body.replace(b'"ok"', b'"broken"', 1))
         diffs = compare(case, a, b)

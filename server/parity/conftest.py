@@ -18,6 +18,13 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if Path(str(item.fspath)).parent.name == "parity":
             item.add_marker(pytest.mark.parity)
+    # Fresh write pairs must finish before the session-scoped read-only servers own the ports.
+    def writes_first(item):
+        params = getattr(getattr(item, "callspec", None), "params", {})
+        case = params.get("case")
+        return bool(case and case.writes)
+
+    items.sort(key=writes_first, reverse=True)
 
 
 @pytest.fixture(scope="session")
@@ -37,7 +44,11 @@ def readonly_pair(template) -> Pair:
         if os.environ.get("PARITY_FINGERPRINT") == "1":
             pair.stop()  # the fingerprint tool refuses databases with other sessions
             out = RUNS_DIR / f"{RUN['started']}-fingerprint"
-            RUN["fingerprint"] = fingerprint_matches_template(pair, template, out) or ["both clones equal the template"]
+            problems = fingerprint_matches_template(pair, template, out)
+            RUN["fingerprint"] = problems or ["both clones equal the template"]
+            RESULTS.append({"id": "readonly-fingerprint", "status": "FAIL" if problems else "PASS",
+                            "note": "template comparison", "report": "\n".join(problems)})
+            assert not problems, "\n".join(problems)
     finally:
         pair.stop()
         drop_pair(pair)
@@ -72,6 +83,7 @@ def pytest_sessionfinish(session, exitstatus):
         f"- git HEAD: `{_head()}`; template: `{RUN['template']}`; clones: {', '.join(f'`{c}`' for c in RUN['clones'])}",
         "- A = Express, B = FastAPI, Mock providers, separate Redis logical databases, no Node worker.",
         f"- Result: {counts['PASS']} passed, {counts['FAIL']} failed, {counts['PENDING']} pending.",
+        f"- pytest exit status: {int(exitstatus)}",
     ]
     if RUN["fingerprint"]:
         lines += ["- Fingerprint check (S01-01 tool) of the read-only clones against the template:", *[f"  - {l}" for l in RUN["fingerprint"]]]

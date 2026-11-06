@@ -11,6 +11,30 @@ reason = "wall clock; both sides must still print it as millisecond Z ISO"
 pattern = '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
 
 [[case]]
+id = "health-case-insensitive"
+method = "GET"
+path = "/API/V1/HEALTH/"
+headers = ["x-powered-by"]
+
+[[case.ignore]]
+path = "$.timestamp"
+reason = "wall clock; both sides must still print it as millisecond Z ISO"
+pattern = '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+
+[[case]]
+id = "health-head"
+method = "HEAD"
+path = "/API/V1/HEALTH"
+headers = ["x-powered-by"]
+
+[[case]]
+id = "health-conditional-get"
+method = "GET"
+path = "/api/v1/health"
+request_headers = { "If-None-Match" = "*" }
+headers = ["x-powered-by"]
+
+[[case]]
 id = "health-trailing-slash"
 method = "GET"
 path = "/api/v1/health/"
