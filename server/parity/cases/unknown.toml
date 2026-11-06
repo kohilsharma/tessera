@@ -1,0 +1,21 @@
+# Routes that do not exist. Express answers with its default HTML 404 page (discrepancy D14).
+# The expected-404 headers are named so a change in either stack's page shows up.
+
+[[case]]
+id = "unknown-route"
+method = "GET"
+path = "/api/v1/this-route-does-not-exist"
+headers = ["content-security-policy", "x-content-type-options"]
+
+[[case]]
+id = "unknown-route-with-query"
+method = "GET"
+path = "/api/v1/this-route-does-not-exist"
+query = { a = "1", b = "x y" }
+headers = ["content-security-policy", "x-content-type-options"]
+
+[[case]]
+id = "wrong-method-on-known-path"
+method = "POST"
+path = "/api/v1/health"
+headers = ["content-security-policy", "x-content-type-options"]

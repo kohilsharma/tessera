@@ -1,0 +1,27 @@
+"""Invalid limiter configuration uses the reference's defaults instead of stopping startup."""
+
+import pytest
+
+from tessera.settings import Settings
+
+
+@pytest.mark.parametrize("field,default", [("auth_rate_limit_window_ms", 60_000), ("auth_rate_limit_max", 30),
+                                         ("generation_rate_limit_window_ms", 60_000), ("generation_rate_limit_max", 10)])
+@pytest.mark.parametrize("value", ["invalid", "NaN", "Infinity", "-1"])
+def test_bad_rate_limit_environment_uses_the_default(monkeypatch, field, default, value):
+    monkeypatch.setenv(field.upper(), value)
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)
+    assert getattr(settings, field) == default
+
+
+def test_zero_and_empty_max_are_valid_but_zero_window_falls_back():
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1",
+                        auth_rate_limit_max="", generation_rate_limit_max="0", auth_rate_limit_window_ms="0", _env_file=None)
+    assert settings.auth_rate_limit_max == settings.generation_rate_limit_max == 0
+    assert settings.auth_rate_limit_window_ms == 60_000
+
+
+def test_a_finite_fractional_limit_is_not_replaced_with_the_default():
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1",
+                        auth_rate_limit_max="1.5", _env_file=None)
+    assert settings.auth_rate_limit_max == 1.5
