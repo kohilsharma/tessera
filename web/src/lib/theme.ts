@@ -5,9 +5,8 @@ import type { UserRole } from "@/api/client";
 export type ThemeName = "newsroom" | "terminal" | "studio";
 
 // Mirrors COLOR_MODES in backend/src/entities/User.ts. It lives here rather than
-// in api/client.ts because it is a display vocabulary, and because client.ts
-// needs applyTheme() at runtime — one direction of import, and the UserRole above
-// is type-only, so nothing circular survives to the bundle.
+// in api/client.ts because it is a display vocabulary. The UserRole import above is
+// type-only and client.ts imports only a type from here, so nothing is circular.
 export const COLOR_MODES = ["system", "light", "dark"] as const;
 export type ColorMode = (typeof COLOR_MODES)[number];
 
@@ -29,7 +28,10 @@ export const SIGNED_OUT_THEME: ThemeName = "newsroom";
 // hence the cast, which is the point: the argument is whatever a token happened
 // to carry, not something already known to be a role.
 export function themeForRole(role: string | null | undefined): ThemeName {
-  return ROLE_THEMES[role as UserRole] ?? SIGNED_OUT_THEME;
+  // Own keys only: a token claiming role "constructor" must not index Object.prototype
+  // (the reference's lookup did, and set data-theme to a function's source text).
+  // themeScript.ts makes the same check, so first paint and applyTheme agree.
+  return Object.hasOwn(ROLE_THEMES, role as string) ? ROLE_THEMES[role as UserRole] : SIGNED_OUT_THEME;
 }
 
 export function prefersDark(): boolean {
@@ -92,8 +94,8 @@ let sweepSettled: Promise<void> = Promise.resolve();
  *
  * A caller navigating away from the page it just retinted has to wait on this: a
  * CSS transition cannot run on a node the browser has only just inserted, so
- * replacing the DOM mid-sweep (and /login and /dashboard are different layouts,
- * so navigating does exactly that) leaves nothing painted to retint (#78).
+ * replacing the DOM mid-sweep (a sign-in lands on a different layout from
+ * the login page, so navigating does exactly that) leaves nothing painted to retint (#78).
  */
 export function themeTransitionSettled(): Promise<void> {
   return sweepSettled;

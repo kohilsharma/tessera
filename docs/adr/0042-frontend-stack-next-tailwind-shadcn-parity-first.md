@@ -37,8 +37,13 @@ contract; `tokens.test.ts` still holds the stylesheet to its section 3 hex for h
 utility such as `bg-paper` is correct under all six palettes and no second set of values exists.
 `@import "tailwindcss"` includes preflight, which resets headings, lists, buttons and borders; the
 ported pages rely on browser defaults in places, and `parity/computed-styles.spec.ts` measures that
-preflight changes their computed styles. Only the theme and utilities layers are imported. With
-them, the shipped page's computed styles equal the page with every Tailwind rule deleted. The
+preflight changes their computed styles. Tailwind's default theme is left out too: it puts
+`--default-transition-*` custom properties on every element. Only the utilities layer is imported,
+with our own theme. Then the shipped page's computed styles equal the page with every Tailwind rule
+deleted. That check compares the Next page with and without Tailwind, not against the reference
+(the reference has no Tailwind, and the visual parity run covers that pair). Only colours are mapped
+so far; spacing, type-size and radius utilities get theme values from the `--s-*` and `--t-*`
+scales when a stage first uses them. The
 ticket that first restyles a page with Tailwind decides whether to turn preflight on, and
 re-measures.
 
@@ -68,6 +73,8 @@ fails above a small pixel threshold, keeping the diff images. Page tickets add t
   route to the parity check, and leaves Tailwind for stage 05.
 - Tailwind adds no runtime cost to a page that uses none of its utilities, since only used
   utilities are emitted.
-- The `RefusedState` re-export, motion vocabulary and other components move over with the first
-  page that needs them, not ahead of it.
+- Components move over with the first page that needs them. Three things were carried whole
+  because the ticket names them as shared seams: `uiStates.tsx` (the four states), `theme.ts`
+  (role and mode behaviour) and the fetch plumbing in `api/client.ts`. `RefusedState`, the motion
+  vocabulary and the Base UI primitives were not.
 - When `frontend/` is retired, ADR-0030 becomes purely historical and the byte-identity test goes.

@@ -136,3 +136,14 @@ describe("the carried-over stylesheets", () => {
     }
   });
 });
+
+// The Tailwind theme names the contract's colours once more, so a token added to or renamed in
+// DESIGN.md has to be added to tailwind.css too; this fails until it is.
+describe("the Tailwind theme maps the token contract", () => {
+  const tailwindCss = read("./tailwind.css");
+  const colourTokens = CONTRACT.filter((token) => token !== "--paper2" && token !== "--rule2");
+  it.each([...colourTokens, "--paper2", "--rule2"])("maps %s", (token) => {
+    const name = token.slice(2).replace(/([a-z])2$/, "$1-2");
+    expect(tailwindCss).toContain(`--color-${name}: var(${token});`);
+  });
+});

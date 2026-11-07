@@ -3,11 +3,13 @@
  * `@import "tailwindcss"` would pull in preflight, which resets headings, lists, buttons,
  * borders and images. The ported pages lean on the browser's own defaults in places (a
  * <dl>, <ol>, <h2> the stylesheet does not size), so preflight changes computed styles on
- * them. parity/computed-styles.ts measures that and web/parity/README.md records the
- * result. Hence only the utilities layer is imported, and not Tailwind's default theme
+ * them. parity/computed-styles.spec.ts measures that. Hence only the utilities layer
+ * is imported, and not Tailwind's default theme
  * (`tailwindcss/theme.css`) either: that one puts `--default-transition-*` custom properties on
  * :root, which the same check caught as a computed-style difference on every element. The theme
  * below is ours alone, mapped onto the token contract. Nothing here restyles a ported page.
+ * Only colours are mapped so far: spacing, type-size and radius utilities have no theme values until
+ * the stage that restyles with them adds them, from the --s-* and --t-* scales in tokens.css.
  * Re-add `tailwindcss/preflight.css` only in the ticket that restyles.
  */
 @layer theme, base, components, utilities;

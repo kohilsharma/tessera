@@ -56,6 +56,10 @@ describe("the role sets the theme", () => {
   // The fallback is not politeness: ~25 `font:` shorthands resolve --font-mono out
   // of a [data-theme] block, so an unset attribute is a broken page, not a plain
   // one. A role this build has never heard of still has to paint something.
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])("themes the Object.prototype name %s as newsroom", (role) => {
+    expect(themeForRole(role)).toBe("newsroom");
+  });
+
   it("themes an unrecognised role as newsroom rather than leaving <html> unthemed", () => {
     applyTheme("auditor", "light");
     expect(html().dataset.theme).toBe("newsroom");
