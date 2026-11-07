@@ -1,7 +1,9 @@
 # 30. Frontend library stack: headless behaviour, our own CSS
 
 Date: 2026-09-03, rewritten 2026-09-08 (chapter 05 item 6, to name where each library lives)
-Status: Accepted
+Status: Superseded by ADR-0042 for the target stack (`web/`). Still describes the reference
+`frontend/` until stage 01 retires it (S01-28). The Base UI, Recharts, Cytoscape, Motion and Phosphor
+picks carry over; the rejection of Tailwind and shadcn does not.
 Depends on: ADR-0022 (build order), the Phase 3.6 spec (`docs/phase-3.6-spec.md`), `DESIGN.md`
 
 ## Context

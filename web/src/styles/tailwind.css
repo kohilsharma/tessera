@@ -1,0 +1,44 @@
+/* Tailwind v4 for later stages, with preflight left out.
+ *
+ * `@import "tailwindcss"` would pull in preflight, which resets headings, lists, buttons,
+ * borders and images. The ported pages lean on the browser's own defaults in places (a
+ * <dl>, <ol>, <h2> the stylesheet does not size), so preflight changes computed styles on
+ * them. parity/computed-styles.spec.ts measures that. Hence only the utilities layer
+ * is imported, and not Tailwind's default theme
+ * (`tailwindcss/theme.css`) either: that one puts `--default-transition-*` custom properties on
+ * :root, which the same check caught as a computed-style difference on every element. The theme
+ * below is ours alone, mapped onto the token contract. Nothing here restyles a ported page.
+ * Only colours are mapped so far: spacing, type-size and radius utilities have no theme values until
+ * the stage that restyles with them adds them, from the --s-* and --t-* scales in tokens.css.
+ * Re-add `tailwindcss/preflight.css` only in the ticket that restyles.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* The theme points at the DESIGN.md token contract, so a utility is correct under all
+ * six palettes. `inline` makes utilities emit var(--paper) itself instead of a second
+ * variable that would have to be re-declared per palette. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper2);
+  --color-ink: var(--ink);
+  --color-quiet: var(--quiet);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule2);
+  --color-left: var(--left);
+  --color-centre: var(--centre);
+  --color-right: var(--right);
+  --color-agree: var(--agree);
+  --color-diverge: var(--diverge);
+  --color-imply: var(--imply);
+  --color-wash-agree: var(--wash-agree);
+  --color-wash-diverge: var(--wash-diverge);
+  --color-wash-imply: var(--wash-imply);
+  --color-agree-text: var(--agree-text);
+  --color-diverge-text: var(--diverge-text);
+  --color-imply-text: var(--imply-text);
+  --color-on-accent: var(--on-accent);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-focus: var(--focus);
+}

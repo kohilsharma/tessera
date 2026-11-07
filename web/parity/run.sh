@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Visual parity: the reference (Vite 5173 -> Express 4000) against the Next app
+# (Next 3000 -> FastAPI 8000), each on its own clone of one restored template.
+#
+#   web/parity/run.sh                      # makes two clones, runs, drops them
+#   PARITY_CLONE_A=tessera_x PARITY_CLONE_B=tessera_y web/parity/run.sh   # reuse clones, keep them
+#
+# Needs: docker compose up -d (Postgres 5433, Redis 6380); a template from
+# scripts/restore-verify.sh (PARITY_TEMPLATE, default the newest tessera_ref_*);
+# `npm install` in backend/, frontend/, web/ and `uv sync` in server/; a Chromium for
+# Playwright (`npx playwright install chromium`, or PARITY_CHROME=/path/to/chrome).
+# Ports 3000, 4000, 5173 and 8000 must be free: the run refuses rather than talk to your
+# own dev servers. It never names the reference database `tessera`.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+RV="$REPO/scripts/restore-verify.sh"
+PG_CONTAINER="${PG_CONTAINER:-ai-news-platform-postgres-1}"
+PG_URL="${PARITY_PG_URL:-postgres://tessera:tessera@localhost:5433}"
+REDIS_URL="${PARITY_REDIS_URL:-redis://localhost:6380}"
+LOGS="$HERE/output/logs"
+mkdir -p "$LOGS"
+
+for port in 3000 4000 5173 8000; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "port $port is in use; stop that server first" >&2
+    exit 1
+  fi
+done
+
+TEMPLATE="${PARITY_TEMPLATE:-$(docker exec "$PG_CONTAINER" psql -U tessera -d postgres -Atc \
+  "select datname from pg_database where datname like 'tessera_ref_%' order by datname desc limit 1")}"
+[ -n "$TEMPLATE" ] || { echo "no template database; run scripts/restore-verify.sh template SNAP" >&2; exit 1; }
+
+MADE=()
+PIDS=()
+cleanup() {
+  for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill -- "-$pid" 2>/dev/null || true; done
+  for db in "${MADE[@]:-}"; do [ -n "$db" ] && "$RV" drop "$db" >/dev/null 2>&1 || true; done
+}
+trap cleanup EXIT
+
+CLONE_A="${PARITY_CLONE_A:-}"
+CLONE_B="${PARITY_CLONE_B:-}"
+if [ -z "$CLONE_A" ]; then
+  CLONE_A="tessera_visual_a_$$"; "$RV" clone "$TEMPLATE" "$CLONE_A" >"$LOGS/clone-a.log"; MADE+=("$CLONE_A")
+fi
+if [ -z "$CLONE_B" ]; then
+  CLONE_B="tessera_visual_b_$$"; "$RV" clone "$TEMPLATE" "$CLONE_B" >"$LOGS/clone-b.log"; MADE+=("$CLONE_B")
+fi
+echo "template $TEMPLATE; reference on $CLONE_A, new app on $CLONE_B"
+
+MOCKS=(EMBEDDING_PROVIDER=mock SYNTHESIS_PROVIDER=mock MARKET_PROVIDER=mock GEMINI_API_KEY= EMBEDDING_API_KEY= SYNTHESIS_API_KEY= MARKET_API_KEY=)
+
+start() { # name dir -- command...
+  local name="$1" dir="$2"; shift 3
+  (cd "$dir" && exec setsid "$@" >"$LOGS/$name.log" 2>&1) &
+  PIDS+=("$!")
+}
+wait_for() { # url
+  for _ in $(seq 1 120); do curl -fsS -o /dev/null "$1" 2>/dev/null && return 0; sleep 1; done
+  echo "not ready: $1 (see $LOGS)" >&2; return 1
+}
+
+# Next bakes rewrite destinations into the build, so the build needs the same origin as the server.
+(cd "$HERE/.." && API_ORIGIN=http://localhost:8000 npm run build >"$LOGS/next-build.log" 2>&1) || { tail -n 30 "$LOGS/next-build.log" >&2; exit 1; }
+
+start express "$REPO/backend" -- env "${MOCKS[@]}" DATABASE_URL="$PG_URL/$CLONE_A" REDIS_URL="$REDIS_URL/1" \
+  PORT=4000 JWT_SECRET=parity-run-secret UPLOADS_DIR="$HOME/tessera-snapshots/restores/$CLONE_A/uploads" npx tsx src/index.ts
+start fastapi "$REPO/server" -- env "${MOCKS[@]}" DATABASE_URL="$PG_URL/$CLONE_B" REDIS_URL="$REDIS_URL/2" \
+  uv run uvicorn tessera.app:create_app --factory --port 8000
+start vite "$REPO/frontend" -- npx vite --port 5173 --strictPort
+start next "$HERE/.." -- env API_ORIGIN=http://localhost:8000 npx next start --port 3000
+
+wait_for http://localhost:4000/api/v1/health
+wait_for http://localhost:8000/api/v1/health
+wait_for http://localhost:5173/api/v1/health
+wait_for http://localhost:3000/api/v1/health
+
+cd "$HERE/.."
+rm -f parity/output/*.png parity/output/*.json
+npx playwright test --config parity/playwright.config.ts "$@"
