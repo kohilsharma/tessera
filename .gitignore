@@ -87,3 +87,9 @@ project-docs/
 
 # Personal recording script.
 docs/demo-runbook.md
+
+# Next.js (web/)
+.next/
+next-env.d.ts
+tsconfig.tsbuildinfo
+web/parity/output/

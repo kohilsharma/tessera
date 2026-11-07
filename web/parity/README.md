@@ -1,0 +1,54 @@
+# Visual parity check
+
+Stage 01 ports the app with no visual change. This check puts the reference and the new app side by side
+and fails when a ported route differs.
+
+- Reference: Vite on 5173, proxying to Express on 4000.
+- New: `next start` on 3000, rewriting `/api/v1/*` to FastAPI on 8000.
+- Each backend runs on its own clone of one restored template, with Mock providers, so the two data sets
+  are the same and neither touches the reference database `tessera`.
+
+```bash
+docker compose up -d                       # Postgres 5433, Redis 6380
+web/parity/run.sh                          # clones, starts all four servers, runs, drops the clones
+# or reuse clones (kept afterwards):
+PARITY_CLONE_A=tessera_visual_a PARITY_CLONE_B=tessera_visual_b web/parity/run.sh
+cd web && npm run parity -- -g landing     # just the checks, servers already up
+```
+
+Prerequisites: a template from `scripts/restore-verify.sh template SNAP` (`PARITY_TEMPLATE`, default the
+newest `tessera_ref_*`), `npm install` in `backend/`, `frontend/` and `web/`, `uv sync` in `server/`, and a
+browser for Playwright: `npx playwright install chromium`, or `PARITY_CHROME=/usr/bin/google-chrome`. The
+script refuses to start if ports 3000, 4000, 5173 or 8000 are busy.
+
+## What it compares
+
+`visual.spec.ts` takes a full-page screenshot of each route on both apps at 560, 1050 and 1440 px, for each
+palette the route shows, with locale `en-GB`, timezone UTC, reduced motion, scale factor 1 and the OS colour
+scheme set to the palette's mode. It checks that `data-theme` is the palette under test on both sides, then
+compares the images with `pixelmatch` (anti-aliasing tolerant). A route fails when the page heights differ or
+more than `PARITY_MAX_DIFF_RATIO` (default 0.05 %) of the pixels differ. Per-test numbers go to
+`output/<stem>.json`. On failure `output/<stem>.reference.png`, `.next.png` and `.diff.png` are kept.
+`output/` is gitignored.
+
+Live values (a timestamp) are painted over in both shots with the route's `mask` selectors. Nothing else is
+masked.
+
+`computed-styles.spec.ts` is the Tailwind check: it needs only the built Next app. It shows the page's
+computed styles are unchanged by Tailwind's layers and that Tailwind's preflight would change them (which is
+why `tailwind.css` leaves preflight out).
+
+## Adding a route (page tickets)
+
+1. Port the page, with its CSS as it is.
+2. Add an entry to `ROUTES` in `routes.ts`: `name`, `path` (the same path on both apps), `palettes` (each
+   `[theme, mode]` the route shows to the audience that reaches it), a `ready` selector that appears once
+   data has loaded, and `mask` selectors for any live value.
+3. A route behind a login has no session in this harness yet. S01-06 adds role sessions to it; until then
+   such a route is recorded as `ported` in the parity map and not `parity verified`.
+4. Run `web/parity/run.sh`, read the diff images of any failure, fix the page (or, if the difference cannot be
+   avoided, record it in `docs/verification/stage-01/discrepancies.md` with the screenshots), and set the
+   route's row in `docs/verification/stage-01/parity-map.md` to `parity verified` with the run's output as
+   evidence.
+
+Do not raise `PARITY_MAX_DIFF_RATIO` to make a route pass.
