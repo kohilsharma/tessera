@@ -52,28 +52,27 @@ for (const route of ROUTES) {
 
         const [reference, next] = shots.map((buffer) => PNG.sync.read(buffer));
         mkdirSync(OUT, { recursive: true });
-        // Different page heights are a layout difference by themselves; pad to compare.
+        // Assert the sizes, never crop or pad: a wider or taller page is a layout difference.
+        if (reference.width !== next.width || reference.height !== next.height) {
+          writeFileSync(path.join(OUT, `${stem}.reference.png`), PNG.sync.write(reference));
+          writeFileSync(path.join(OUT, `${stem}.next.png`), PNG.sync.write(next));
+        }
+        expect(next.width, "page width").toBe(reference.width);
+        expect(next.height, "page height").toBe(reference.height);
+
         const w = reference.width;
-        const h = Math.max(reference.height, next.height);
-        const pad = (png: PNG) => {
-          const out = new PNG({ width: w, height: h });
-          out.data.fill(255);
-          PNG.bitblt(png, out, 0, 0, Math.min(png.width, w), png.height, 0, 0);
-          return out;
-        };
-        const [a, b] = [pad(reference), pad(next)];
+        const h = reference.height;
         const diff = new PNG({ width: w, height: h });
-        const changed = pixelmatch(a.data, b.data, diff.data, w, h, { threshold: 0.1 });
+        const changed = pixelmatch(reference.data, next.data, diff.data, w, h, { threshold: 0.1 });
         const ratio = changed / (w * h);
 
         const summary = { stem, referenceSize: [reference.width, reference.height], nextSize: [next.width, next.height], changed, ratio };
         writeFileSync(path.join(OUT, `${stem}.json`), JSON.stringify(summary, null, 2));
-        if (ratio > MAX_DIFF_RATIO || reference.height !== next.height || reference.width !== next.width) {
+        if (ratio > MAX_DIFF_RATIO) {
           writeFileSync(path.join(OUT, `${stem}.reference.png`), PNG.sync.write(reference));
           writeFileSync(path.join(OUT, `${stem}.next.png`), PNG.sync.write(next));
           writeFileSync(path.join(OUT, `${stem}.diff.png`), PNG.sync.write(diff));
         }
-        expect(next.height, "page height").toBe(reference.height);
         expect(ratio, `${changed} pixels differ`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
       });
     }

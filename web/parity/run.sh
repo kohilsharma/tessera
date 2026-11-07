@@ -63,7 +63,8 @@ wait_for() { # url
   echo "not ready: $1 (see $LOGS)" >&2; return 1
 }
 
-(cd "$HERE/.." && npm run build >"$LOGS/next-build.log" 2>&1) || { tail -n 30 "$LOGS/next-build.log" >&2; exit 1; }
+# Next bakes rewrite destinations into the build, so the build needs the same origin as the server.
+(cd "$HERE/.." && API_ORIGIN=http://localhost:8000 npm run build >"$LOGS/next-build.log" 2>&1) || { tail -n 30 "$LOGS/next-build.log" >&2; exit 1; }
 
 start express "$REPO/backend" -- env "${MOCKS[@]}" DATABASE_URL="$PG_URL/$CLONE_A" REDIS_URL="$REDIS_URL/1" \
   PORT=4000 JWT_SECRET=parity-run-secret UPLOADS_DIR="$HOME/tessera-snapshots/restores/$CLONE_A/uploads" npx tsx src/index.ts
