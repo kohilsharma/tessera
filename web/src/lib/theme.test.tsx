@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { applyTheme, cancelThemeTransition, isDark, readModeHint, THEME_SWEEP_MS, themeForRole, themeTransitionSettled, transitionTheme, writeModeHint } from "@/lib/theme";
-import { roleFromToken, setToken } from "@/lib/token";
+import { clearRoleHint, readRoleHint, writeRoleHint } from "@/lib/session";
 import { ThemeSync } from "@/components/ThemeSync";
+
+// Clerk's session state, which the tests set per case.
+const clerkState: { isSignedIn: boolean | undefined } = { isSignedIn: true };
+vi.mock("@clerk/nextjs", () => ({ useAuth: () => clerkState }));
 import { jsonResponse, renderWithProviders } from "@/test/renderWithProviders";
 
 // #75's contract, and the reason it is worth a test of its own: every visual rule
@@ -241,32 +245,25 @@ describe("the first-paint mode hint", () => {
   });
 });
 
-// The role the first paint uses, before /auth/me has answered. Theming only —
-// the server verifies the signature on every request — so an unreadable token is
-// a missing role rather than an error.
-describe("the role read off the stored token", () => {
-  const encode = (payload: object) =>
-    `header.${btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_")}.signature`;
-
-  it("reads the role out of a token's payload", () => {
-    setToken(encode({ sub: "u1", role: "investor" }));
-    expect(roleFromToken()).toBe("investor");
+// The role the first paint uses, before /auth/me has answered. Theming only: Clerk's token
+// carries no role and the API reads the local row on every request, so a stale or forged hint
+// repaints a page and grants nothing.
+describe("the stored role hint", () => {
+  it("round-trips the role /auth/me answered with", () => {
+    writeRoleHint("investor");
+    expect(readRoleHint()).toBe("investor");
   });
 
-  it("reads no role when there is no token, or the token is not a JWT", () => {
-    expect(roleFromToken()).toBeNull();
-    setToken("not-a-jwt");
-    expect(roleFromToken()).toBeNull();
-  });
-
-  it("reads no role from a payload that carries none", () => {
-    setToken(encode({ sub: "u1" }));
-    expect(roleFromToken()).toBeNull();
+  it("reads no role when nothing was stored, or after sign-out clears it", () => {
+    expect(readRoleHint()).toBeNull();
+    writeRoleHint("admin");
+    clearRoleHint();
+    expect(readRoleHint()).toBeNull();
   });
 
   it("themes what it read, so a reload never flashes the signed-out product", () => {
-    setToken(encode({ sub: "u1", role: "investor" }));
-    applyTheme(roleFromToken(), readModeHint());
+    writeRoleHint("investor");
+    applyTheme(readRoleHint(), readModeHint());
     expect(html().dataset.theme).toBe("terminal");
   });
 });
@@ -288,8 +285,12 @@ describe("the browser chrome", () => {
 });
 
 describe("ThemeSync", () => {
-  it("themes from the server's answer, which outranks the token and the hint", async () => {
-    setToken("header.eyJyb2xlIjoiaW52ZXN0b3IifQ.signature"); // {"role":"investor"}
+  beforeEach(() => {
+    clerkState.isSignedIn = true;
+  });
+
+  it("themes from the server's answer, which outranks the role hint and the mode hint", async () => {
+    writeRoleHint("investor");
     writeModeHint("light");
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ id: "u1", email: "a@b.c", role: "admin", colorMode: "dark" }),
@@ -306,7 +307,9 @@ describe("ThemeSync", () => {
   // Load-bearing: authFetch answers a 401 by navigating to /login, so an
   // unguarded /auth/me from a root-level component is a redirect loop on the
   // login page itself.
-  it("asks nothing of the API when there is no token", async () => {
+  it("asks nothing of the API when nobody is signed in, and ignores a leftover role hint", async () => {
+    clerkState.isSignedIn = false;
+    writeRoleHint("investor");
     renderWithProviders(<ThemeSync />);
 
     await waitFor(() => expect(html().dataset.theme).toBe("newsroom"));
@@ -334,7 +337,6 @@ describe("ThemeSync", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ id: "u1", email: "a@b.c", role: "student", colorMode: "system" }),
     );
-    setToken("a.jwt.token");
 
     renderWithProviders(<ThemeSync />);
     await waitFor(() => expect(html().dataset.theme).toBe("studio"));
@@ -351,7 +353,6 @@ describe("ThemeSync", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ id: "u1", email: "a@b.c", role: "student", colorMode: "light" }),
     );
-    setToken("a.jwt.token");
     // The hint carries the override into the first render, which is what it is for:
     // seeded from 'system' the component would subscribe once and then drop it.
     writeModeHint("light");

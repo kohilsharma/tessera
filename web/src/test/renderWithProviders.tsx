@@ -14,10 +14,12 @@ export function renderWithProviders(ui: ReactElement) {
 
 // The shape api/client.ts's fetch wrapper expects back.
 export function jsonResponse(body: unknown, status = 200): Response {
-  return {
+  const response = {
     ok: status >= 200 && status < 300,
     status,
     json: async () => body,
     blob: async () => new Blob(),
+    clone: () => response,
   } as Response;
+  return response;
 }

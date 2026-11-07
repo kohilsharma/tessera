@@ -6,7 +6,9 @@ id = "health-ok"
 method = "GET"
 path = "/api/v1/health"
 writes = false          # a write case gets fresh clones; read-only cases share one pair
-session = "none"        # S01-06 adds role sessions
+session = "none"        # none | student | investor | admin | inactive (when the data has one)
+expect_status = 429     # optional: both stacks must answer this status (a probe cannot pass by both missing it)
+repeat = 1              # send the request this many times; the last response is compared (rate-limit probes)
 tables = []             # tables whose row-level effects are compared
 headers = ["content-type", "x-request-id"]   # extra headers to compare (these two always are)
 request_headers = { "If-None-Match" = "*" }  # sent to both stacks
@@ -44,6 +46,8 @@ class Case:
     query: dict[str, str] = field(default_factory=dict)
     body: Any = None
     session: str = "none"
+    repeat: int = 1
+    expect_status: int | None = None
     writes: bool = False
     tables: list[str] = field(default_factory=list)
     headers: list[str] = field(default_factory=list)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTheme, COLOR_MODES, MODE_HINT_KEY, ROLE_THEMES, writeModeHint } from "@/lib/theme";
-import { setToken } from "@/lib/token";
+import { writeRoleHint } from "@/lib/session";
 import { themeScript } from "@/lib/themeScript";
 
 // The "no palette flash" criterion: the inline script is what paints the stored role and
@@ -8,7 +8,6 @@ import { themeScript } from "@/lib/themeScript";
 // first-paint call — for every role and mode, rather than to a copy of its logic.
 
 const html = () => document.documentElement;
-const jwt = (role: string) => `h.${btoa(JSON.stringify({ role })).replace(/\+/g, "-").replace(/\//g, "_")}.s`;
 const run = () => new Function(themeScript)();
 
 function stubPrefersDark(matches: boolean) {
@@ -31,7 +30,7 @@ describe("the first-paint theme script", () => {
 
   it.each(cases)("paints role=%s mode=%s osDark=%s exactly as applyTheme does", (role, mode, osDark) => {
     stubPrefersDark(osDark);
-    if (role) setToken(jwt(role));
+    if (role) writeRoleHint(role);
     writeModeHint(mode);
 
     reset();
@@ -49,20 +48,16 @@ describe("the first-paint theme script", () => {
     expect(state()).toEqual({ theme: "newsroom", dark: false });
   });
 
-  it("themes a token with an unknown role, or one that is not a JWT, as signed-out", () => {
+  it("themes an unknown stored role as signed-out", () => {
     stubPrefersDark(false);
-    setToken(jwt("superuser"));
-    run();
-    expect(html().dataset.theme).toBe("newsroom");
-    setToken("not-a-jwt");
-    reset();
+    writeRoleHint("superuser");
     run();
     expect(html().dataset.theme).toBe("newsroom");
   });
 
   it("does not read a role off Object.prototype", () => {
     stubPrefersDark(false);
-    setToken(jwt("constructor"));
+    writeRoleHint("constructor");
     run();
     expect(html().dataset.theme).toBe("newsroom");
   });

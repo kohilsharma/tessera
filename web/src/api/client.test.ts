@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, authFetch, getHealth, getJson, getJsonOrNull, sendJson, toQueryString } from "@/api/client";
-import { setToken, getToken } from "@/lib/token";
+import { ApiError, NO_LOCAL_ACCOUNT, authFetch, getHealth, getJson, getJsonOrNull, sendJson, toQueryString } from "@/api/client";
+import { readRoleHint, writeRoleHint } from "@/lib/session";
 import { jsonResponse } from "@/test/renderWithProviders";
+
+// window.Clerk as ClerkProvider leaves it once loaded.
+function stubClerk(token: string | null) {
+  const signOut = vi.fn(async () => {});
+  vi.stubGlobal("Clerk", { loaded: true, session: token ? { getToken: async () => token } : null, signOut });
+  return { signOut };
+}
 
 describe("the fetch layer", () => {
   it("getHealth reads the same-origin /api/v1/health", async () => {
@@ -49,17 +56,50 @@ describe("the fetch layer", () => {
     expect(new Headers(post.headers).get("Content-Type")).toBe("application/json");
   });
 
-  it("attaches the bearer token, and on a 401 drops it and goes to /login", async () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", { assign });
-    setToken("tok");
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 401));
+  it("attaches the Clerk session token as a bearer header", async () => {
+    stubClerk("tok");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({}));
     await authFetch("/api/v1/auth/me", { headers: { "X-Test": "1" } });
     const headers = new Headers(vi.mocked(fetch).mock.calls[0][1]!.headers);
     expect(headers.get("Authorization")).toBe("Bearer tok");
     expect(headers.get("X-Test")).toBe("1");
-    expect(getToken()).toBeNull();
+  });
+
+  it("sends no Authorization header when signed out", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({}));
+    await authFetch("/api/v1/health");
+    expect(new Headers(vi.mocked(fetch).mock.calls[0][1]!.headers).has("Authorization")).toBe(false);
+  });
+
+  it("on a 401 ends the Clerk session, drops the role hint and goes to /login", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign, pathname: "/stories" });
+    const { signOut } = stubClerk("tok");
+    writeRoleHint("student");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Invalid or expired token" }, 401));
+    await authFetch("/api/v1/auth/me");
+    expect(signOut).toHaveBeenCalled();
+    expect(readRoleHint()).toBeNull();
     expect(assign).toHaveBeenCalledWith("/login");
+  });
+
+  it("sends a signed-in visitor with no local account to finish registering, keeping the session", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign, pathname: "/dashboard" });
+    const { signOut } = stubClerk("tok");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: NO_LOCAL_ACCOUNT }, 401));
+    await authFetch("/api/v1/auth/me");
+    expect(assign).toHaveBeenCalledWith("/register");
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not redirect to the page it is already on", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign, pathname: "/register" });
+    stubClerk("tok");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: NO_LOCAL_ACCOUNT }, 401));
+    await authFetch("/api/v1/auth/me");
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("serialises query params, skipping undefined", () => {

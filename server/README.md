@@ -2,7 +2,7 @@
 
 Target backend (ADR-0041): FastAPI, SQLAlchemy, Alembic, Celery. Stage 01 builds it beside the
 reference in `backend/`. So far: the database layer (S01-02, #121) and the app foundation with `GET /api/v1/health`
-(S01-03, #122).
+(S01-03, #122) and Clerk identity (S01-06, #125).
 
 Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and `uv.lock`.
 
@@ -100,3 +100,47 @@ a transaction does not lock out concurrent DDL.
 On a match it runs `alembic stamp 0001`. Stamping creates only the `alembic_version` table; no
 application table is touched, and TypeORM's `migrations` table stays as history.
 The founder approved this metadata-table exception to issue #121's zero-DDL criterion on 2026-11-05.
+
+## Identity (S01-06, #125)
+
+Clerk signs people in; the local `users` row is the owner key and the only source of role and active
+state. `users."clerkUserId"` (revision `0002`, nullable, unique) maps a Clerk user to the row. Never link
+by email.
+
+Every authenticated route depends on `tessera.auth.deps.current_user` (or `require_role`). It reads
+`Authorization: Bearer <Clerk session token>` (the header only, never a cookie), verifies it without a
+network call, takes `sub`, and loads the user by `clerkUserId` on every request. Missing or bad token:
+401. No local row: 401 "Token identifies a user that no longer exists". Inactive: 401 "This account is
+deactivated". Claims and metadata beyond `sub` are never read, so a token cannot grant a role.
+
+Settings (environment or `server/.env`):
+
+| Variable | Meaning |
+|---|---|
+| `CLERK_JWT_KEY` | the instance's PEM public key (networkless verification) |
+| `CLERK_AUTHORIZED_PARTIES` | comma separated origins allowed as the token's `azp`, e.g. `http://localhost:3000` |
+| `CLERK_ISSUER` | the Frontend API URL; when set, `iss` must equal it (Clerk's SDK does not check it) |
+| `CLERK_SECRET_KEY` | Backend API calls: read the user's verified email, set `external_id`, delete the user |
+| `TEST_SESSION_PUBLIC_KEY` | tests and the parity harness only; see below |
+
+With no `CLERK_JWT_KEY` every token is refused (the app still starts).
+
+`POST /auth/register` is "complete local registration": a verified Clerk session with no local user, body
+`{role}` (`student` or `investor`), the email taken from Clerk's verified primary address, `external_id`
+set to the local UUID. `POST /auth/login` is retired. `DELETE /auth/me` deletes the local user (same
+cascades and last-admin guard as the reference) and then the Clerk user; if Clerk fails the id goes into
+`clerk_pending_deletions` for S01-07's reconciliation command.
+
+Admin is never self-registered:
+
+```bash
+cd server && uv run tessera provision-admin --clerk-user-id user_xxx   # refuses sk_live_ keys without --allow-live-keys
+```
+
+Test sessions: `TEST_SESSION_PUBLIC_KEY` makes the app trust a local key pair (`tessera.auth.testing`
+signs Clerk-shaped tokens: `sub`, `sid`, `azp`, `iat`, `nbf`, `exp`) and use an in-memory Clerk. `Settings`
+refuses to build when it is set beside `CLERK_SECRET_KEY` or `CLERK_JWT_KEY`. The pytest fixtures pass
+`_env_file=None` so `server/.env` (real dev keys) never reaches a test; the parity harness blanks both
+Clerk variables for the FastAPI process.
+
+An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.

@@ -1,9 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { ROUTES, WIDTHS } from "./routes";
+import { ClerkTestUser, referenceToken } from "./sessions";
 
 // Reference: Vite on 5173 against Express on 4000. New: Next on 3000 against FastAPI on
 // 8000. Each pair runs on its own clone of one restored template (run.sh).
@@ -16,14 +17,46 @@ const NEXT = process.env.PARITY_NEXT_URL ?? "http://localhost:3000";
 const MAX_DIFF_RATIO = Number(process.env.PARITY_MAX_DIFF_RATIO ?? 0.0005);
 const OUT = path.resolve(__dirname, "output");
 
+let clerkUser: ClerkTestUser | undefined;
+test.beforeAll(async () => {
+  if (ROUTES.some((route) => route.session)) clerkUser = await ClerkTestUser.create();
+});
+test.afterAll(async () => {
+  await clerkUser?.remove();
+});
+
+// Gives the context the session the route asks for, the way each app keeps one.
+async function signIn(context: BrowserContext, base: string): Promise<void> {
+  if (base === REFERENCE) {
+    const token = referenceToken();
+    await context.addInitScript((value) => localStorage.setItem("tessera_token", value), token);
+    return;
+  }
+  const ticket = await clerkUser!.ticket();
+  const page = await context.newPage();
+  await page.goto(`${base}/login`, { waitUntil: "load" });
+  await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true);
+  await page.evaluate(async (value) => {
+    const clerk = (window as unknown as { Clerk: any }).Clerk;
+    const attempt = await clerk.client.signIn.create({ strategy: "ticket", ticket: value });
+    await clerk.setActive({ session: attempt.createdSessionId });
+  }, ticket);
+  await page.close();
+}
+
 async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], width: number): Promise<Buffer> {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(base + route.path, { waitUntil: "load" });
   await page.waitForSelector(route.ready);
-  await page.evaluate(() => document.fonts.ready);
-  // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and
-  // /login, /register are not ported yet, so the network is never quiet. The ready
-  // selector is what says the data has arrived.
+  // fonts.ready alone can settle before a face is requested (faces load when their text is laid
+  // out), which once left the mono face unloaded on /account. Load every declared face first.
+  await page.evaluate(async () => {
+    await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
+    await document.fonts.ready;
+  });
+  // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and some
+  // are not ported yet, so the network is never quiet. The ready selector is what says
+  // the data has arrived.
   return page.screenshot({
     fullPage: true,
     animations: "disabled",
@@ -42,6 +75,7 @@ for (const route of ROUTES) {
         const themes: (string | null)[] = [];
         for (const base of [REFERENCE, NEXT]) {
           const context = await browser.newContext({ colorScheme: mode });
+          if (route.session) await signIn(context, base);
           const page = await context.newPage();
           shots.push(await shoot(page, base, route, width));
           themes.push(await page.evaluate(() => document.documentElement.dataset.theme ?? null));

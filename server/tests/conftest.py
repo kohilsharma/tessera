@@ -1,7 +1,7 @@
 """Fixtures for tests that need Postgres. Needs Docker (testcontainers).
 
 `migrated_database` is the one later tickets use: a fresh database at Alembic head, cloned
-from a template that is migrated once per session. `typeorm_database` is the same schema
+from a template that is migrated once per session. `typeorm_database` is the baseline (0001) schema
 shaped like a database TypeORM built (a `migrations` ledger, no `alembic_version`).
 """
 
@@ -21,6 +21,7 @@ from tessera.db.guards import TYPEORM_TERMINAL_NAME, TYPEORM_TERMINAL_TIMESTAMP
 
 IMAGE = "pgvector/pgvector:pg16"
 TEMPLATE = "tessera_test_template"
+BASELINE_TEMPLATE = "tessera_test_baseline"
 
 
 @pytest.fixture(scope="session")
@@ -54,6 +55,14 @@ def migrated_template(postgres: PostgresContainer) -> str:
     return TEMPLATE
 
 
+@pytest.fixture(scope="session")
+def baseline_template(postgres: PostgresContainer) -> str:
+    """Revision 0001 only: what a TypeORM-built database looks like before adoption and later revisions."""
+    run_sql(postgres, "postgres", f"CREATE DATABASE {BASELINE_TEMPLATE}")
+    command.upgrade(alembic_config(database_url_for(postgres, BASELINE_TEMPLATE)), "0001")
+    return BASELINE_TEMPLATE
+
+
 def _database(postgres: PostgresContainer, template: str | None) -> Iterator[URL]:
     name = f"tessera_t_{uuid.uuid4().hex[:10]}"
     suffix = f" TEMPLATE {template}" if template else ""
@@ -75,20 +84,25 @@ def migrated_database(postgres: PostgresContainer, migrated_template: str) -> It
 
 
 @pytest.fixture
-def typeorm_database(postgres: PostgresContainer, migrated_database: URL) -> URL:
+def typeorm_database(postgres: PostgresContainer, baseline_template: str) -> Iterator[URL]:
     """The baseline schema as TypeORM leaves it: a ledger ending at the terminal migration, no Alembic."""
-    run_sql(
-        postgres,
-        migrated_database.database,
-        f"""
-        DROP TABLE alembic_version;
-        CREATE TABLE migrations (id integer NOT NULL PRIMARY KEY, "timestamp" bigint NOT NULL, name varchar NOT NULL);
-        INSERT INTO migrations VALUES
-          (38, 1755778000000, 'RecordMergedBriefs1755778000000'),
-          (39, {TYPEORM_TERMINAL_TIMESTAMP}, '{TYPEORM_TERMINAL_NAME}');
-        """,
-    )
-    return migrated_database
+    clone = _database(postgres, baseline_template)
+    url = next(clone)
+    try:
+        run_sql(
+            postgres,
+            url.database,
+            f"""
+            DROP TABLE alembic_version;
+            CREATE TABLE migrations (id integer NOT NULL PRIMARY KEY, "timestamp" bigint NOT NULL, name varchar NOT NULL);
+            INSERT INTO migrations VALUES
+              (38, 1755778000000, 'RecordMergedBriefs1755778000000'),
+              (39, {TYPEORM_TERMINAL_TIMESTAMP}, '{TYPEORM_TERMINAL_NAME}');
+            """,
+        )
+        yield url
+    finally:
+        clone.close()
 
 
 @pytest.fixture(scope="session")

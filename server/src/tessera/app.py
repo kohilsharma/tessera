@@ -12,6 +12,8 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy import create_engine
 
+from tessera.auth.clerk import ClerkApiGateway, ClerkGateway, InMemoryClerk
+from tessera.auth.verifier import JwtKeyVerifier, SessionVerifier
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
 from tessera.lib.errors import install_error_handlers
@@ -20,13 +22,26 @@ from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import health
+from tessera.routes import auth, health
 from tessera.settings import Settings
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def build_identity(settings: Settings) -> tuple[SessionVerifier | None, ClerkGateway | None]:
+    """Test sessions use a local public key and an in-memory Clerk; otherwise Clerk's JWT key and API."""
+    if settings.test_session_public_key.strip():
+        return JwtKeyVerifier(settings.test_session_public_key, settings.authorized_parties, settings.clerk_issuer), InMemoryClerk()
+    verifier = JwtKeyVerifier(settings.clerk_jwt_key, settings.authorized_parties, settings.clerk_issuer) if settings.clerk_jwt_key.strip() else None
+    clerk = ClerkApiGateway(settings.clerk_secret_key) if settings.clerk_secret_key.strip() else None
+    return verifier, clerk
+
+
+def create_app(
+    settings: Settings | None = None, *, verifier: SessionVerifier | None = None, clerk: ClerkGateway | None = None
+) -> FastAPI:
+    """`verifier` and `clerk` override what the settings build, for tests."""
     settings = settings or Settings()  # type: ignore[call-arg]  # fields come from the environment
     configure_logging(settings.log_level)
+    built_verifier, built_clerk = build_identity(settings)
     url = to_sqlalchemy_url(settings.database_url)
     refuse_reference_database(url)
     engine = create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
@@ -42,6 +57,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = ExpressRoute
     app.state.engine = engine
+    app.state.verifier = verifier or built_verifier  # None: every token is refused
+    app.state.clerk = clerk or built_clerk
     install_error_handlers(app)
     limits = [
         auth_limit(settings.auth_rate_limit_window_ms, settings.auth_rate_limit_max),
@@ -50,4 +67,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RateLimitMiddleware, store=RedisStore(redis), limits=limits)
     app.add_middleware(RequestContextMiddleware)  # added last, so outermost
     app.include_router(health.router)
+    app.include_router(auth.router)
     return app

@@ -16,9 +16,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
+import jwt
+import psycopg
 import redis
+from alembic import command
 
 from parity.compare import Response
+from tessera.auth.testing import TEST_PARTY, make_key_pair, sign_session
+from tessera.db.adopt import adopt
+from tessera.db.engine import alembic_config, to_sqlalchemy_url
 
 REPO = Path(__file__).resolve().parents[2]
 SERVER = REPO / "server"
@@ -31,6 +37,11 @@ REDIS_BASE = os.environ.get("PARITY_REDIS_URL", "redis://localhost:6380")
 EXPRESS_PORT = int(os.environ.get("PARITY_EXPRESS_PORT", "4000"))
 FASTAPI_PORT = int(os.environ.get("PARITY_FASTAPI_PORT", "8000"))
 EXPRESS_REDIS_DB, FASTAPI_REDIS_DB = 1, 2
+EXPRESS_JWT_SECRET = "parity-run-secret"
+# One test key pair per run: FastAPI trusts the public half (and no Clerk key), tokens are signed here.
+TEST_PRIVATE_KEY, TEST_PUBLIC_KEY = make_key_pair()
+SESSION_KINDS = {"student": "role = 'student' AND active", "investor": "role = 'investor' AND active",
+                 "admin": "role = 'admin' AND active", "inactive": "NOT active"}
 
 # Mock providers on both sides: no key, no live call.
 MOCK_ENV = {
@@ -79,6 +90,7 @@ class Stack:
     database: str
     redis_url: str
     process: subprocess.Popen | None = None
+    sessions: dict[str, str] = field(default_factory=dict)  # kind -> Authorization header value
     client: httpx.Client = field(default_factory=lambda: httpx.Client(timeout=30, follow_redirects=False))
 
     @property
@@ -97,9 +109,12 @@ class Stack:
         env.pop("NODE_ENV", None)  # the reference uses its in-memory limiter under test; parity wants Redis
         if self.kind == "express":
             env["UPLOADS_DIR"] = str(SNAPSHOT_ROOT / "restores" / self.database / "uploads")
-            env["JWT_SECRET"] = "parity-run-secret"
+            env["JWT_SECRET"] = EXPRESS_JWT_SECRET
             command, cwd = ["npx", "tsx", "src/index.ts"], REPO / "backend"
         else:
+            self._bring_to_head()
+            env.update({"TEST_SESSION_PUBLIC_KEY": TEST_PUBLIC_KEY, "CLERK_AUTHORIZED_PARTIES": TEST_PARTY,
+                        "CLERK_SECRET_KEY": "", "CLERK_JWT_KEY": ""})  # blank beats server/.env
             command = [sys.executable, "-m", "uvicorn", "tessera.app:create_app", "--factory", "--port", str(self.port)]
             cwd = SERVER
         self.process = subprocess.Popen(
@@ -117,6 +132,31 @@ class Stack:
             time.sleep(0.5)
         raise RuntimeError(f"{self.kind} was not healthy within 90 s")
 
+    def _bring_to_head(self) -> None:
+        """The clone comes from a TypeORM-built template: adopt it once, then run the Alembic revisions."""
+        url = to_sqlalchemy_url(self.database_url)
+        with psycopg.connect(self.database_url, autocommit=True) as conn:
+            adopted = conn.execute("SELECT to_regclass('public.alembic_version') IS NOT NULL").fetchone()[0]
+        if not adopted:
+            adopt(url)
+        command.upgrade(alembic_config(url), "head")
+
+    def open_sessions(self) -> None:
+        """One Student, Investor and Admin (and an inactive user when the data has one), chosen the same way on both clones."""
+        with psycopg.connect(self.database_url, autocommit=True) as conn:
+            for kind, where in SESSION_KINDS.items():
+                row = conn.execute(f'SELECT id, role FROM users WHERE {where} ORDER BY "createdAt", id LIMIT 1').fetchone()
+                if row is None:
+                    continue  # the restored data may have no inactive user
+                user_id, role = str(row[0]), row[1]
+                if self.kind == "express":
+                    token = jwt.encode({"sub": user_id, "role": role}, EXPRESS_JWT_SECRET, algorithm="HS256")
+                else:
+                    subject = f"parity_{kind}"
+                    conn.execute('UPDATE users SET "clerkUserId" = %s WHERE id = %s', (subject, user_id))
+                    token = sign_session(TEST_PRIVATE_KEY, subject, ttl=6 * 3600)
+                self.sessions[kind] = f"Bearer {token}"
+
     def stop(self) -> None:
         if self.process and self.process.poll() is None:
             os.killpg(self.process.pid, signal.SIGTERM)
@@ -130,7 +170,12 @@ class Stack:
         redis.from_url(self.redis_url).flushdb()
 
     def send(self, method: str, path: str, query: dict, body, request_id: str,
-             request_headers: dict[str, str] | None = None, raw_body: str | None = None) -> Response:
+             request_headers: dict[str, str] | None = None, raw_body: str | None = None,
+             session: str = "none") -> Response:
+        if session != "none":
+            if session not in self.sessions:
+                raise RuntimeError(f"stack {self.label} has no {session!r} session (the restored data has no such user)")
+            request_headers = {**(request_headers or {}), "Authorization": self.sessions[session]}
         payload = {}
         if raw_body is not None:
             payload = {"content": raw_body.encode()}
@@ -155,6 +200,8 @@ class Pair:
         try:
             self.a.start()
             self.b.start()
+            self.a.open_sessions()
+            self.b.open_sessions()
         except Exception:
             self.stop()
             raise

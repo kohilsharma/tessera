@@ -6,6 +6,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   testMatch: "*.spec.ts",
+  testIgnore: "live/**",
   outputDir: "output/results",
   fullyParallel: false,
   workers: 1,

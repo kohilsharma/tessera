@@ -1,5 +1,5 @@
 import { COLOR_MODES, MODE_HINT_KEY, ROLE_THEMES, SIGNED_OUT_THEME } from "@/lib/theme";
-import { TOKEN_STORAGE_KEY } from "@/lib/token";
+import { ROLE_HINT_KEY } from "@/lib/session";
 
 // The first-paint half of theme.ts, as source for an inline <script> in the root
 // layout. The reference calls applyTheme(roleFromToken(), readModeHint()) in main.tsx
@@ -18,8 +18,7 @@ export const themeScript = `(function () {
   var role = null;
   var mode = "system";
   try {
-    var token = localStorage.getItem(${JSON.stringify(TOKEN_STORAGE_KEY)});
-    if (token) role = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role;
+    role = localStorage.getItem(${JSON.stringify(ROLE_HINT_KEY)});
   } catch (e) {}
   try {
     var hint = localStorage.getItem(${JSON.stringify(MODE_HINT_KEY)});

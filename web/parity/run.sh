@@ -53,6 +53,16 @@ echo "template $TEMPLATE; reference on $CLONE_A, new app on $CLONE_B"
 
 MOCKS=(EMBEDDING_PROVIDER=mock SYNTHESIS_PROVIDER=mock MARKET_PROVIDER=mock GEMINI_API_KEY= EMBEDDING_API_KEY= SYNTHESIS_API_KEY= MARKET_API_KEY=)
 
+# The new app's clone is built by TypeORM's ledger: adopt it once, then the Alembic revisions (S01-06 adds the
+# clerkUserId column the sign-in lookup needs).
+bring_to_head() { # database
+  local has
+  has=$(docker exec "$PG_CONTAINER" psql -U tessera -d "$1" -Atc "select to_regclass('public.alembic_version') is not null")
+  if [ "$has" = "f" ]; then (cd "$REPO/server" && DATABASE_URL="$PG_URL/$1" uv run tessera-db adopt >"$LOGS/adopt.log" 2>&1); fi
+  (cd "$REPO/server" && DATABASE_URL="$PG_URL/$1" uv run alembic upgrade head >"$LOGS/alembic.log" 2>&1)
+}
+bring_to_head "$CLONE_B"
+
 start() { # name dir -- command...
   local name="$1" dir="$2"; shift 3
   (cd "$dir" && exec setsid "$@" >"$LOGS/$name.log" 2>&1) &
@@ -69,7 +79,7 @@ wait_for() { # url
 start express "$REPO/backend" -- env "${MOCKS[@]}" DATABASE_URL="$PG_URL/$CLONE_A" REDIS_URL="$REDIS_URL/1" \
   PORT=4000 JWT_SECRET=parity-run-secret UPLOADS_DIR="$HOME/tessera-snapshots/restores/$CLONE_A/uploads" npx tsx src/index.ts
 start fastapi "$REPO/server" -- env "${MOCKS[@]}" DATABASE_URL="$PG_URL/$CLONE_B" REDIS_URL="$REDIS_URL/2" \
-  uv run uvicorn tessera.app:create_app --factory --port 8000
+  CLERK_AUTHORIZED_PARTIES=http://localhost:3000 uv run uvicorn tessera.app:create_app --factory --port 8000
 start vite "$REPO/frontend" -- npx vite --port 5173 --strictPort
 start next "$HERE/.." -- env API_ORIGIN=http://localhost:8000 npx next start --port 3000
 
@@ -79,5 +89,7 @@ wait_for http://localhost:5173/api/v1/health
 wait_for http://localhost:3000/api/v1/health
 
 cd "$HERE/.."
+# Signed-in routes: the spec reads these to pick the same Student on both clones.
+export PARITY_CLONE_A="$CLONE_A" PARITY_CLONE_B="$CLONE_B" PG_CONTAINER
 rm -f parity/output/*.png parity/output/*.json
 npx playwright test --config parity/playwright.config.ts "$@"

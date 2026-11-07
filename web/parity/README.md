@@ -44,8 +44,12 @@ why `tailwind.css` leaves preflight out).
 2. Add an entry to `ROUTES` in `routes.ts`: `name`, `path` (the same path on both apps), `palettes` (each
    `[theme, mode]` the route shows to the audience that reaches it), a `ready` selector that appears once
    data has loaded, and `mask` selectors for any live value.
-3. A route behind a login has no session in this harness yet. S01-06 adds role sessions to it; until then
-   such a route is recorded as `ported` in the parity map and not `parity verified`.
+3. A route behind a login sets `session: "student"` in `routes.ts` (the only role covered so far). The
+   reference gets a JWT signed with the run's `JWT_SECRET`; the new app gets a real Clerk session from the
+   development instance: `sessions.ts` creates a throwaway Clerk user (key from `web/.env.local`, never a
+   `sk_live_` key), links it to the same first Student on clone B, signs in with a one-time ticket, and
+   deletes the user afterwards. `run.sh` adopts clone B and runs the Alembic revisions first, and starts
+   FastAPI with the real Clerk keys from `server/.env` and `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`.
 4. Run `web/parity/run.sh`, read the diff images of any failure, fix the page (or, if the difference cannot be
    avoided, record it in `docs/verification/stage-01/discrepancies.md` with the screenshots), and set the
    route's row in `docs/verification/stage-01/parity-map.md` to `parity verified` with the run's output as

@@ -25,11 +25,18 @@ def _run(case, pair: Pair) -> list[str]:
     tables = case.tables
     with _connect(pair.a) as ca, _connect(pair.b) as cb:
         before = (snapshot(ca, tables), snapshot(cb, tables)) if tables else None
-        a = pair.a.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body)
-        b = pair.b.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body)
+        for _ in range(case.repeat - 1):  # earlier hits count against the limiter; only the last is compared
+            for stack in (pair.a, pair.b):
+                stack.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body, case.session)
+        a = pair.a.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body, case.session)
+        b = pair.b.send(case.method, case.path, case.query, case.body, request_id, case.request_headers, case.raw_body, case.session)
         if os.environ.get("PARITY_BREAK") == case.id:  # self-test: prove a broken case shows a diff
             b = Response(b.status, b.headers, b.body.replace(b'"ok"', b'"broken"', 1))
         diffs = compare(case, a, b)
+        if case.expect_status is not None:
+            for label, got in (("A", a), ("B", b)):
+                if got.status != case.expect_status:
+                    diffs.append(f"expected status {case.expect_status}: {label} answered {got.status}")
         if tables:
             db_ignores = [i.path.removeprefix("db.") for i in case.ignore if i.path.startswith("db.")]
             tree_a = effects(before[0], snapshot(ca, tables), db_ignores)

@@ -12,7 +12,7 @@ from tessera.db.guards import Refused, refuse_reference_database
 
 def test_clean_bootstrap_matches_committed_baseline_schema(empty_database, container_id, monkeypatch):
     monkeypatch.setenv("PG_CONTAINER", container_id)
-    command.upgrade(alembic_config(empty_database), "head")
+    command.upgrade(alembic_config(empty_database), "0001")
     with create_engine(empty_database).begin() as conn:
         actual = live_schema(conn)
     assert actual == BASELINE_SCHEMA.read_text()
@@ -29,7 +29,7 @@ def test_bootstrap_creates_extensions_and_records_the_revision(empty_database):
     with create_engine(empty_database).connect() as conn:
         extensions = set(conn.execute(text("SELECT extname FROM pg_extension")).scalars())
         assert {"vector", "pg_trgm", "uuid-ossp"} <= extensions
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0001"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
         assert conn.execute(text("SELECT to_regclass('public.migrations')")).scalar_one() is None
 
 

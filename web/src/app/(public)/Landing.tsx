@@ -67,8 +67,8 @@ const ROLES = [
   { name: "Admin", body: "Connectors, the review queues, generation failures, and versioned prompt tuning." },
 ];
 
-// The reference redirects a signed-in visitor to /dashboard here. That arrives with the
-// authenticated route group in S01-06 (Clerk); until then every visitor sees the page.
+// The reference redirects a signed-in visitor to /dashboard from here. In Next the proxy
+// (src/proxy.ts) does it before this renders, so the page only ever draws for a signed-out visitor.
 export default function Landing() {
   return (
     <main className={styles.page}>
