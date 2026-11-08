@@ -8,5 +8,6 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   timeout: 120_000,
+  expect: { timeout: 20_000 },
   use: { ...(process.env.PARITY_CHROME ? { launchOptions: { executablePath: process.env.PARITY_CHROME } } : {}) },
 });

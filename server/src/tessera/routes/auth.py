@@ -50,6 +50,15 @@ def unique_violation_of(exc: IntegrityError) -> str | None:
     return getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
 
 
+def check_password(request: Request, user: User, password: str) -> None:
+    try:
+        matches = clerk_gateway(request).verify_password(user.clerkUserId, password)
+    except ClerkError:
+        raise ApiError(502, "The sign-in service could not be reached") from None
+    if not matches:
+        raise ApiError(401, "Current password is incorrect")
+
+
 @router.post("/auth/register")
 def register(
     request: Request,
@@ -111,14 +120,21 @@ def update_me(
     fields = body or {}
     if "role" in fields or "theme" in fields:
         raise ApiError(422, "Your role sets your Role Theme; neither can be changed here")
-    if "newPassword" in fields or "currentPassword" in fields:
-        raise ApiError(422, "Change your password in your sign-in account settings")
     email = fields.get("email")
     if "email" in fields and (not isinstance(email, str) or not EMAIL_RE.match(email)):
         raise ApiError(422, "A valid email is required")
+    if "newPassword" in fields and "currentPassword" not in fields:
+        raise ApiError(422, "Changing your password requires your current one")
+    if "newPassword" in fields and (not isinstance(fields["newPassword"], str) or len(fields["newPassword"]) < 8):
+        raise ApiError(422, "New password must be at least 8 characters")
+    if "currentPassword" in fields and not isinstance(fields["currentPassword"], str):
+        raise ApiError(422, "Current password must be a string")
     color_mode = fields.get("colorMode")
     if "colorMode" in fields and color_mode not in COLOR_MODES:
         raise ApiError(422, f"Colour mode must be one of: {', '.join(COLOR_MODES)}")
+
+    if "currentPassword" in fields:
+        check_password(request, user, fields["currentPassword"])
 
     if "email" in fields:
         normalized = normalize_email(email)
@@ -136,26 +152,46 @@ def update_me(
     if "colorMode" in fields:
         user.colorMode = color_mode
     try:
+        session.flush()
+        if "newPassword" in fields:
+            clerk_gateway(request).update_password(user.clerkUserId, fields["newPassword"])
         session.commit()
     except IntegrityError:
         session.rollback()
         raise ApiError(409, "Email is already registered") from None
+    except ClerkError:
+        session.rollback()
+        raise ApiError(502, "The sign-in service could not be reached") from None
     session.refresh(user)
     return JSONResponse(to_public_user(user))
 
 
 @router.delete("/auth/me")
-def delete_me(request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> Response:
+def delete_me(
+    request: Request,
+    body: Any = Body(None),
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    password = body.get("currentPassword") if isinstance(body, dict) else None
+    if not isinstance(password, str) or not password:
+        raise ApiError(422, "Your current password is required to delete your account")
+    check_password(request, user, password)
     # Owned rows (briefs, flashcards, watchlist) cascade at the database; shared records keep their rows.
     if would_strand_the_install(session, user, NextUserState(deleted=True)):
         raise ApiError(409, LAST_ADMIN_REFUSAL)
     clerk_user_id = user.clerkUserId
+    pending = ClerkPendingDeletion(clerkUserId=clerk_user_id, reason="Clerk deletion awaiting confirmation")
+    session.add(pending)
     session.delete(user)
     session.commit()
     try:
         clerk_gateway(request).delete_user(clerk_user_id)
     except Exception as exc:  # the local deletion stands; S01-07's reconciliation command finishes the Clerk side
-        session.add(ClerkPendingDeletion(clerkUserId=clerk_user_id, reason=str(exc)[:500]))
+        pending.reason = str(exc)[:500]
         session.commit()
         log("error", "auth.clerk_delete_failed", errorCode="clerk_unavailable")
+    else:
+        session.delete(pending)
+        session.commit()
     return Response(status_code=204)

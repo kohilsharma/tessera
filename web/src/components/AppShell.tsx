@@ -4,11 +4,11 @@ import { useLayoutEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
 import Wordmark from "./Wordmark";
 import IdentityMenu from "./IdentityMenu";
 import { getMe, type UserRole } from "@/api/client";
 import { useMotions } from "./motion";
+import RouteTransition from "./RouteTransition";
 import {
   Article,
   Binoculars,
@@ -63,9 +63,6 @@ const ROLE_LINKS: Record<UserRole, NavEntry[]> = {
 // The full chrome for authenticated routes: wordmark, primary nav, identity control. The
 // authenticated route group's layout wears it once, so no page does. aria-current="page" marks the
 // current route, as the reference's NavLink did (the entry and everything beneath it).
-// shortcut: the page enters but does not animate out. The reference held the old page with
-// AnimatePresence while the new one mounted; the App Router unmounts the old one first. Revisit
-// with the first page that needs it.
 export default function AppShell({ children }: { children: ReactNode }) {
   // The same ["me"] the identity menu waits on, so the role costs no second
   // request: the query is shared, and the nav settles with the identity.
@@ -93,13 +90,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <IdentityMenu />
       </header>
-      <div className="page-ground">
-        {/* flow-root so the page's own top margins (a state's 22px, a section's 44px) start
-            inside this wrapper rather than collapsing through it into the ground. */}
-        <motion.div key={pathname} {...motions.enter} style={{ display: "flow-root" }}>
-          {children}
-        </motion.div>
-      </div>
+      <RouteTransition pathname={pathname} enter={motions.enter} exit={motions.exit}>
+        {children}
+      </RouteTransition>
     </>
   );
 }

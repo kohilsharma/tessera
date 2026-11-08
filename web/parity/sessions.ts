@@ -3,6 +3,8 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createClerkClient } from "@clerk/nextjs/server";
+import type { UserRole } from "../src/api/client";
+import type { Mode } from "./routes";
 
 // Signed-in routes need a session on both apps (S01-06). The reference gets a JWT signed with the
 // run's JWT_SECRET, as Express issues them. The new app gets a real Clerk session from the dev
@@ -12,12 +14,21 @@ const PG_CONTAINER = process.env.PG_CONTAINER ?? "ai-news-platform-postgres-1";
 const EXPRESS_JWT_SECRET = "parity-run-secret";
 
 function psql(database: string, sql: string): string {
+  if (!database || database === "tessera") throw new Error("Visual parity requires a disposable database clone");
   return execFileSync("docker", ["exec", PG_CONTAINER, "psql", "-U", "tessera", "-d", database, "-Atc", sql], {
     encoding: "utf8",
   }).trim();
 }
 
-const STUDENT_SQL = `select id from users where role = 'student' and active order by "createdAt", id limit 1`;
+const userSql = (role: UserRole) => `select id from users where role = '${role}' and active order by "createdAt", id limit 1`;
+
+export function setAccountMode(role: UserRole, mode: Mode): void {
+  for (const database of [process.env.PARITY_CLONE_A!, process.env.PARITY_CLONE_B!]) {
+    const id = psql(database, userSql(role));
+    if (!id) throw new Error(`No active ${role} in ${database}`);
+    psql(database, `update users set "colorMode" = '${mode}' where id = '${id}'`);
+  }
+}
 
 function signJwt(payload: object): string {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -27,9 +38,9 @@ function signJwt(payload: object): string {
 }
 
 /** The token the Vite reference keeps in localStorage for the first Student on clone A. */
-export function referenceToken(): string {
-  const id = psql(process.env.PARITY_CLONE_A!, STUDENT_SQL);
-  return signJwt({ sub: id, role: "student" });
+export function referenceToken(role: UserRole): string {
+  const id = psql(process.env.PARITY_CLONE_A!, userSql(role));
+  return signJwt({ sub: id, role });
 }
 
 function secretKey(): string {
@@ -47,18 +58,24 @@ export class ClerkTestUser {
     private readonly database: string,
   ) {}
 
-  static async create(): Promise<ClerkTestUser> {
+  static async create(role: UserRole): Promise<ClerkTestUser> {
     const key = secretKey();
     if (key.startsWith("sk_live_")) throw new Error("refusing to create test users with a production Clerk key");
     const clerk = createClerkClient({ secretKey: key });
+    const database = process.env.PARITY_CLONE_B!;
+    const localId = psql(database, userSql(role));
+    if (!localId) throw new Error(`No active ${role} in ${database}`);
     const user = await clerk.users.createUser({
       emailAddress: [`s0106-visual-${randomBytes(4).toString("hex")}+clerk_test@example.com`],
       password: randomBytes(18).toString("base64url"),
       skipPasswordChecks: true,
     });
-    const database = process.env.PARITY_CLONE_B!;
-    const studentId = psql(database, STUDENT_SQL);
-    psql(database, `update users set "clerkUserId" = '${user.id}' where id = '${studentId}'`);
+    try {
+      psql(database, `update users set "clerkUserId" = '${user.id}' where id = '${localId}'`);
+    } catch (err) {
+      await clerk.users.deleteUser(user.id);
+      throw err;
+    }
     return new ClerkTestUser(clerk, user.id, database);
   }
 

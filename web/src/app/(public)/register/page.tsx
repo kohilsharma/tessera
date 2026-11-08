@@ -143,6 +143,21 @@ export default function Register() {
     }
   }
 
+  async function onResend() {
+    setCodeError(undefined);
+    setResent(false);
+    setSubmitting(true);
+    try {
+      const { error } = await signUp.verifications.sendEmailCode();
+      if (error) throw error;
+      setResent(true);
+    } catch (err) {
+      setCodeError(codeMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (checking) {
     return (
       <main className="form-page">
@@ -159,7 +174,7 @@ export default function Register() {
         pending={submitting || fetchStatus === "fetching"}
         resent={resent}
         onVerify={(code) => void onVerify(code)}
-        onResend={() => void signUp.verifications.sendEmailCode().then(() => setResent(true))}
+        onResend={() => void onResend()}
         onBack={() => {
           void signUp.reset();
           setPhase("form");

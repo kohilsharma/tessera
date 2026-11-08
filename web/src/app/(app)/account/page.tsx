@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useUser } from "@clerk/nextjs";
-import type { EmailAddressResource } from "@clerk/shared/types";
-import { deleteAccount, getMe, updateColorMode, updateEmail, type User } from "@/api/client";
+import { useReverification, useSession, useUser } from "@clerk/nextjs";
+import type { EmailAddressResource, SessionVerificationLevel } from "@clerk/shared/types";
+import { ApiError, deleteAccount, getMe, updateColorMode, updateEmail, updatePassword, type User } from "@/api/client";
 import { Field } from "@/components/formArchetype";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { PendingState, RetryableError } from "@/components/uiStates";
@@ -25,6 +25,7 @@ export default function Account() {
   const signOut = useSignOut();
   const queryClient = useQueryClient();
   const { user: clerkUser } = useUser();
+  const { session } = useSession();
   const query = useQuery({ queryKey: ["me"], queryFn: getMe });
 
   // Three separate forms, not one: a refused password change must not
@@ -36,6 +37,32 @@ export default function Account() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [reverification, setReverification] = useState<{
+    complete: () => void;
+    cancel: () => void;
+    level: SessionVerificationLevel | undefined;
+  } | null>(null);
+  const verificationOptions = { onNeedsReverification: setReverification };
+  const createAddress = useReverification(async (email: string) => {
+    if (!clerkUser) throw new Error("Your sign-in is still loading. Try again");
+    return clerkUser.createEmailAddress({ email });
+  }, verificationOptions);
+  const makePrimary = useReverification(async (id: string) => {
+    if (!clerkUser) throw new Error("Your sign-in is still loading. Try again");
+    return clerkUser.update({ primaryEmailAddressId: id });
+  }, verificationOptions);
+  const verifySession = useMutation({
+    mutationFn: async (password: string) => {
+      if (!session || !reverification) throw new Error("Your sign-in is still loading. Try again");
+      await session.startVerification({ level: reverification.level ?? "first_factor" });
+      const result = await session.attemptFirstFactorVerification({ strategy: "password", password });
+      if (result.status !== "complete") throw new Error("This verification needs a step Tessera does not support yet");
+    },
+    onSuccess: () => {
+      reverification?.complete();
+      setReverification(null);
+    },
+  });
 
   // Written straight into ["me"] rather than invalidated: ThemeSync reads that
   // cache entry, so the answer *is* the repaint.
@@ -52,19 +79,25 @@ export default function Account() {
       if (!clerkUser) throw new Error("Your sign-in is still loading. Try again");
       let target = unverified;
       if (!target) {
-        target = await clerkUser.createEmailAddress({ email: address });
+        target = await createAddress(address);
         await target.prepareVerification({ strategy: "email_code" });
         setUnverified(target);
         return null; // the code is on its way; the form now asks for it
       }
       try {
-        await target.attemptVerification({ code: emailCode.trim() });
+        if (target.verification.status !== "verified") await target.attemptVerification({ code: emailCode.trim() });
       } catch (err) {
         throw new Error(codeMessage(err));
       }
       const previous = clerkUser.primaryEmailAddress;
-      await clerkUser.update({ primaryEmailAddressId: target.id });
-      const saved = await updateEmail(address);
+      await makePrimary(target.id);
+      let saved: User;
+      try {
+        saved = await updateEmail(address);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409 && previous) await makePrimary(previous.id);
+        throw err;
+      }
       try {
         await previous?.destroy();
       } catch {
@@ -84,12 +117,7 @@ export default function Account() {
 
   const savePassword = useMutation({
     mutationFn: async (input: { currentPassword: string; newPassword: string }) => {
-      if (!clerkUser) throw new Error("Your sign-in is still loading. Try again");
-      try {
-        await clerkUser.updatePassword(input);
-      } catch (err) {
-        throw new Error(passwordMessage(err));
-      }
+      return updatePassword(input.currentPassword, input.newPassword);
     },
     onSuccess: () => {
       setCurrentPassword("");
@@ -298,10 +326,27 @@ export default function Account() {
         pending={removeAccount.isPending}
         error={removeAccount.isError ? removeAccount.error.message : null}
         requireTyping={me.email}
-        onConfirm={() => removeAccount.mutate()}
+        requirePassword
+        onConfirm={({ password }) => removeAccount.mutate(password)}
         onCancel={() => setDeleting(false)}
       >
         Your Briefs, Flashcards, study history and watchlist are deleted with it. There is no way back.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={reverification !== null}
+        title="Confirm your identity"
+        confirmLabel="Verify session"
+        requirePassword
+        pending={verifySession.isPending}
+        error={verifySession.isError ? passwordMessage(verifySession.error) : null}
+        onConfirm={({ password }) => verifySession.mutate(password)}
+        onCancel={() => {
+          reverification?.cancel();
+          setReverification(null);
+          verifySession.reset();
+        }}
+      >
+        Enter your current password to continue changing your account.
       </ConfirmDialog>
     </main>
   );

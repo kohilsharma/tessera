@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from clerk_backend_api.security.types import TokenVerificationError, VerifyTokenOptions
+from clerk_backend_api.security.machine import get_token_type
+from clerk_backend_api.security.types import TokenType
 from clerk_backend_api.security.verifytoken import verify_token
 
 
@@ -30,6 +32,8 @@ class JwtKeyVerifier:
         self._options = VerifyTokenOptions(jwt_key=public_key_pem, authorized_parties=authorized_parties or None)
 
     def verify(self, token: str) -> SessionClaims:
+        if get_token_type(token) != TokenType.SESSION_TOKEN:
+            raise InvalidSession("Only session tokens are accepted")
         try:
             payload = verify_token(token, self._options)
         except TokenVerificationError as exc:

@@ -120,16 +120,20 @@ Settings (environment or `server/.env`):
 | `CLERK_JWT_KEY` | the instance's PEM public key (networkless verification) |
 | `CLERK_AUTHORIZED_PARTIES` | comma separated origins allowed as the token's `azp`, e.g. `http://localhost:3000` |
 | `CLERK_ISSUER` | the Frontend API URL; when set, `iss` must equal it (Clerk's SDK does not check it) |
-| `CLERK_SECRET_KEY` | Backend API calls: read the user's verified email, set `external_id`, delete the user |
+| `CLERK_SECRET_KEY` | Backend API calls: verified email, `external_id`, password confirmation/updates and deletion |
 | `TEST_SESSION_PUBLIC_KEY` | tests and the parity harness only; see below |
 
 With no `CLERK_JWT_KEY` every token is refused (the app still starts).
 
 `POST /auth/register` is "complete local registration": a verified Clerk session with no local user, body
 `{role}` (`student` or `investor`), the email taken from Clerk's verified primary address, `external_id`
-set to the local UUID. `POST /auth/login` is retired. `DELETE /auth/me` deletes the local user (same
-cascades and last-admin guard as the reference) and then the Clerk user; if Clerk fails the id goes into
-`clerk_pending_deletions` for S01-07's reconciliation command.
+set to the local UUID. `POST /auth/login` is retired. `PATCH /auth/me` keeps the reference password
+fields and validation, checking the current password and updating the credential through Clerk.
+Email changes require Clerk's verified primary address before the local row follows.
+`DELETE /auth/me` requires `{currentPassword}`, checked through Clerk before the same cascades and
+last-admin guard as the reference. The local deletion and a `clerk_pending_deletions` intent commit
+together. Confirmed Clerk deletion removes that intent; a failure or interruption leaves it for
+S01-07's reconciliation command. Session verification rejects non-session bearers before SDK dispatch.
 
 Admin is never self-registered:
 

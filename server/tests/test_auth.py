@@ -6,6 +6,7 @@ only source of role and active state.
 
 import time
 import uuid
+from unittest.mock import Mock
 
 import jwt
 import pytest
@@ -19,6 +20,7 @@ from tessera.app import create_app
 from tessera.auth.clerk import InMemoryClerk
 from tessera.auth.deps import require_role
 from tessera.auth.testing import TEST_PARTY, make_key_pair, sign_session
+from tessera.auth.verifier import InvalidSession, JwtKeyVerifier
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.routing import ExpressRoute
 from tessera.settings import Settings
@@ -38,6 +40,7 @@ class Harness:
 
     def add_user(self, clerk_id: str | None, role="student", active=True, email=None) -> str:
         email = email or f"{uuid.uuid4().hex[:8]}@example.com"
+        self.clerk.passwords[clerk_id] = "current-password"
         return str(self.sql(
             'INSERT INTO users (email, "passwordHash", role, active, "clerkUserId") '
             "VALUES (:e, '!clerk', :r, :a, :c) RETURNING id",
@@ -262,37 +265,100 @@ def test_patch_me_refuses_an_email_owned_by_another_user(h):
     assert (res.status_code, res.json()) == (409, {"error": "Email is already registered"})
 
 
-def test_patch_me_leaves_passwords_to_clerk(h):
+def test_patch_me_changes_the_clerk_password_without_changing_local_ownership(h):
     h.add_user("user_a")
-    res = h.client.patch("/api/v1/auth/me", json={"newPassword": "longenough1", "currentPassword": "x"}, headers=h.headers("user_a"))
-    assert res.status_code == 422
+    res = h.client.patch("/api/v1/auth/me", json={"newPassword": "longenough1", "currentPassword": "current-password"}, headers=h.headers("user_a"))
+    assert res.status_code == 200
+    assert h.clerk.passwords["user_a"] == "longenough1"
+    assert h.sql('SELECT "passwordHash" FROM users')[0][0] == "!clerk"
+
+
+@pytest.mark.parametrize("body,error", [
+    ({"newPassword": "longenough1"}, "Changing your password requires your current one"),
+    ({"newPassword": "short", "currentPassword": "current-password"}, "New password must be at least 8 characters"),
+    ({"currentPassword": 42}, "Current password must be a string"),
+])
+def test_patch_me_keeps_reference_password_validation(h, body, error):
+    h.add_user("user_a")
+    res = h.client.patch("/api/v1/auth/me", json=body, headers=h.headers("user_a"))
+    assert (res.status_code, res.json()) == (422, {"error": error})
+
+
+def test_wrong_password_cannot_partially_update_the_account(h):
+    h.add_user("user_a")
+    res = h.client.patch("/api/v1/auth/me", json={"currentPassword": "wrong", "newPassword": "new-password", "colorMode": "dark"}, headers=h.headers("user_a"))
+    assert (res.status_code, res.json()) == (401, {"error": "Current password is incorrect"})
+    assert h.clerk.passwords["user_a"] == "current-password"
+    assert h.sql('SELECT "colorMode" FROM users')[0][0] == "system"
+
+
+def test_clerk_password_update_failure_rolls_back_local_changes(h):
+    h.add_user("user_a")
+    h.clerk.fail = True
+    res = h.client.patch("/api/v1/auth/me", json={"currentPassword": "current-password", "newPassword": "new-password", "colorMode": "dark"}, headers=h.headers("user_a"))
+    assert res.status_code == 502
+    assert h.sql('SELECT "colorMode" FROM users')[0][0] == "system"
 
 
 # --- DELETE /auth/me ------------------------------------------------------------------------
 
+def delete(h, sub="user_a", password="current-password"):
+    return h.client.request("DELETE", "/api/v1/auth/me", json={"currentPassword": password}, headers=h.headers(sub))
+
+
+@pytest.mark.parametrize("password,status", [(None, 422), ("", 422), (42, 422), ("wrong", 401)])
+def test_delete_requires_the_current_password_on_the_server(h, password, status):
+    h.add_user("user_a")
+    res = delete(h, password=password)
+    assert res.status_code == status
+    assert h.sql("SELECT count(*) FROM users")[0][0] == 1
+    assert h.sql("SELECT count(*) FROM clerk_pending_deletions")[0][0] == 0
+    assert h.clerk.deleted == []
+
+
+@pytest.mark.parametrize("body", [{}, [], [{"currentPassword": "current-password"}]])
+def test_delete_without_a_password_property_keeps_the_reference_error(h, body):
+    h.add_user("user_a")
+    res = h.client.request("DELETE", "/api/v1/auth/me", json=body, headers=h.headers("user_a"))
+    assert (res.status_code, res.json()) == (422, {"error": "Your current password is required to delete your account"})
+    assert h.sql("SELECT count(*) FROM users")[0][0] == 1
+
 def test_delete_me_removes_the_local_user_then_the_clerk_user(h):
     uid = h.add_user("user_a")
     h.sql("INSERT INTO watchlist_items (\"ownerId\", kind, value) VALUES (:o, 'sector', 'x')", o=uid)
-    res = h.client.delete("/api/v1/auth/me", headers=h.headers("user_a"))
+    res = delete(h)
     assert res.status_code == 204
     assert h.sql("SELECT count(*) FROM users")[0][0] == 0
     assert h.sql("SELECT count(*) FROM watchlist_items")[0][0] == 0  # owned rows cascade
     assert h.clerk.deleted == ["user_a"]
+    assert h.sql("SELECT count(*) FROM clerk_pending_deletions")[0][0] == 0
 
 
 def test_delete_me_records_a_pending_deletion_when_clerk_fails(h):
     h.add_user("user_a")
     h.clerk.fail = True
-    res = h.client.delete("/api/v1/auth/me", headers=h.headers("user_a"))
+    res = delete(h)
     assert res.status_code == 204
     assert h.sql("SELECT count(*) FROM users")[0][0] == 0
     rows = h.sql('SELECT "clerkUserId", reason FROM clerk_pending_deletions')
     assert [r[0] for r in rows] == ["user_a"] and rows[0][1]
 
 
+def test_deletion_intent_is_durable_before_the_clerk_call(h, monkeypatch):
+    def interrupted(sub):
+        assert h.sql("SELECT count(*) FROM users")[0][0] == 0
+        assert h.sql('SELECT "clerkUserId" FROM clerk_pending_deletions')[0][0] == sub
+        raise RuntimeError("process interrupted")
+    monkeypatch.setattr(h.clerk, "delete_user", interrupted)
+    assert delete(h).status_code == 401  # no account exists yet
+    h.add_user("user_a")
+    assert delete(h).status_code == 204
+    assert h.sql("SELECT count(*) FROM clerk_pending_deletions")[0][0] == 1
+
+
 def test_delete_me_refuses_to_remove_the_last_active_admin(h):
     h.add_user("user_admin", role="admin")
-    res = h.client.delete("/api/v1/auth/me", headers=h.headers("user_admin"))
+    res = delete(h, "user_admin")
     assert res.status_code == 409
     assert res.json()["error"].startswith("This is the last active admin")
     assert h.clerk.deleted == []
@@ -301,7 +367,16 @@ def test_delete_me_refuses_to_remove_the_last_active_admin(h):
 def test_delete_me_is_allowed_when_another_admin_remains(h):
     h.add_user("user_admin", role="admin")
     h.add_user("user_admin2", role="admin")
-    assert h.client.delete("/api/v1/auth/me", headers=h.headers("user_admin")).status_code == 204
+    assert delete(h, "user_admin").status_code == 204
+
+
+@pytest.mark.parametrize("token", ["oat_invalid", "m2m_invalid", "ak_invalid", "mt_invalid"])
+def test_non_session_tokens_are_refused_without_network_calls(monkeypatch, token):
+    client = Mock(side_effect=AssertionError("verification must be offline"))
+    monkeypatch.setattr("httpx.Client", client)
+    with pytest.raises(InvalidSession):
+        JwtKeyVerifier(PUBLIC, [TEST_PARTY]).verify(token)
+    client.assert_not_called()
 
 
 # --- test sessions cannot meet real keys ------------------------------------------------------

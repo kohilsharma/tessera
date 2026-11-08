@@ -15,14 +15,19 @@ LOGS="$HERE/../output/logs"; mkdir -p "$LOGS"
 for port in 3000 8000; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo "port $port is in use" >&2; exit 1; fi
 done
-grep -q '^CLERK_SECRET_KEY=sk_test_' "$REPO/web/.env.local" || { echo "web/.env.local needs an sk_test_ key" >&2; exit 1; }
+SECRET="$(cd "$REPO/server" && uv run python -m parity.dev_keys)"
+export CLERK_SECRET_KEY="$SECRET"
 
 TEMPLATE="${PARITY_TEMPLATE:-$(docker exec "$PG_CONTAINER" psql -U tessera -d postgres -Atc \
   "select datname from pg_database where datname like 'tessera_ref_%' order by datname desc limit 1")}"
 CLONE="tessera_live_$$"
 PIDS=()
+CID=""
 cleanup() {
   for pid in "${PIDS[@]:-}"; do [ -n "$pid" ] && kill -- "-$pid" 2>/dev/null || true; done
+  if [ -n "$CID" ]; then
+    curl -fsS -X DELETE "https://api.clerk.com/v1/users/$CID" -H "Authorization: Bearer $SECRET" >/dev/null || true
+  fi
   "$RV" drop "$CLONE" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -40,7 +45,6 @@ echo "== provision-admin: refuses a production key without the flag"
 if CLERK_SECRET_KEY=sk_live_not_a_real_key uv run tessera provision-admin --clerk-user-id user_x; then echo "FAIL: ran with sk_live_"; exit 1; fi
 
 echo "== provision-admin on the dev instance"
-SECRET="$(grep '^CLERK_SECRET_KEY=' .env | cut -d= -f2-)"
 CID=$(curl -fsS -X POST https://api.clerk.com/v1/users -H "Authorization: Bearer $SECRET" -H 'Content-Type: application/json' \
   -d "{\"email_address\":[\"s0106-admin-$$+clerk_test@example.com\"],\"skip_password_requirement\":true}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
 uv run tessera provision-admin --clerk-user-id "$CID"
@@ -51,6 +55,7 @@ LOCAL=$(docker exec "$PG_CONTAINER" psql -U tessera -d "$CLONE" -Atc "select id 
 [ "$EXT" = "$LOCAL" ] || { echo "FAIL: external_id $EXT != $LOCAL"; exit 1; }
 echo "ok: admin $LOCAL, external_id set"
 curl -fsS -X DELETE "https://api.clerk.com/v1/users/$CID" -H "Authorization: Bearer $SECRET" >/dev/null
+CID=""
 
 (cd "$REPO/server" && exec setsid uv run uvicorn tessera.app:create_app --factory --port 8000 >"$LOGS/live-fastapi.log" 2>&1) & PIDS+=("$!")
 (cd "$REPO/web" && API_ORIGIN=http://localhost:8000 npm run build >"$LOGS/live-next-build.log" 2>&1)

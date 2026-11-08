@@ -17,7 +17,7 @@ export type ParityRoute = {
   /** Resolves when the page has finished loading its data. */
   ready: string;
   /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
-  session?: "student";
+  session?: "student" | "investor" | "admin";
 };
 
 export const WIDTHS = [560, 1050, 1440] as const;
@@ -55,5 +55,19 @@ export const ROUTES: ParityRoute[] = [
     palettes: [["studio", "light"], ["studio", "dark"]],
     ready: ".stated-page .record-note",
     session: "student",
+  },
+  {
+    name: "account-investor",
+    path: "/account",
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".stated-page .record-note",
+    session: "investor",
+  },
+  {
+    name: "account-admin",
+    path: "/account",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".stated-page .record-note",
+    session: "admin",
   },
 ];

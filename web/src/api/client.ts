@@ -143,7 +143,11 @@ export function updateEmail(email: string): Promise<User> {
   return sendJson("PATCH", "/api/v1/auth/me", { email }, "Could not save your email");
 }
 
+export function updatePassword(currentPassword: string, newPassword: string): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { currentPassword, newPassword }, "Could not change your password");
+}
+
 // Deletes the local account (owned rows cascade), then the Clerk user. The caller ends the session.
-export function deleteAccount(): Promise<void> {
-  return sendJson("DELETE", "/api/v1/auth/me", undefined, "Could not delete your account");
+export function deleteAccount(currentPassword: string): Promise<void> {
+  return sendJson("DELETE", "/api/v1/auth/me", { currentPassword }, "Could not delete your account");
 }

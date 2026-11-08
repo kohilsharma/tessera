@@ -34,7 +34,18 @@ test.beforeAll(async () => {
 function sql(statement: string): string {
   return execFileSync("docker", ["exec", PG_CONTAINER, "psql", "-U", "tessera", "-d", DATABASE, "-Atc", statement], { encoding: "utf8" }).trim();
 }
-const address = (label: string) => `s0106-${label}-${randomBytes(4).toString("hex")}+clerk_test@example.com`;
+const createdEmails = new Set<string>();
+const address = (label: string) => {
+  const email = `s0106-${label}-${randomBytes(4).toString("hex")}+clerk_test@example.com`;
+  createdEmails.add(email);
+  return email;
+};
+test.afterEach(async () => {
+  if (!createdEmails.size) return;
+  const users = await clerk.users.getUserList({ emailAddress: [...createdEmails] });
+  for (const user of users.data) await clerk.users.deleteUser(user.id);
+  createdEmails.clear();
+});
 const password = () => randomBytes(18).toString("base64url") + "aA1!";
 
 async function enterCode(page: Page, button: string) {
@@ -46,7 +57,7 @@ for (const role of ["student", "investor"] as const) {
   test(`a new ${role} registers, signs in, edits the profile, signs out and deletes the account`, async ({ page }) => {
     const email = address(role);
     const next = address(`${role}-new`);
-    const pass = password();
+    let pass = password();
 
     // Register: details, emailed code, local account, dashboard for the role.
     await setupClerkTestingToken({ page });
@@ -67,13 +78,55 @@ for (const role of ["student", "investor"] as const) {
     await page.goto(`${NEXT}/account`);
     await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
     await expect(page.locator(".record-note")).toContainText(email.toLowerCase());
+    await page.evaluate(() => {
+      const state = window as unknown as { departingPageSeen: boolean };
+      state.departingPageSeen = false;
+      new MutationObserver((records, observer) => {
+        if (records.some((record) => [...record.addedNodes].some((node) => node instanceof HTMLElement && node.matches('[aria-hidden="true"][inert]') && node.textContent?.includes("Account")))) {
+          state.departingPageSeen = true;
+          observer.disconnect();
+        }
+      }).observe(document.querySelector(".page-ground")!, { childList: true });
+    });
+    await page.getByRole("link", { name: "Go to your dashboard" }).click();
+    await expect(page).toHaveURL(new RegExp(`/dashboard/${role}$`));
+    await expect.poll(() => page.evaluate(() => (window as unknown as { departingPageSeen: boolean }).departingPageSeen)).toBe(true);
+    await page.goto(`${NEXT}/account`);
     await page.getByLabel("Appearance").selectOption("dark");
     await expect.poll(() => sql(`select "colorMode" from users where id = '${localId}'`)).toBe("dark");
+    const blocker = sql(`insert into users (email, "passwordHash", role) values ('${next.toLowerCase()}', '!clerk', 'student') returning id`)
+      .split("\n")[0];
     await page.locator("#account-email").fill(next);
     await page.getByRole("button", { name: "Save email" }).click();
     await enterCode(page, "Verify and save email");
+    await expect(page.locator("#account-email-error")).toContainText("Email is already registered");
+    const conflicted = await clerk.users.getUser(clerkId);
+    expect(conflicted.emailAddresses.find((item) => item.id === conflicted.primaryEmailAddressId)?.emailAddress).toBe(email.toLowerCase());
+    expect(sql(`select email from users where id = '${localId}'`)).toBe(email.toLowerCase());
+    sql(`delete from users where id = '${blocker}'`);
+    await page.getByRole("button", { name: "Verify and save email" }).click();
     await expect(page.locator(".record-note")).toContainText(next.toLowerCase());
     expect(sql(`select email from users where id = '${localId}'`)).toBe(next.toLowerCase());
+
+    const changedPassword = password();
+    await page.getByLabel("Current password", { exact: true }).fill(pass);
+    await page.getByLabel("New password").fill(changedPassword);
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByLabel("New password")).toHaveValue("");
+    pass = changedPassword;
+
+    const refused = await page.evaluate(async () => {
+      const clerk = (window as unknown as { Clerk: any }).Clerk;
+      const token = await clerk.session.getToken();
+      const response = await fetch("/api/v1/auth/me", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: "wrong-password" }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    expect(refused).toEqual({ status: 401, body: { error: "Current password is incorrect" } });
+    expect(sql(`select count(*) from users where id = '${localId}'`)).toBe("1");
 
     // Sign out, then sign in again with the new address (a new device may ask for a code).
     await page.locator(".identity-menu summary").click();
@@ -92,6 +145,7 @@ for (const role of ["student", "investor"] as const) {
     await page.goto(`${NEXT}/account`);
     await page.getByRole("button", { name: "Delete account", exact: true }).click();
     await page.getByLabel(`Type ${next.toLowerCase()} to confirm`).fill(next.toLowerCase());
+    await page.getByLabel("Your current password").fill(pass);
     await page.getByRole("button", { name: "Delete this account" }).click();
     await expect(page).toHaveURL(/\/login$/);
     expect(sql(`select count(*) from users where id = '${localId}'`)).toBe("0");

@@ -25,7 +25,8 @@ script refuses to start if ports 3000, 4000, 5173 or 8000 are busy.
 
 `visual.spec.ts` takes a full-page screenshot of each route on both apps at 560, 1050 and 1440 px, for each
 palette the route shows, with locale `en-GB`, timezone UTC, reduced motion, scale factor 1 and the OS colour
-scheme set to the palette's mode. It checks that `data-theme` is the palette under test on both sides, then
+scheme set to the palette's mode. Signed-in cases also set the selected user's stored `colorMode` on
+both disposable clones. It checks `data-theme` and the `dark` class on both sides, then
 compares the images with `pixelmatch` (anti-aliasing tolerant). A route fails when the page heights differ or
 more than `PARITY_MAX_DIFF_RATIO` (default 0.05 %) of the pixels differ. Per-test numbers go to
 `output/<stem>.json`. On failure `output/<stem>.reference.png`, `.next.png` and `.diff.png` are kept.
@@ -44,10 +45,10 @@ why `tailwind.css` leaves preflight out).
 2. Add an entry to `ROUTES` in `routes.ts`: `name`, `path` (the same path on both apps), `palettes` (each
    `[theme, mode]` the route shows to the audience that reaches it), a `ready` selector that appears once
    data has loaded, and `mask` selectors for any live value.
-3. A route behind a login sets `session: "student"` in `routes.ts` (the only role covered so far). The
+3. A route behind a login sets `session` to `student`, `investor` or `admin` in `routes.ts`. The
    reference gets a JWT signed with the run's `JWT_SECRET`; the new app gets a real Clerk session from the
    development instance: `sessions.ts` creates a throwaway Clerk user (key from `web/.env.local`, never a
-   `sk_live_` key), links it to the same first Student on clone B, signs in with a one-time ticket, and
+    `sk_live_` key), links it to the same first active user of that role on clone B, signs in with a one-time ticket, and
    deletes the user afterwards. `run.sh` adopts clone B and runs the Alembic revisions first, and starts
    FastAPI with the real Clerk keys from `server/.env` and `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`.
 4. Run `web/parity/run.sh`, read the diff images of any failure, fix the page (or, if the difference cannot be

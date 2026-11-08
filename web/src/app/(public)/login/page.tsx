@@ -66,7 +66,8 @@ export default function Login() {
         await arrive();
       } else if (signIn.status === "needs_client_trust") {
         // A device Clerk has not seen: it asks for a code mailed to the account's address.
-        await signIn.mfa.sendEmailCode();
+        const { error } = await signIn.mfa.sendEmailCode();
+        if (error) throw error;
         setVerifying(true);
       } else {
         throw new Error("This sign-in needs a step Tessera does not support yet");
@@ -95,6 +96,21 @@ export default function Login() {
     }
   }
 
+  async function onResend() {
+    setCodeError(undefined);
+    setResent(false);
+    setSubmitting(true);
+    try {
+      const { error } = await signIn.mfa.sendEmailCode();
+      if (error) throw error;
+      setResent(true);
+    } catch (err) {
+      setCodeError(codeMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (verifying) {
     return (
       <CodeStep
@@ -103,7 +119,7 @@ export default function Login() {
         pending={submitting || fetchStatus === "fetching"}
         resent={resent}
         onVerify={(code) => void onVerify(code)}
-        onResend={() => void signIn.mfa.sendEmailCode().then(() => setResent(true))}
+        onResend={() => void onResend()}
         onBack={() => {
           void signIn.reset();
           setVerifying(false);

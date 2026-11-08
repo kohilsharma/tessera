@@ -29,6 +29,9 @@ for port in 3000 4000 5173 8000; do
   fi
 done
 
+CLERK_SECRET_KEY="$(cd "$REPO/server" && uv run python -m parity.dev_keys)"
+export CLERK_SECRET_KEY
+
 TEMPLATE="${PARITY_TEMPLATE:-$(docker exec "$PG_CONTAINER" psql -U tessera -d postgres -Atc \
   "select datname from pg_database where datname like 'tessera_ref_%' order by datname desc limit 1")}"
 [ -n "$TEMPLATE" ] || { echo "no template database; run scripts/restore-verify.sh template SNAP" >&2; exit 1; }

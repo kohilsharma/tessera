@@ -9,8 +9,7 @@ import { AlertDialog } from "@base-ui-components/react/alert-dialog";
 // because some actions (deleting an account) cannot be taken back and a
 // misclick must not be able to reach them.
 //
-// There is no password prompt: Clerk holds the credential and the API cannot check one, so the
-// typed confirmation is the guard against a misclick (a documented transition from the reference).
+// Self-deletion also asks for the current password, which the API checks through Clerk.
 export function ConfirmDialog({
   open,
   title,
@@ -19,6 +18,7 @@ export function ConfirmDialog({
   pending = false,
   error,
   requireTyping,
+  requirePassword = false,
   onConfirm,
   onCancel,
 }: {
@@ -29,20 +29,23 @@ export function ConfirmDialog({
   pending?: boolean;
   error?: string | null;
   requireTyping?: string;
-  onConfirm: () => void;
+  requirePassword?: boolean;
+  onConfirm: (input: { password: string }) => void;
   onCancel: () => void;
 }) {
   const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
 
   // A reopened dialog starts clean: a typed confirmation left half-entered
   // from a cancelled attempt must not pre-unlock the next one.
   useEffect(() => {
     if (!open) {
       setTyped("");
+      setPassword("");
     }
   }, [open]);
 
-  const unlocked = requireTyping === undefined || typed === requireTyping;
+  const unlocked = (requireTyping === undefined || typed === requireTyping) && (!requirePassword || password.length > 0);
 
   return (
     <AlertDialog.Root
@@ -72,13 +75,24 @@ export function ConfirmDialog({
               />
             </>
           )}
+          {requirePassword && (
+            <input
+              className="confirm-type"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              aria-label="Your current password"
+              disabled={pending}
+            />
+          )}
           {error && (
             <p className="confirm-consequence" role="alert">
               {error}
             </p>
           )}
           <div className="confirm-actions">
-            <button type="button" className="confirm-destroy" disabled={pending || !unlocked} onClick={onConfirm}>
+            <button type="button" className="confirm-destroy" disabled={pending || !unlocked} onClick={() => onConfirm({ password })}>
               {pending ? "Working…" : confirmLabel}
             </button>
             <button type="button" disabled={pending} onClick={onCancel}>

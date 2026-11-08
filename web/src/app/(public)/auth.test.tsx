@@ -46,6 +46,7 @@ beforeEach(() => {
   signUp.status = "missing_requirements";
   signIn.password.mockResolvedValue({ error: null });
   signIn.finalize.mockResolvedValue({ error: null });
+  signIn.mfa.sendEmailCode.mockResolvedValue({ error: null });
   signUp.password.mockResolvedValue({ error: null });
   signUp.verifications.sendEmailCode.mockResolvedValue({ error: null });
   signUp.verifications.verifyEmailCode.mockResolvedValue({ error: null });
@@ -114,6 +115,17 @@ describe("Register - verification and the local account", () => {
     expect(signUp.password).toHaveBeenCalledWith({ emailAddress: "new@example.com", password: "correct-horse" });
     expect(signUp.verifications.sendEmailCode).toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled(); // no local account until the email is verified
+  });
+
+  it("states a failed resend instead of claiming a new code is on its way", async () => {
+    renderWithProviders(<Register />);
+    await fillAndSubmit();
+    signUp.verifications.sendEmailCode.mockResolvedValueOnce({ error: clerkError("too_many_requests", "Try again later") });
+    await userEvent.click(await screen.findByRole("button", { name: "Send a new code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again later");
+    expect(screen.queryByText(/A new code is on its way/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(await screen.findByText(/A new code is on its way/)).toBeInTheDocument();
   });
 
   it("refuses a wrong code in the field's own treatment", async () => {
@@ -211,6 +223,29 @@ describe("Register - verification and the local account", () => {
 });
 
 describe("Login", () => {
+  it("states initial code delivery failure without opening verification", async () => {
+    signIn.password.mockImplementation(async () => { signIn.status = "needs_client_trust"; return { error: null }; });
+    signIn.mfa.sendEmailCode.mockResolvedValueOnce({ error: clerkError("too_many_requests", "Try again later") });
+    renderWithProviders(<Login />);
+    await userEvent.type(screen.getByLabelText("Email"), "student@tessera.local");
+    await userEvent.type(screen.getByLabelText("Password"), "current-password");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again later");
+    expect(screen.queryByLabelText("Verification code")).not.toBeInTheDocument();
+  });
+
+  it("states a failed login-code resend and leaves retry available", async () => {
+    signIn.password.mockImplementation(async () => { signIn.status = "needs_client_trust"; return { error: null }; });
+    renderWithProviders(<Login />);
+    await userEvent.type(screen.getByLabelText("Email"), "student@tessera.local");
+    await userEvent.type(screen.getByLabelText("Password"), "current-password");
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
+    signIn.mfa.sendEmailCode.mockResolvedValueOnce({ error: clerkError("too_many_requests", "Try again later") });
+    await userEvent.click(await screen.findByRole("button", { name: "Send a new code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again later");
+    expect(screen.queryByText(/A new code is on its way/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled();
+  });
   it("names the blank fields without telling a visitor which half was wrong", async () => {
     renderWithProviders(<Login />);
 
