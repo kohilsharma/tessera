@@ -13,6 +13,7 @@ def users_table(**overrides):
         "createdAt": Column("createdAt", DateTime(timezone=True), nullable=False),
         "colorMode": Column("colorMode", String, nullable=False),
         "active": Column("active", Boolean, nullable=False),
+        "clerkUserId": Column("clerkUserId", String, nullable=True),
     }
     columns.update(overrides)
     return Table("users", MetaData(), *columns.values())
@@ -43,7 +44,7 @@ def test_wrong_type_wrong_nullability_and_missing_columns_are_named(conn):
 
 def test_an_omitted_column_is_reported_unless_the_mapping_is_partial(conn):
     table = Table("users", MetaData(), Column("id", Uuid, primary_key=True))
-    assert len(mapping_problems(conn, table)) == 6
+    assert len(mapping_problems(conn, table)) == 7
     assert mapping_problems(conn, table, exhaustive=False) == []
 
 

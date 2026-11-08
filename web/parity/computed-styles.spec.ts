@@ -27,6 +27,11 @@ async function load(page: Page, route: string) {
   await page.setViewportSize({ width: 1050, height: 900 });
   await page.goto(NEXT + route, { waitUntil: "load" });
   await page.waitForSelector("main h1");
+  // ClerkProvider adds nodes once clerk-js has loaded (S01-06); dumping before that would compare
+  // two different documents. Without network clerk-js never loads, so the wait gives up quietly.
+  await page
+    .waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, undefined, { timeout: 15_000 })
+    .catch(() => {});
   await page.evaluate(() => document.fonts.ready);
 }
 

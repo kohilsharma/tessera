@@ -16,6 +16,8 @@ export type ParityRoute = {
   mask?: string[];
   /** Resolves when the page has finished loading its data. */
   ready: string;
+  /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
+  session?: "student" | "investor" | "admin";
 };
 
 export const WIDTHS = [560, 1050, 1440] as const;
@@ -34,5 +36,38 @@ export const ROUTES: ParityRoute[] = [
     // "Checked at" is the server's clock, so it differs between any two runs.
     mask: ["main dl time"],
     ready: "main h1",
+  },
+  {
+    name: "login",
+    path: "/login",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: "main h1",
+  },
+  {
+    name: "register",
+    path: "/register",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: "main h1",
+  },
+  {
+    name: "account",
+    path: "/account",
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".stated-page .record-note",
+    session: "student",
+  },
+  {
+    name: "account-investor",
+    path: "/account",
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".stated-page .record-note",
+    session: "investor",
+  },
+  {
+    name: "account-admin",
+    path: "/account",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".stated-page .record-note",
+    session: "admin",
   },
 ];

@@ -11,10 +11,13 @@ dependencies = [
     "uvicorn==0.54.0",
     "pydantic-settings==2.16.2",
     "redis==8.1.0",
+    "clerk-backend-api==7.1.0",
+    "pyjwt[crypto]==2.15.1",
 ]
 
 [project.scripts]
 tessera-db = "tessera.db.cli:main"
+tessera = "tessera.cli:main"
 
 [dependency-groups]
 dev = [

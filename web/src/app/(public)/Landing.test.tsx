@@ -46,12 +46,6 @@ describe("Landing", () => {
     expect(screen.getByRole("link", { name: /Reuters · 4 Sept?$/ })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: /BBC News · 3 Sept?$/ })).toHaveAttribute("href", "/login");
   });
-
-  it("does not redirect a signed-in visitor yet (S01-06)", () => {
-    localStorage.setItem("tessera_token", "x.y.z");
-    render(<Landing />);
-    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
-  });
 });
 
 describe("Masthead", () => {

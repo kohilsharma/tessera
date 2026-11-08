@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMe } from "@/api/client";
-import { getToken, roleFromToken } from "@/lib/token";
+import { useAuth } from "@clerk/nextjs";
+import { readRoleHint, writeRoleHint } from "@/lib/session";
 import { applyTheme, writeModeHint, readModeHint } from "@/lib/theme";
 
 /**
@@ -18,12 +19,18 @@ import { applyTheme, writeModeHint, readModeHint } from "@/lib/theme";
  * redirect loop on the login page itself.
  */
 export function ThemeSync() {
-  const { data } = useQuery({ queryKey: ["me"], queryFn: getMe, enabled: !!getToken() });
+  const { isSignedIn } = useAuth();
+  const { data } = useQuery({ queryKey: ["me"], queryFn: getMe, enabled: !!isSignedIn });
 
-  // The token's role is what the inline theme script (lib/themeScript.ts) already painted with; it holds until the
-  // server's answer arrives, so a reload never flashes the signed-out theme.
-  const role = data?.role ?? roleFromToken();
+  // The stored role hint is what the inline theme script (lib/themeScript.ts) already painted with;
+  // it holds until the server's answer arrives, so a reload never flashes the signed-out theme.
+  // Once Clerk says nobody is signed in, a leftover hint is not trusted.
+  const role = data?.role ?? (isSignedIn === false ? null : readRoleHint());
   const mode = data?.colorMode ?? readModeHint();
+
+  useEffect(() => {
+    if (data?.role) writeRoleHint(data.role);
+  }, [data?.role]);
 
   useEffect(() => {
     writeModeHint(mode);

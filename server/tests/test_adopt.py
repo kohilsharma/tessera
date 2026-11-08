@@ -113,3 +113,12 @@ def test_adopt_refuses_an_empty_database_with_no_ledger(empty_database):
 def test_adopt_refuses_a_remote_host(typeorm_database):
     with pytest.raises(Refused, match="local"):
         adopt(typeorm_database.set(host="db.example.com"))
+
+
+def test_an_adopted_database_upgrades_to_head_keeping_its_users(postgres, typeorm_database):
+    run_sql(postgres, typeorm_database.database, "INSERT INTO users (email, \"passwordHash\", role) VALUES ('a@example.com', 'x', 'admin')")
+    adopt(typeorm_database)
+    command.upgrade(alembic_config(typeorm_database), "head")
+
+    assert rows(typeorm_database, "SELECT version_num FROM alembic_version") == [("0002",)]
+    assert rows(typeorm_database, 'SELECT email, role, "clerkUserId" FROM users') == [("a@example.com", "admin", None)]

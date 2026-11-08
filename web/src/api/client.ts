@@ -1,4 +1,4 @@
-import { clearToken, getToken } from "@/lib/token";
+import { clearRoleHint, endClerkSession, getSessionToken } from "@/lib/session";
 import type { ColorMode } from "@/lib/theme";
 
 // The one fetch layer, ported from frontend/src/api/client.ts (S01-04). Every path is
@@ -43,24 +43,39 @@ export type RegistrableRole = (typeof REGISTRABLE_ROLES)[number];
 export type UserRole = (typeof USER_ROLES)[number];
 export type User = { id: string; email: string; role: UserRole; colorMode: ColorMode; active: boolean };
 
-// Attaches the bearer token and, on a 401 (missing, expired, or pointing at a
-// deleted user), drops it and sends the user to /login — there is no refresh
-// flow to recover a session silently (ADR-0013).
-// shortcut: hard navigation, because this runs outside the React tree; S01-06 replaces
-// the whole token path with Clerk.
+// The body the API gives a valid Clerk session that has no local `users` row yet (the reference's
+// message for a deleted user). The page that finishes registration is where that visitor goes.
+export const NO_LOCAL_ACCOUNT = "Token identifies a user that no longer exists";
+export const ACCOUNT_EXISTS = "An account already exists for this sign-in";
+
+// Attaches the Clerk session token as a bearer header (never a cookie, so the API has no CSRF
+// surface) and handles a 401 as the reference did: a signed-in visitor with no local account
+// goes to finish registering; anything else ends the session and goes to /login.
+// shortcut: hard navigation, because this runs outside the React tree; swap for the router
+// once an auth context makes the session reactive.
 export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = getToken();
+  const token = await getSessionToken();
   // new Headers(), not object spread: spreading a Headers instance yields {} and
   // would silently drop a caller's headers.
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const res = await fetch(path, { ...init, headers });
-  if (res.status === 401) {
-    clearToken();
-    window.location.assign("/login");
-  }
+  if (res.status === 401) await leaveAfterUnauthorized(res);
   return res;
+}
+
+// Not redirecting from the page it would redirect to: /register itself reads /auth/me to decide
+// whether to show the form or the finish step, and a loop there would never settle.
+async function leaveAfterUnauthorized(res: Response): Promise<void> {
+  const here = window.location.pathname;
+  if ((await parseErrorMessage(res.clone(), "")) === NO_LOCAL_ACCOUNT) {
+    if (here !== "/register") window.location.assign("/register");
+    return;
+  }
+  clearRoleHint();
+  await endClerkSession();
+  if (here !== "/login") window.location.assign("/login");
 }
 
 export async function getMe(): Promise<User> {
@@ -111,4 +126,28 @@ export async function sendJson<T>(
   if (!res.ok) throw new ApiError(await parseErrorMessage(res, errorMessage), res.status);
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+// Clerk signs people in; this completes the local half. The role is the only thing the body
+// carries: the email comes from Clerk's verified primary address, so it cannot be claimed.
+export function completeRegistration(role: RegistrableRole): Promise<{ user: User }> {
+  return sendJson("POST", "/api/v1/auth/register", { role }, "Registration failed");
+}
+
+export function updateColorMode(colorMode: ColorMode): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { colorMode }, "Could not save your appearance");
+}
+
+// Called after Clerk has verified the new address: the local row follows the sign-in service.
+export function updateEmail(email: string): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { email }, "Could not save your email");
+}
+
+export function updatePassword(currentPassword: string, newPassword: string): Promise<User> {
+  return sendJson("PATCH", "/api/v1/auth/me", { currentPassword, newPassword }, "Could not change your password");
+}
+
+// Deletes the local account (owned rows cascade), then the Clerk user. The caller ends the session.
+export function deleteAccount(currentPassword: string): Promise<void> {
+  return sendJson("DELETE", "/api/v1/auth/me", { currentPassword }, "Could not delete your account");
 }

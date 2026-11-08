@@ -1,20 +1,60 @@
-# Auth validation and the auth rate limit. Express answers these from POST /api/v1/auth/login, which
-# S01-06 (#125) retires instead of porting. That ticket replaces these probes with supported
-# endpoints and records the auth transition. The pytest suite proves the 422 and 429
-# shapes against test-only routes in the meantime (server/tests/test_app.py).
+# Auth reads, validation and the auth rate limit on endpoints both stacks support.
+#
+# Documented transitions, not compared (parity map): POST /auth/login is retired (Clerk signs in) and
+# POST /auth/register becomes "complete local registration" (a Clerk session, no password, no token in
+# the reply). Express answers its 422 and 429 from login/register as they were, so the validation and
+# limit shapes are probed on PATCH /auth/me and on the register path's limiter instead, where both
+# stacks give the same answer.
+#
+# Sessions: Express gets a JWT signed with the run's JWT_SECRET; FastAPI gets a Clerk-shaped test token
+# for the same local user (see parity/stacks.py).
 
 [[case]]
-id = "login-validation-422"
-method = "POST"
-path = "/api/v1/auth/login"
-body = {}
-pending = "S01-06 (#125) must replace retired login with a supported validation probe; house 422 is unit-tested"
-headers = ["x-ratelimit-limit", "ratelimit-policy"]
+id = "auth-me-student"
+method = "GET"
+path = "/api/v1/auth/me"
+session = "student"
+tables = ["users"]
+[[case.ignore]]
+path = "db.users.clerkUserId"
+reason = "FastAPI clone only: the harness links the chosen users to a test Clerk subject"
+
+[[case]]
+id = "auth-me-investor"
+method = "GET"
+path = "/api/v1/auth/me"
+session = "investor"
+
+[[case]]
+id = "auth-me-admin"
+method = "GET"
+path = "/api/v1/auth/me"
+session = "admin"
+
+[[case]]
+id = "auth-me-missing-header-401"
+method = "GET"
+path = "/api/v1/auth/me"
+
+[[case]]
+id = "auth-me-bad-token-401"
+method = "GET"
+path = "/api/v1/auth/me"
+request_headers = { "Authorization" = "Bearer not-a-token" }
+
+[[case]]
+id = "auth-validation-422"
+method = "PATCH"
+path = "/api/v1/auth/me"
+body = { role = "admin" }
+session = "student"
+expect_status = 422
 
 [[case]]
 id = "auth-rate-limit-429"
 method = "POST"
-path = "/api/v1/auth/login"
+path = "/api/v1/auth/register"
 body = {}
-pending = "S01-06 (#125) must replace retired login with a supported repeated-request probe; house 429 is unit-tested"
+repeat = 31
+expect_status = 429
 headers = ["retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "ratelimit-policy"]
