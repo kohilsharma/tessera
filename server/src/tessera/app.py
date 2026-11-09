@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 from sqlalchemy import create_engine
 
-from tessera.auth.clerk import ClerkApiGateway, ClerkGateway, InMemoryClerk
+from tessera.auth.clerk import ClerkApiGateway, ClerkGateway, InMemoryClerk, Throttle
 from tessera.auth.verifier import JwtKeyVerifier, SessionVerifier
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
@@ -26,7 +26,7 @@ from tessera.routes import auth, health
 from tessera.settings import Settings
 
 
-def build_identity(settings: Settings, throttle=None) -> tuple[SessionVerifier | None, ClerkGateway | None]:
+def build_identity(settings: Settings, throttle: Throttle | None = None) -> tuple[SessionVerifier | None, ClerkGateway | None]:
     """Test sessions use a local public key and an in-memory Clerk; otherwise Clerk's JWT key and API."""
     if settings.test_session_public_key.strip():
         return JwtKeyVerifier(settings.test_session_public_key, settings.authorized_parties, settings.clerk_issuer), InMemoryClerk()

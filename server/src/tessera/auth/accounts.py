@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from tessera.auth.clerk import ClerkError, ClerkGateway, ClerkNotFound, ClerkRejected
 from tessera.db.guards import Refused
 from tessera.db.models import ClerkPendingDeletion, User
+from tessera.routes.auth import normalize_email
 
 # The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`).
 FIXTURE_DOMAIN = "@tessera.local"
@@ -66,24 +67,23 @@ def import_users(
         taken_clerk_ids = {u.clerkUserId for u in users if u.clerkUserId}
         spellings: dict[str, int] = {}
         for u in users:
-            spellings[u.email.strip().lower()] = spellings.get(u.email.strip().lower(), 0) + 1
+            spellings[normalize_email(u.email)] = spellings.get(normalize_email(u.email), 0) + 1
 
         def record(user: User, action: str, detail: str = "") -> None:
             report.outcomes.append(Outcome(user.email, str(user.id), action, detail))
 
         for user in (u for u in users if u.clerkUserId is None):
             email = user.email.strip()
-            if spellings[email.lower()] > 1:
+            if spellings[normalize_email(email)] > 1:
                 record(user, "duplicate-case", "another local user has this email in a different case; resolve by hand")
-            elif email.lower().endswith(FIXTURE_DOMAIN) and not include_fixtures:
+            elif normalize_email(email).endswith(FIXTURE_DOMAIN) and not include_fixtures:
                 record(user, "skipped-fixture", "course fixture account; pass --include-fixtures on a dev instance")
             elif not user.active and not include_inactive:
                 record(user, "skipped-inactive", "inactive; pass --include-inactive (it stays refused locally)")
-            elif not BCRYPT.match(user.passwordHash):
-                record(user, "skipped-no-password", "no bcrypt digest to import")
             elif (held := by_external_id.get(str(user.id))) is not None:
-                if email.lower() in held.emails and held.id not in taken_clerk_ids:
-                    # We created this Clerk user earlier and stopped before storing its id.
+                if normalize_email(email) in held.emails and held.id not in taken_clerk_ids:
+                    # We created this Clerk user earlier and stopped before storing its id. Needs no digest, so a
+                    # Clerk-only (`!clerk`) user resumes here too.
                     if not dry_run:
                         user.clerkUserId = held.id
                         session.commit()
@@ -91,7 +91,9 @@ def import_users(
                     record(user, "would-resume" if dry_run else "resumed", held.id)
                 else:
                     record(user, "external-id-taken", f"Clerk user {held.id} already holds this id; decide by hand")
-            elif (other := by_email.get(email.lower())) is not None:
+            elif not BCRYPT.match(user.passwordHash):
+                record(user, "skipped-no-password", "no bcrypt digest to import")
+            elif (other := by_email.get(normalize_email(email))) is not None:
                 record(user, "duplicate-email", f"Clerk user {other.id} already has this email; not linked")
             elif dry_run:
                 record(user, "would-import")

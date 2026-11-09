@@ -9,6 +9,7 @@ from sqlalchemy.engine import URL
 from tessera.auth.accounts import import_users
 from tessera.auth.clerk import ClerkAccount, InMemoryClerk
 from tessera.db.guards import Refused
+from tessera.db.models import NO_PASSWORD
 
 DIGEST = "$2a$10$" + "a" * 53
 
@@ -122,7 +123,7 @@ def test_local_emails_differing_only_by_case_are_reported_not_merged(engine):
 
 
 def test_a_digest_that_is_not_bcrypt_is_skipped(engine):
-    add_user(engine, "clerk-made@example.com", digest="!clerk")
+    add_user(engine, "clerk-made@example.com", digest=NO_PASSWORD)
     clerk = InMemoryClerk()
     assert actions(run(engine, clerk)) == {"clerk-made@example.com": "skipped-no-password"}
     assert clerk.accounts == {}
@@ -166,3 +167,9 @@ def test_fixture_detection_ignores_case_and_surrounding_space(engine):
     clerk = InMemoryClerk()
     assert actions(run(engine, clerk)) == {" Student@Tessera.Local ": "skipped-fixture"}
     assert clerk.accounts == {}
+
+
+def test_a_clerk_only_user_with_a_surviving_clerk_user_is_resumed_not_skipped(engine):
+    uid = add_user(engine, "clerk-made@example.com", digest=NO_PASSWORD)
+    clerk = InMemoryClerk(accounts={"user_a": ClerkAccount("user_a", uid, ("clerk-made@example.com",))})
+    assert actions(run(engine, clerk)) == {"clerk-made@example.com": "resumed"} and mapping(engine)[uid] == "user_a"

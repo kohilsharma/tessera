@@ -41,10 +41,13 @@ class ClerkAccount:
     emails: tuple[str, ...]
 
 
+LIST_PAGE_SIZE = 500  # users per list request
+
+
 class Throttle:
     """At most `calls` calls per `per` seconds; Clerk's development instances allow 100 per 10 s."""
 
-    def __init__(self, calls: int = 80, per: float = 10.0, clock=time.monotonic, sleep=time.sleep) -> None:
+    def __init__(self, calls: int = 80, per: float = 10.0, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> None:
         self._calls, self._per, self._clock, self._sleep = calls, per, clock, sleep
         self._times: deque[float] = deque()
 
@@ -123,16 +126,15 @@ class ClerkApiGateway:
     def update_password(self, clerk_user_id: str, password: str) -> None:
         self._call(lambda clerk: clerk.users.update(user_id=clerk_user_id, password=password))
 
-
     def list_accounts(self) -> list[ClerkAccount]:
         accounts: list[ClerkAccount] = []
         while True:
-            request = GetUserListRequest(limit=PAGE, offset=len(accounts), order_by="+created_at")
+            request = GetUserListRequest(limit=LIST_PAGE_SIZE, offset=len(accounts), order_by="+created_at")
             page = self._call(lambda clerk: clerk.users.list(request=request))
             accounts += [
                 ClerkAccount(u.id, u.external_id, tuple(a.email_address.lower() for a in u.email_addresses)) for u in page
             ]
-            if len(page) < PAGE:
+            if len(page) < LIST_PAGE_SIZE:
                 return accounts
 
     def create_imported_user(self, email: str, bcrypt_digest: str, external_id: str) -> str:
@@ -146,9 +148,6 @@ class ClerkApiGateway:
                 external_id=external_id,
             )
         ).id
-
-
-PAGE = 500
 
 
 @dataclass

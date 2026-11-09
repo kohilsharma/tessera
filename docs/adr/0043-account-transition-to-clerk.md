@@ -61,9 +61,10 @@ Exit status is 1 while drift remains.
   mismatches and `import-users` re-attaches them by `external_id`. Disabled users stay disabled; only
   `users."clerkUserId"` changes (rehearsal: `docs/verification/stage-01/identity.md`).
 - Clerk refuses `.local` addresses, so the course fixture accounts cannot be imported as they are
-  (discrepancy D34). The default exclusion is therefore the normal case.
-- A user whose password lives only in Clerk (`!clerk`) cannot be re-imported after their mapping is cleared:
-  there is no digest to carry. They sign up again or an Admin resolves the account by hand. This is why
+  (`@tessera.local`). The default exclusion is therefore the normal case.
+- A user whose password lives only in Clerk (`!clerk`) is resumed by `import-users` while their Clerk user exists
+  (no digest is needed). If the Clerk user is gone, nothing can be re-imported: there is no digest to carry. They sign up
+  again or an Admin resolves the account by hand. This is why
   `--apply` refuses to clear mappings when Clerk lists no users at all. After a rollback to Express
-  (S01-26) these users cannot sign in by password until they reset it (D26).
-- No legacy-JWT bridge is kept (see the stage narrative): `web/` and `server/` accept Clerk sessions only.
+  (S01-26) these users cannot sign in by password until they reset it.
+- No legacy-JWT bridge is kept (the cutover needs none): `web/` and `server/` accept Clerk sessions only.

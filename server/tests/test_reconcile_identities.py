@@ -10,8 +10,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
 from tessera.auth.accounts import reconcile_identities
-from tessera.db.guards import Refused
 from tessera.auth.clerk import ClerkAccount, ClerkApiGateway, ClerkNotFound, ClerkRejected, InMemoryClerk, Throttle
+from tessera.db.guards import Refused
 
 from .test_import_users import add_user, mapping
 
@@ -115,7 +115,7 @@ def test_a_pending_deletion_for_a_mapped_clerk_user_is_never_executed(engine):
     assert [(d.kind, d.fixed) for d in drift] == [("pending-deletion-in-use", False)] and clerk.deleted == []
 
 
-def gateway_with(monkeypatch, **sdk_setup):
+def gateway_with(monkeypatch):
     sdk = Mock()
     context = Mock()
     context.__enter__ = Mock(return_value=sdk)
@@ -137,7 +137,7 @@ def test_the_import_request_sends_bcrypt_a_reserved_email_and_the_local_uuid(mon
     )
 
 
-def test_a_missing_clerk_user_is_not_found_and_a_taken_email_is_rejected(monkeypatch):
+def test_a_missing_clerk_user_on_delete_is_not_found(monkeypatch):
     gateway, sdk = gateway_with(monkeypatch)
     sdk.users.delete.side_effect = SDKError("gone", httpx.Response(404, json={"errors": []}))
     with pytest.raises(ClerkNotFound):
