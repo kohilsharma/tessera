@@ -42,6 +42,8 @@ export const USER_ROLES = [...REGISTRABLE_ROLES, "admin"] as const;
 export type RegistrableRole = (typeof REGISTRABLE_ROLES)[number];
 export type UserRole = (typeof USER_ROLES)[number];
 export type User = { id: string; email: string; role: UserRole; colorMode: ColorMode; active: boolean };
+export type AdminUser = User & { createdAt: string };
+export type ListEnvelope<T> = { items: T[]; page: number; pageSize: number; total: number; totalPages: number };
 
 // The body the API gives a valid Clerk session that has no local `users` row yet (the reference's
 // message for a deleted user). The page that finishes registration is where that visitor goes.
@@ -150,4 +152,22 @@ export function updatePassword(currentPassword: string, newPassword: string): Pr
 // Deletes the local account (owned rows cascade), then the Clerk user. The caller ends the session.
 export function deleteAccount(currentPassword: string): Promise<void> {
   return sendJson("DELETE", "/api/v1/auth/me", { currentPassword }, "Could not delete your account");
+}
+
+export type AdminUserListParams = { page?: number; pageSize?: number; role?: UserRole; active?: boolean; q?: string };
+
+export function getAdminUsers(params: AdminUserListParams = {}): Promise<ListEnvelope<AdminUser>> {
+  return getJson(`/api/v1/admin/users${toQueryString(params)}`, "Could not load users");
+}
+
+export function getAdminUser(id: string): Promise<AdminUser | null> {
+  return getJsonOrNull(`/api/v1/admin/users/${id}`, "Could not load this user");
+}
+
+export function updateAdminUser(id: string, input: Partial<Pick<AdminUser, "role" | "active">>): Promise<AdminUser> {
+  return sendJson("PATCH", `/api/v1/admin/users/${id}`, input, "Could not update this user");
+}
+
+export function deleteAdminUser(id: string): Promise<void> {
+  return sendJson("DELETE", `/api/v1/admin/users/${id}`, undefined, "Could not delete this account");
 }

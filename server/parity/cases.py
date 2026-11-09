@@ -13,6 +13,8 @@ tables = []             # tables whose row-level effects are compared
 headers = ["content-type", "x-request-id"]   # extra headers to compare (these two always are)
 request_headers = { "If-None-Match" = "*" }  # sent to both stacks
 raw_body = "{bad"       # a literal body; omit `body` when this is set
+setup = ["UPDATE users SET ..."]  # SQL run on both clones before the request (use with writes = true)
+path = "/api/v1/admin/users/{user:student}"   # {user:<session kind>} is that session's user id, the same on both clones
 pending = "S01-06: ..." # optional: not runnable yet, reported as pending
 
 [[case.ignore]]
@@ -55,6 +57,7 @@ class Case:
     raw_body: str | None = None
     ignore: list[Ignore] = field(default_factory=list)
     pending: str | None = None
+    setup: list[str] = field(default_factory=list)
 
     @property
     def compared_headers(self) -> list[str]:

@@ -70,4 +70,18 @@ export const ROUTES: ParityRoute[] = [
     ready: ".stated-page .record-note",
     session: "admin",
   },
+  {
+    name: "admin-users",
+    path: "/admin/users",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".entry",
+    session: "admin",
+  },
+  {
+    name: "admin-user",
+    path: "/admin/users/{user:student}",
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".record-mast h1",
+    session: "admin",
+  },
 ];

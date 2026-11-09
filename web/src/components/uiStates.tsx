@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, type ReactNode } from "react";
+export { RefusedState } from "./primitives";
 
 // The four UI states, one treatment each, shared by every data page — so
 // loading on Search looks like loading on Briefs. Extracted here rather than
