@@ -20,29 +20,32 @@ from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.last_admin_guard import LAST_ADMIN_REFUSAL, NextUserState, would_strand_the_install
 from tessera.lib.routing import ExpressRoute
-from tessera.routes.auth import remove_user
+from tessera.routes.auth import REGISTRABLE_ROLES, remove_user, to_public_user
 
 router = APIRouter(prefix="/api/v1/admin/users", route_class=ExpressRoute)
 
-USER_ROLES = ("student", "investor", "admin")
+USER_ROLES = (*REGISTRABLE_ROLES, "admin")
 PAGE_SIZE = 20
 PAGE_MAX = 50
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)  # used with fullmatch: `$` would accept a trailing newline
 NOT_FOUND = "User not found"
+JS_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 admin_only = require_role("admin")
 
 
 def to_admin_user(user: User) -> dict[str, Any]:
-    return {"id": str(user.id), "email": user.email, "role": user.role, "colorMode": user.colorMode, "active": user.active, "createdAt": user.createdAt}
+    return {**to_public_user(user), "createdAt": user.createdAt}
 
 
 def positive_int(raw: list[str], fallback: int, errors: list[str], field: str) -> int:
     """`parsePositiveInt`: JavaScript's `Number(value)` must be a whole number of at least 1. A repeated param is NaN."""
     if not raw:
         return fallback
-    # Python float() and strip() accept non-ASCII digits and separators that JavaScript Number() refuses.
-    text = raw[0].strip(" \t\n\r\f\v") if len(raw) == 1 and raw[0].isascii() else "x"
+    # Python float() accepts non-ASCII digits that JavaScript Number() refuses, so trim JavaScript's whitespace set, then require ASCII.
+    text = raw[0].strip(JS_WHITESPACE) if len(raw) == 1 else "x"
+    if not text.isascii() or any(c.isspace() for c in text):  # float() also trims \x1c-\x1f, which JavaScript does not
+        text = "x"
     try:
         n = 0.0 if text == "" else float(text) if "_" not in text else math.nan
     except ValueError:

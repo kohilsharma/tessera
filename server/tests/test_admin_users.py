@@ -96,6 +96,12 @@ def test_list_treats_blank_filters_as_absent_and_accepts_javascript_numbers(h, a
     assert (res.status_code, res.json()["pageSize"]) == (200, 5)
 
 
+def test_list_trims_the_whitespace_javascript_trims(h, admin):  # noqa: F811
+    assert get(h, page="\u00a05\u3000").json()["page"] == 5  # JavaScript Number() trims Unicode spaces
+    for bad in ("\u00855", "\x1c5"):  # neither is JavaScript whitespace
+        assert get(h, page=bad).status_code == 422
+
+
 # --- read -------------------------------------------------------------------------------------
 
 def test_read_returns_one_user_and_404s_unknown_or_malformed_ids(h, admin):  # noqa: F811
