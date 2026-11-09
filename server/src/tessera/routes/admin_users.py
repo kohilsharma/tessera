@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/v1/admin/users", route_class=ExpressRoute)
 USER_ROLES = ("student", "investor", "admin")
 PAGE_SIZE = 20
 PAGE_MAX = 50
-UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)  # used with fullmatch: `$` would accept a trailing newline
 NOT_FOUND = "User not found"
 
 admin_only = require_role("admin")
@@ -41,7 +41,8 @@ def positive_int(raw: list[str], fallback: int, errors: list[str], field: str) -
     """`parsePositiveInt`: JavaScript's `Number(value)` must be a whole number of at least 1. A repeated param is NaN."""
     if not raw:
         return fallback
-    text = raw[0].strip() if len(raw) == 1 else "x"
+    # Python float() and strip() accept non-ASCII digits and separators that JavaScript Number() refuses.
+    text = raw[0].strip(" \t\n\r\f\v") if len(raw) == 1 and raw[0].isascii() else "x"
     try:
         n = 0.0 if text == "" else float(text) if "_" not in text else math.nan
     except ValueError:
@@ -53,7 +54,7 @@ def positive_int(raw: list[str], fallback: int, errors: list[str], field: str) -
 
 
 def target_user(session: Session, raw_id: str) -> User:
-    user = session.get(User, uuid.UUID(raw_id)) if UUID_RE.match(raw_id) else None
+    user = session.get(User, uuid.UUID(raw_id)) if UUID_RE.fullmatch(raw_id) else None
     if user is None:
         raise ApiError(404, NOT_FOUND)
     return user
@@ -116,7 +117,7 @@ def update_user(
     _admin: User = Depends(admin_only),
     session: Session = Depends(get_session),
 ) -> JSONResponse:
-    if not UUID_RE.match(user_id):
+    if not UUID_RE.fullmatch(user_id):
         raise ApiError(404, NOT_FOUND)
     fields = body if isinstance(body, dict) else {}
     has_role, has_active = "role" in fields, "active" in fields
@@ -146,10 +147,10 @@ def delete_user(
     admin: User = Depends(admin_only),
     session: Session = Depends(get_session),
 ) -> Response:
-    if not UUID_RE.match(user_id):
+    if not UUID_RE.fullmatch(user_id):
         raise ApiError(404, NOT_FOUND)
     # Compared as UUIDs: the reference compares strings, so an upper-case copy of the caller's own id slipped
-    # past this check and skipped the password prompt (discrepancy D-S01-08).
+    # past this check and skipped the password prompt (discrepancy D36).
     if uuid.UUID(user_id) == admin.id:
         raise ApiError(422, "Delete your own account from Account settings, where your password is checked")
     user = target_user(session, user_id)

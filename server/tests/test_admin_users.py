@@ -80,6 +80,7 @@ def test_list_pages_and_reports_total_pages(h, admin):  # noqa: F811
 @pytest.mark.parametrize("query,error", [
     ({"page": "0"}, "page must be a positive integer"),
     ({"page": "1.5"}, "page must be a positive integer"),
+    ({"page": "\u0665"}, "page must be a positive integer"),  # an Arabic-Indic digit: JavaScript Number() is NaN
     ({"page": "abc", "pageSize": "-1"}, "page must be a positive integer; pageSize must be a positive integer"),
     ({"pageSize": "51"}, "pageSize must be at most 50"),
     ({"role": "owner"}, "Role must be one of: student, investor, admin"),
@@ -102,7 +103,7 @@ def test_read_returns_one_user_and_404s_unknown_or_malformed_ids(h, admin):  # n
     res = get(h, f"/{t}")
     assert (res.status_code, res.json()["email"], list(res.json())[-1]) == (200, "t@example.com", "createdAt")
     assert get(h, f"/{t.upper()}").status_code == 200
-    for bad in (str(uuid.uuid4()), "not-a-uuid"):
+    for bad in (str(uuid.uuid4()), "not-a-uuid", f"{t}%0A"):  # a trailing newline is not a UUID
         res = get(h, f"/{bad}")
         assert (res.status_code, res.json()) == (404, {"error": "User not found"})
 
@@ -168,7 +169,7 @@ def test_patch_validates_the_body_before_it_looks_the_user_up(h, admin):  # noqa
 
 # --- last-admin guard -------------------------------------------------------------------------
 
-def test_the_last_active_admin_cannot_be_demoted_deactivated_or_deleted(h, admin):  # noqa: F811
+def test_the_last_active_admin_cannot_be_demoted_or_deactivated(h, admin):  # noqa: F811
     me = h.sql("SELECT id FROM users WHERE role = 'admin'")[0][0]
     for body in ({"role": "student"}, {"role": "investor", "active": True}, {"active": False}):
         res = patch(h, me, body)
@@ -236,4 +237,7 @@ def test_an_admin_cannot_delete_themself_by_any_spelling_of_their_id(h, admin): 
 
 
 def test_delete_404s_a_malformed_id(h, admin):  # noqa: F811
-    assert delete(h, "not-a-uuid").json() == {"error": "User not found"}
+    t = h.add_user("user_t")
+    for bad in ("not-a-uuid", f"{t}%0A"):
+        assert delete(h, bad).json() == {"error": "User not found"}
+        assert patch(h, bad, {"active": False}).json() == {"error": "User not found"}
