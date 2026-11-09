@@ -22,3 +22,10 @@ def test_request_id_and_content_type_are_always_compared(tmp_path):
     f.write_text('[[case]]\nid = "a"\nmethod = "GET"\npath = "/p"\nheaders = ["X-Extra"]\n')
     [case] = load_file(f)
     assert case.compared_headers == ["content-type", "x-request-id", "x-extra"]
+
+
+def test_setup_sql_and_user_placeholders_load_from_the_admin_users_file():
+    cases = {c.id: c for c in load_all()}
+    assert cases["admin-users-patch-last-admin-409"].setup[0].startswith("UPDATE users SET active = false")
+    assert cases["admin-users-delete-other-user"].path == "/api/v1/admin/users/{user:investor}"
+    assert cases["admin-users-list-admin"].setup == []

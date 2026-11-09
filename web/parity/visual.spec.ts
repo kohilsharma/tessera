@@ -4,7 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { ROUTES, WIDTHS } from "./routes";
-import { ClerkTestUser, referenceToken, setAccountMode } from "./sessions";
+import { ClerkTestUser, referenceToken, resolvePath, setAccountMode } from "./sessions";
 import type { UserRole } from "../src/api/client";
 
 // Reference: Vite on 5173 against Express on 4000. New: Next on 3000 against FastAPI on
@@ -49,7 +49,7 @@ async function signIn(context: BrowserContext, base: string, role: UserRole): Pr
 
 async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], width: number): Promise<Buffer> {
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(base + route.path, { waitUntil: "load" });
+  await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
   await page.waitForSelector(route.ready);
   // fonts.ready alone can settle before a face is requested (faces load when their text is laid
   // out), which once left the mono face unloaded on /account. Load every declared face first.

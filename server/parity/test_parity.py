@@ -24,6 +24,9 @@ def _run(case, pair: Pair) -> list[str]:
     request_id = f"parity-{case.id}"
     tables = case.tables
     with _connect(pair.a) as ca, _connect(pair.b) as cb:
+        for statement in case.setup:
+            ca.execute(statement)
+            cb.execute(statement)
         before = (snapshot(ca, tables), snapshot(cb, tables)) if tables else None
         for _ in range(case.repeat - 1):  # earlier hits count against the limiter; only the last is compared
             for stack in (pair.a, pair.b):

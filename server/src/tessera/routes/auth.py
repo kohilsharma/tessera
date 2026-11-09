@@ -1,7 +1,7 @@
 """`/api/v1/auth/*`: register (complete local registration), me. Port of `backend/src/routes/auth.ts`.
 
 Clerk handles credentials and sessions. `POST /auth/login` is retired: Clerk signs in. The admin user
-routes belong to S01-08.
+routes are in `admin_users.py`.
 """
 
 import re
@@ -57,6 +57,28 @@ def check_password(request: Request, user: User, password: str) -> None:
         raise ApiError(502, "The sign-in service could not be reached") from None
     if not matches:
         raise ApiError(401, "Current password is incorrect")
+
+
+def remove_user(request: Request, session: Session, user: User) -> None:
+    """The local delete, then the Clerk delete. A failed Clerk call leaves a pending-deletion row for `reconcile-identities`."""
+    clerk_user_id = user.clerkUserId
+    if clerk_user_id is None:  # never imported: nothing on the Clerk side
+        session.delete(user)
+        session.commit()
+        return
+    pending = ClerkPendingDeletion(clerkUserId=clerk_user_id, reason="Clerk deletion awaiting confirmation")
+    session.add(pending)
+    session.delete(user)
+    session.commit()
+    try:
+        clerk_gateway(request).delete_user(clerk_user_id)
+    except Exception as exc:  # the local deletion stands; S01-07's reconciliation command finishes the Clerk side
+        pending.reason = str(exc)[:500]
+        session.commit()
+        log("error", "auth.clerk_delete_failed", errorCode="clerk_unavailable")
+    else:
+        session.delete(pending)
+        session.commit()
 
 
 @router.post("/auth/register")
@@ -180,18 +202,5 @@ def delete_me(
     # Owned rows (briefs, flashcards, watchlist) cascade at the database; shared records keep their rows.
     if would_strand_the_install(session, user, NextUserState(deleted=True)):
         raise ApiError(409, LAST_ADMIN_REFUSAL)
-    clerk_user_id = user.clerkUserId
-    pending = ClerkPendingDeletion(clerkUserId=clerk_user_id, reason="Clerk deletion awaiting confirmation")
-    session.add(pending)
-    session.delete(user)
-    session.commit()
-    try:
-        clerk_gateway(request).delete_user(clerk_user_id)
-    except Exception as exc:  # the local deletion stands; S01-07's reconciliation command finishes the Clerk side
-        pending.reason = str(exc)[:500]
-        session.commit()
-        log("error", "auth.clerk_delete_failed", errorCode="clerk_unavailable")
-    else:
-        session.delete(pending)
-        session.commit()
+    remove_user(request, session, user)
     return Response(status_code=204)

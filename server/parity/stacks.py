@@ -7,6 +7,7 @@ providers, and no Node worker runs. The reference database `tessera` is never na
 """
 
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -91,6 +92,7 @@ class Stack:
     redis_url: str
     process: subprocess.Popen | None = None
     sessions: dict[str, str] = field(default_factory=dict)  # kind -> Authorization header value
+    user_ids: dict[str, str] = field(default_factory=dict)  # kind -> local user id (the same on both clones)
     client: httpx.Client = field(default_factory=lambda: httpx.Client(timeout=30, follow_redirects=False))
 
     @property
@@ -149,6 +151,7 @@ class Stack:
                 if row is None:
                     continue  # the restored data may have no inactive user
                 user_id, role = str(row[0]), row[1]
+                self.user_ids[kind] = user_id
                 if self.kind == "express":
                     token = jwt.encode({"sub": user_id, "role": role}, EXPRESS_JWT_SECRET, algorithm="HS256")
                 else:
@@ -172,6 +175,7 @@ class Stack:
     def send(self, method: str, path: str, query: dict, body, request_id: str,
              request_headers: dict[str, str] | None = None, raw_body: str | None = None,
              session: str = "none") -> Response:
+        path = re.sub(r"\{user:(\w+)\}", lambda m: self.user_ids[m[1]], path)  # a case names a user by session kind
         if session != "none":
             if session not in self.sessions:
                 raise RuntimeError(f"stack {self.label} has no {session!r} session (the restored data has no such user)")
