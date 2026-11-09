@@ -133,7 +133,7 @@ Email changes require Clerk's verified primary address before the local row foll
 `DELETE /auth/me` requires `{currentPassword}`, checked through Clerk before the same cascades and
 last-admin guard as the reference. The local deletion and a `clerk_pending_deletions` intent commit
 together. Confirmed Clerk deletion removes that intent; a failure or interruption leaves it for
-S01-07's reconciliation command. Session verification rejects non-session bearers before SDK dispatch.
+`tessera reconcile-identities --apply`. Session verification rejects non-session bearers before SDK dispatch.
 
 Admin is never self-registered:
 
@@ -148,3 +148,27 @@ refuses to build when it is set beside `CLERK_SECRET_KEY` or `CLERK_JWT_KEY`. Th
 Clerk variables for the FastAPI process.
 
 An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
+
+## Moving existing accounts to Clerk (S01-07, #126; ADR-0043)
+
+Both commands read `DATABASE_URL`, `REDIS_URL` (required by `Settings` even here) and `CLERK_SECRET_KEY`, refuse
+the database named `tessera`, and refuse an `sk_live_` key without `--allow-live-keys`.
+
+```bash
+cd server
+uv run tessera import-users --dry-run          # print the plan, change nothing
+uv run tessera import-users                    # create Clerk users for unmapped local users
+uv run tessera reconcile-identities            # report drift (exit 1 while any remains)
+uv run tessera reconcile-identities --apply    # fix only: dangling clerkUserId, logged Clerk deletions
+```
+
+`import-users` sends the local email as a `reserved` address, the existing bcrypt digest (`password_hasher: bcrypt`)
+and `external_id` = the local UUID, then stores the Clerk id in `clerkUserId` row by row, so a second run changes
+nothing and an interrupted run resumes. It skips `*@tessera.local` fixtures (`--include-fixtures`, development
+instances only; Clerk refuses `.local` addresses, see discrepancy D34), inactive users (`--include-inactive`; they stay
+refused locally) and rows without a bcrypt digest. A Clerk user that already has a local user's email, and local emails
+that differ only by case, are reported and never linked or merged. It makes at most 80 Clerk calls per 10 seconds; a
+Clerk outage or 429 stops the run, and re-running resumes. Output prints emails and ids, never digests.
+
+`reconcile-identities` never changes a role, never reactivates a user and never points a mapping at a different
+local UUID. `web/parity/live/run-import.sh` is the live acceptance run: imported accounts sign in with their old password.
