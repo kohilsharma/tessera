@@ -27,7 +27,9 @@ for _leaning, _band in LEANING_BANDS.items():
     LEANINGS_BY_BAND[_band].append(_leaning)
 
 
-def to_public_leaning(leaning: str | None, leaning_source: str | None) -> dict[str, Any] | None:
+def to_public_leaning(publisher: Any) -> dict[str, Any] | None:
+    """`publisher` is a mapped Publisher (or anything with `leaning` and `leaningSource`)."""
+    leaning, leaning_source = publisher.leaning, publisher.leaningSource
     if not leaning or not leaning_source:
         return None
     label, source = LEANING_LABELS.get(leaning), LEANING_SOURCES.get(leaning_source)

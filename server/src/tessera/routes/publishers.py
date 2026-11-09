@@ -37,7 +37,7 @@ def list_publishers(request: Request, _user: User = Depends(current_user), sessi
             {
                 "id": p.id, "name": p.name, "domain": p.domain, "acceptedArticleCount": n,
                 # The rating and its source together, or nothing.
-                "leaning": to_public_leaning(p.leaning, p.leaningSource),
+                "leaning": to_public_leaning(p),
             }
             for p, n in rows
         ]

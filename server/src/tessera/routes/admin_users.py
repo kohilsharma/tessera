@@ -4,7 +4,6 @@ Role and active are local only. `current_user` reads the row on every request, s
 user's next request. A delete is local first, then Clerk (`remove_user`).
 """
 
-import math
 import uuid
 from typing import Any
 
@@ -18,15 +17,13 @@ from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.last_admin_guard import LAST_ADMIN_REFUSAL, NextUserState, would_strand_the_install
-from tessera.lib.list_query import UUID_RE, positive_int
+from tessera.lib.list_query import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, UUID_RE, positive_int, to_envelope
 from tessera.lib.routing import ExpressRoute
 from tessera.routes.auth import REGISTRABLE_ROLES, remove_user, to_public_user
 
 router = APIRouter(prefix="/api/v1/admin/users", route_class=ExpressRoute)
 
 USER_ROLES = (*REGISTRABLE_ROLES, "admin")
-PAGE_SIZE = 20
-PAGE_MAX = 50
 NOT_FOUND = "User not found"
 
 admin_only = require_role("admin")
@@ -48,9 +45,9 @@ def list_users(request: Request, _admin: User = Depends(admin_only), session: Se
     params = request.query_params
     errors: list[str] = []
     page = positive_int(params.getlist("page"), 1, errors, "page")
-    page_size = positive_int(params.getlist("pageSize"), PAGE_SIZE, errors, "pageSize")
-    if page_size > PAGE_MAX:
-        errors.append(f"pageSize must be at most {PAGE_MAX}")
+    page_size = positive_int(params.getlist("pageSize"), DEFAULT_PAGE_SIZE, errors, "pageSize")
+    if page_size > MAX_PAGE_SIZE:
+        errors.append(f"pageSize must be at most {MAX_PAGE_SIZE}")
     if errors:
         raise ApiError(422, "; ".join(errors))
 
@@ -79,13 +76,7 @@ def list_users(request: Request, _admin: User = Depends(admin_only), session: Se
     users = session.scalars(
         select(User).where(*filters).order_by(User.createdAt.desc(), User.id).offset((page - 1) * page_size).limit(page_size)
     )
-    return JSONResponse({
-        "items": [to_admin_user(u) for u in users],
-        "page": page,
-        "pageSize": page_size,
-        "total": total,
-        "totalPages": max(1, math.ceil(total / page_size)),
-    })
+    return JSONResponse(to_envelope([to_admin_user(u) for u in users], page, page_size, total))
 
 
 @router.get("/{user_id}")

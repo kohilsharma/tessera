@@ -5,6 +5,7 @@ checked cross-stack by `parity/cases/readers.toml`.
 """
 
 import uuid
+from types import SimpleNamespace
 from datetime import UTC, datetime
 
 import pytest
@@ -361,12 +362,9 @@ def test_article_list_fields_order_and_filters(h, corpus):  # noqa: F811
 
 
 @pytest.mark.parametrize("terms,mode,served", [
-    ("licensed", "metadata_only", True), ("licensed", "feed_excerpt", True), ("licensed", "api_content", True),
-    ("licensed", "licensed_full_text", True), ("licensed", "manual_fixture", True),
-    ("syndicated_excerpt", "feed_excerpt", True), ("syndicated_excerpt", "api_content", False),
-    ("syndicated_excerpt", "licensed_full_text", False), ("syndicated_excerpt", "metadata_only", False),
-    ("internal_only", "feed_excerpt", False), ("internal_only", "licensed_full_text", False),
-    ("open_metadata", "feed_excerpt", False), ("open_metadata", "api_content", False),
+    (terms, mode, terms == "licensed" or (terms == "syndicated_excerpt" and mode == "feed_excerpt"))
+    for terms in ("licensed", "syndicated_excerpt", "internal_only", "open_metadata")
+    for mode in ("metadata_only", "feed_excerpt", "api_content", "licensed_full_text", "manual_fixture")
 ])
 def test_terms_class_decides_which_text_is_served(h, corpus, terms, mode, served):  # noqa: F811
     p = corpus.publisher("t.example", terms=terms)
@@ -411,7 +409,7 @@ def test_related_stories_stop_at_five(h, corpus):  # noqa: F811
 @pytest.mark.parametrize("leaning,source", [("left", None), (None, "allsides"), ("left", "elsewhere"), ("loud", "allsides"), ("", "allsides")])
 def test_half_a_leaning_claim_is_unrated(leaning, source):
     # The database's check constraints already refuse these rows; the projection still must not credit one.
-    assert to_public_leaning(leaning, source) is None
+    assert to_public_leaning(SimpleNamespace(leaning=leaning, leaningSource=source)) is None
 
 
 @pytest.mark.parametrize("article_id", ["not-a-uuid", str(uuid.uuid4())])

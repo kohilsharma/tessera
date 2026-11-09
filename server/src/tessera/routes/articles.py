@@ -31,6 +31,17 @@ def story_ref(story: Story) -> dict:
     return {"id": story.id, "slug": story.slug, "title": story.title}
 
 
+def public_articles():
+    """Article, Publisher and Story rows for accepted members only. The inner joins are the invariant: no accepted
+    Story membership, no public record."""
+    return (
+        select(Article, Publisher, Story)
+        .join(Publisher, Publisher.id == Article.publisherId)
+        .join(Story, Story.id == Article.storyId)
+        .where(accepted_membership(Article))
+    )
+
+
 @router.get("/articles")
 def list_articles(request: Request, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     params = request.query_params
@@ -42,14 +53,7 @@ def list_articles(request: Request, _user: User = Depends(current_user), session
             raise ApiError(422, f"textMode must be one of: {', '.join(ANALYSIS_TEXT_MODES)}")
         text_mode = raw
 
-    # The inner joins are the invariant: no accepted Story membership, no public record.
-    stmt = (
-        select(Article, Publisher, Story)
-        .join(Publisher, Publisher.id == Article.publisherId)
-        .join(Story, Story.id == Article.storyId)
-        .where(accepted_membership(Article))
-    )
-    stmt = stmt.order_by(Article.publishedAt.asc() if query.sort_dir == "asc" else Article.publishedAt.desc())
+    stmt = public_articles().order_by(Article.publishedAt.asc() if query.sort_dir == "asc" else Article.publishedAt.desc())
     if query.date_from:
         stmt = stmt.where(Article.publishedAt >= query.date_from)
     if query.date_to:
@@ -66,7 +70,7 @@ def list_articles(request: Request, _user: User = Depends(current_user), session
         {
             **to_public_article(article, publisher),
             # A third party's claim about the publisher, in the one shape it may leave the API in.
-            "publisherLeaning": to_public_leaning(publisher.leaning, publisher.leaningSource),
+            "publisherLeaning": to_public_leaning(publisher),
             "story": story_ref(story),
         }
         for article, publisher, story in rows
@@ -78,12 +82,7 @@ def list_articles(request: Request, _user: User = Depends(current_user), session
 def read_article(article_id: str, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     found = None
     if is_uuid(article_id):
-        found = session.execute(
-            select(Article, Publisher, Story)
-            .join(Publisher, Publisher.id == Article.publisherId)
-            .join(Story, Story.id == Article.storyId)
-            .where(Article.id == uuid.UUID(article_id), accepted_membership(Article))
-        ).first()
+        found = session.execute(public_articles().where(Article.id == uuid.UUID(article_id))).first()
     # An Unclustered Article and a pending Story Assignment are the same non-record: 404, never a partial one.
     if found is None:
         raise ApiError(404, "Article not found")
@@ -105,7 +104,7 @@ def read_article(article_id: str, _user: User = Depends(current_user), session: 
         # The Publisher's own rights class, so the page can name the rule that governed what it serves.
         "publisher": {**public["publisher"], "termsClass": publisher.termsClass},
         "analysisText": article.analysisText if may_serve_text(publisher.termsClass, article.analysisTextMode) else None,
-        "publisherLeaning": to_public_leaning(publisher.leaning, publisher.leaningSource),
+        "publisherLeaning": to_public_leaning(publisher),
         "story": story_ref(story),
         "relatedStories": [story_ref(r) for r in related],
     })
