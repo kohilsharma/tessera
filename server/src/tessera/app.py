@@ -22,7 +22,7 @@ from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import admin_users, auth, health
+from tessera.routes import admin_users, articles, auth, health, publishers, stories
 from tessera.settings import Settings
 
 
@@ -69,4 +69,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(admin_users.router)
+    app.include_router(stories.router)
+    app.include_router(articles.router)
+    app.include_router(publishers.router)
     return app

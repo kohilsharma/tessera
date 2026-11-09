@@ -1,0 +1,713 @@
+# /stories, /stories/:id, /articles, /articles/:id, /publishers under each role and signed out (S01-09, #128).
+#
+# `{sql:SELECT ...}` in a path is the first column of the first row, read from the clone after `setup`; SQL
+# quotes use $$...$$ so the TOML literal strings can hold "double quoted" identifiers. The template has no
+# non-licensed Publisher and no merge record, so the three cases that need them carry `setup` (and so get
+# their own clone pair). The investor's Story detail is pending until S01-16 ports the market panel.
+
+# --- stories: list -----------------------------------------------------------------------------
+
+[[case]]
+id = "stories-list-student"
+method = "GET"
+path = "/api/v1/stories"
+session = "student"
+
+[[case]]
+id = "stories-list-investor"
+method = "GET"
+path = "/api/v1/stories"
+session = "investor"
+
+[[case]]
+id = "stories-list-admin"
+method = "GET"
+path = "/api/v1/stories"
+session = "admin"
+
+[[case]]
+id = "stories-list-signed-out-401"
+method = "GET"
+path = "/api/v1/stories"
+expect_status = 401
+
+[[case]]
+id = "stories-list-head"
+method = "HEAD"
+path = "/api/v1/stories"
+session = "student"
+headers = ["etag"]
+
+[[case]]
+id = "stories-list-not-modified"
+method = "GET"
+path = "/api/v1/stories"
+session = "student"
+request_headers = { "If-None-Match" = "*" }
+expect_status = 304
+
+[[case]]
+id = "stories-sort-title-asc"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "title:asc", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "stories-sort-title-desc"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "title", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "stories-sort-first-seen-asc"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "firstSeenAt:asc", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "stories-sort-first-seen-desc"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "firstSeenAt:desc" }
+session = "student"
+
+[[case]]
+id = "stories-sort-last-updated-asc"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "lastUpdatedAt:asc" }
+session = "student"
+
+[[case]]
+id = "stories-page-2"
+method = "GET"
+path = "/api/v1/stories"
+query = { page = "2", pageSize = "7" }
+session = "student"
+
+[[case]]
+id = "stories-last-page"
+method = "GET"
+path = "/api/v1/stories"
+query = { page = "3", pageSize = "20" }
+session = "student"
+
+[[case]]
+id = "stories-past-the-end"
+method = "GET"
+path = "/api/v1/stories"
+query = { page = "99" }
+session = "student"
+
+[[case]]
+id = "stories-filter-category"
+method = "GET"
+path = "/api/v1/stories"
+query = { category = "technology" }
+session = "student"
+
+[[case]]
+id = "stories-filter-q"
+method = "GET"
+path = "/api/v1/stories"
+query = { q = "  the " }
+session = "student"
+
+[[case]]
+id = "stories-filter-q-wildcard"
+method = "GET"
+path = "/api/v1/stories"
+query = { q = "%", pageSize = "3" }
+session = "student"
+
+[[case]]
+id = "stories-filter-q-no-match"
+method = "GET"
+path = "/api/v1/stories"
+query = { q = "zzzzzzzzzz" }
+session = "student"
+
+[[case]]
+id = "stories-filter-leaning-left"
+method = "GET"
+path = "/api/v1/stories"
+query = { leaning = "left" }
+session = "student"
+
+[[case]]
+id = "stories-filter-leaning-centre"
+method = "GET"
+path = "/api/v1/stories"
+query = { leaning = "centre" }
+session = "student"
+
+[[case]]
+id = "stories-filter-leaning-right"
+method = "GET"
+path = "/api/v1/stories"
+query = { leaning = "right" }
+session = "student"
+
+[[case]]
+id = "stories-filter-publisher"
+method = "GET"
+path = '/api/v1/stories?publisher={sql:SELECT "publisherId" FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "stories-filter-publisher-with-proposals"
+method = "GET"
+# the Publisher with the most pending proposals (it also has accepted members): only accepted ones may match
+path = '/api/v1/stories?publisher={sql:SELECT p.id FROM publishers p WHERE EXISTS (SELECT 1 FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$pending_review$$) AND EXISTS (SELECT 1 FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$auto_accepted$$) ORDER BY (SELECT count(*) FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$pending_review$$) DESC, p.id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "stories-filter-has-analysis-true"
+method = "GET"
+path = "/api/v1/stories"
+query = { hasAnalysis = "true" }
+session = "student"
+
+[[case]]
+id = "stories-filter-has-analysis-false"
+method = "GET"
+path = "/api/v1/stories"
+query = { hasAnalysis = "false" }
+session = "student"
+
+[[case]]
+id = "stories-filter-clustering-run"
+method = "GET"
+path = '/api/v1/stories?clusteringRunId={sql:SELECT "clusteringRunId" FROM stories WHERE "clusteringRunId" IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "stories-filter-date-range"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "2026-08-15", dateTo = "2026-09-01" }
+session = "student"
+
+[[case]]
+id = "stories-filter-date-only-upper-bound-is-the-whole-day"
+method = "GET"
+path = '/api/v1/stories?dateTo={sql:SELECT to_char("firstSeenAt" AT TIME ZONE $$UTC$$, $$YYYY-MM-DD$$) FROM stories ORDER BY "firstSeenAt" DESC LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "stories-filter-date-timestamps"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "2026-08-15T06:30:00Z", dateTo = "2026-09-01T23:59:59.500+00:00" }
+session = "student"
+
+[[case]]
+id = "stories-filter-combined"
+method = "GET"
+path = "/api/v1/stories"
+query = { category = "world", leaning = "left", dateFrom = "2026-08-01", sort = "title:asc" }
+session = "student"
+
+# --- stories: 422 ------------------------------------------------------------------------------
+
+[[case]]
+id = "stories-422-page"
+method = "GET"
+path = "/api/v1/stories"
+query = { page = "0", pageSize = "x" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-page-size-max"
+method = "GET"
+path = "/api/v1/stories"
+query = { pageSize = "51" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-sort-field"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "articleCount" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-sort-direction"
+method = "GET"
+path = "/api/v1/stories"
+query = { sort = "title:up" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-sort-parts"
+method = "GET"
+path = "/api/v1/stories?sort=title:asc:x"
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-sort-repeated"
+method = "GET"
+path = "/api/v1/stories?sort=title&sort=firstSeenAt"
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-category"
+method = "GET"
+path = "/api/v1/stories"
+query = { category = "cooking" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-date"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "yesterday", dateTo = "2026-13-45" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-date-order"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "2026-09-01", dateTo = "2026-08-01" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-leaning-and-publisher"
+method = "GET"
+path = "/api/v1/stories"
+query = { leaning = "up", publisher = "acme" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-has-analysis"
+method = "GET"
+path = "/api/v1/stories"
+query = { hasAnalysis = "yes" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "stories-422-clustering-run"
+method = "GET"
+path = "/api/v1/stories"
+query = { clusteringRunId = "run-1" }
+session = "student"
+expect_status = 422
+
+# --- stories: detail ---------------------------------------------------------------------------
+
+[[case]]
+id = "story-detail-student"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY "lastUpdatedAt" DESC, id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "story-detail-admin"
+method = "GET"
+# a Story with a clustering run and a completed analysis, so the admin panel carries whole rows
+path = '/api/v1/stories/{sql:SELECT s.id FROM stories s WHERE s."clusteringRunId" IS NOT NULL AND EXISTS (SELECT 1 FROM generation_runs g WHERE g."storyId" = s.id AND g.status = $$completed$$) ORDER BY s.id LIMIT 1}'
+session = "admin"
+
+[[case]]
+id = "story-detail-admin-no-run-no-analysis"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT s.id FROM stories s WHERE s."clusteringRunId" IS NULL AND NOT EXISTS (SELECT 1 FROM generation_runs g WHERE g."storyId" = s.id) ORDER BY s.id LIMIT 1}'
+session = "admin"
+
+[[case]]
+id = "story-detail-student-with-brief"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT "storyId" FROM intelligence_briefs ORDER BY id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "story-detail-with-pending-proposals"
+method = "GET"
+# a Story that also holds pending proposals: they must be absent from articles, count and spectrum
+path = '/api/v1/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = $$pending_review$$ GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "story-detail-investor"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY "lastUpdatedAt" DESC, id LIMIT 1}'
+session = "investor"
+pending = "S01-16 (#135): the investor's market, marketStatus and marketTotal fields"
+
+[[case]]
+id = "story-detail-signed-out-401"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}'
+expect_status = 401
+
+[[case]]
+id = "story-detail-unknown-404"
+method = "GET"
+path = "/api/v1/stories/00000000-0000-4000-8000-000000000000"
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "story-detail-malformed-id-404"
+method = "GET"
+path = "/api/v1/stories/not-a-uuid"
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "story-detail-upper-case-id"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT upper(id::text) FROM stories ORDER BY id LIMIT 1}'
+session = "student"
+
+# --- articles: list ----------------------------------------------------------------------------
+
+[[case]]
+id = "articles-list-student"
+method = "GET"
+path = "/api/v1/articles"
+session = "student"
+
+[[case]]
+id = "articles-list-investor"
+method = "GET"
+path = "/api/v1/articles"
+session = "investor"
+
+[[case]]
+id = "articles-list-admin"
+method = "GET"
+path = "/api/v1/articles"
+session = "admin"
+
+[[case]]
+id = "articles-list-signed-out-401"
+method = "GET"
+path = "/api/v1/articles"
+expect_status = 401
+
+[[case]]
+id = "articles-sort-asc"
+method = "GET"
+path = "/api/v1/articles"
+query = { sort = "publishedAt:asc", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-page-2"
+method = "GET"
+path = "/api/v1/articles"
+query = { page = "2", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-last-page"
+method = "GET"
+path = "/api/v1/articles"
+query = { page = "4", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-past-the-end"
+method = "GET"
+path = "/api/v1/articles"
+query = { page = "999" }
+session = "student"
+
+[[case]]
+id = "articles-filter-leaning-left"
+method = "GET"
+path = "/api/v1/articles"
+query = { leaning = "left", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-filter-leaning-centre"
+method = "GET"
+path = "/api/v1/articles"
+query = { leaning = "centre", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-filter-leaning-right"
+method = "GET"
+path = "/api/v1/articles"
+query = { leaning = "right", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-filter-publisher"
+method = "GET"
+path = '/api/v1/articles?publisher={sql:SELECT "publisherId" FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "articles-filter-publisher-with-proposals"
+method = "GET"
+path = '/api/v1/articles?publisher={sql:SELECT p.id FROM publishers p WHERE EXISTS (SELECT 1 FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$pending_review$$) AND EXISTS (SELECT 1 FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$auto_accepted$$) ORDER BY (SELECT count(*) FROM articles a WHERE a."publisherId" = p.id AND a."storyAssignmentStatus" = $$pending_review$$) DESC, p.id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "articles-filter-text-mode-feed-excerpt"
+method = "GET"
+path = "/api/v1/articles"
+query = { textMode = "feed_excerpt" }
+session = "student"
+
+[[case]]
+id = "articles-filter-text-mode-manual-fixture"
+method = "GET"
+path = "/api/v1/articles"
+query = { textMode = "manual_fixture", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-filter-text-mode-metadata-only"
+method = "GET"
+path = "/api/v1/articles"
+query = { textMode = "metadata_only" }
+session = "student"
+
+[[case]]
+id = "articles-filter-date-range"
+method = "GET"
+path = "/api/v1/articles"
+query = { dateFrom = "2026-08-20", dateTo = "2026-09-01", pageSize = "50" }
+session = "student"
+
+[[case]]
+id = "articles-filter-date-only-upper-bound-is-the-whole-day"
+method = "GET"
+path = '/api/v1/articles?dateTo={sql:SELECT to_char("publishedAt" AT TIME ZONE $$UTC$$, $$YYYY-MM-DD$$) FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ ORDER BY "publishedAt" DESC LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "articles-filter-combined"
+method = "GET"
+path = "/api/v1/articles"
+query = { leaning = "right", textMode = "api_content", sort = "publishedAt:asc", dateFrom = "2026-08-01" }
+session = "student"
+
+[[case]]
+id = "articles-422-sort"
+method = "GET"
+path = "/api/v1/articles"
+query = { sort = "title" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "articles-422-category-is-not-configured"
+method = "GET"
+path = "/api/v1/articles"
+query = { category = "world" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "articles-422-text-mode"
+method = "GET"
+path = "/api/v1/articles"
+query = { textMode = "html" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "articles-422-paging-and-filters"
+method = "GET"
+path = "/api/v1/articles"
+query = { page = "-1", pageSize = "99", leaning = "up", publisher = "x" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "articles-422-date"
+method = "GET"
+path = "/api/v1/articles"
+query = { dateFrom = "soon" }
+session = "student"
+expect_status = 422
+
+# --- articles: detail --------------------------------------------------------------------------
+
+[[case]]
+id = "article-detail-student"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ ORDER BY "publishedAt" DESC, id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "article-detail-investor"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ ORDER BY "publishedAt" DESC, id LIMIT 1}'
+session = "investor"
+
+[[case]]
+id = "article-detail-admin"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ ORDER BY "publishedAt" DESC, id LIMIT 1}'
+session = "admin"
+
+[[case]]
+id = "article-detail-rated-publisher-with-related-stories"
+method = "GET"
+# the Publisher with the most accepted Articles that carries a rating: a leaning object and a full related list
+path = '/api/v1/articles/{sql:SELECT a.id FROM articles a JOIN publishers p ON p.id = a."publisherId" WHERE a."storyAssignmentStatus" = $$auto_accepted$$ AND p.leaning IS NOT NULL ORDER BY (SELECT count(DISTINCT x."storyId") FROM articles x WHERE x."publisherId" = p.id AND x."storyAssignmentStatus" = $$auto_accepted$$) DESC, a.id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "article-detail-unrated-publisher"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT a.id FROM articles a JOIN publishers p ON p.id = a."publisherId" WHERE a."storyAssignmentStatus" = $$auto_accepted$$ AND p.leaning IS NULL ORDER BY a.id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "article-detail-manual-fixture"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ AND "analysisTextMode" = $$manual_fixture$$ ORDER BY id LIMIT 1}'
+session = "student"
+
+[[case]]
+id = "article-detail-pending-404"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$pending_review$$ ORDER BY id LIMIT 1}'
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "article-detail-unclustered-404"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyId" IS NULL ORDER BY id LIMIT 1}'
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "article-detail-unknown-404"
+method = "GET"
+path = "/api/v1/articles/00000000-0000-4000-8000-000000000000"
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "article-detail-malformed-id-404"
+method = "GET"
+path = "/api/v1/articles/42"
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "article-detail-signed-out-401"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ ORDER BY id LIMIT 1}'
+expect_status = 401
+
+# --- publishers --------------------------------------------------------------------------------
+
+[[case]]
+id = "publishers-no-query"
+method = "GET"
+path = "/api/v1/publishers"
+session = "student"
+
+[[case]]
+id = "publishers-investor"
+method = "GET"
+path = "/api/v1/publishers"
+session = "investor"
+
+[[case]]
+id = "publishers-admin"
+method = "GET"
+path = "/api/v1/publishers"
+session = "admin"
+
+[[case]]
+id = "publishers-prefix"
+method = "GET"
+path = "/api/v1/publishers"
+query = { q = " the " }
+session = "student"
+
+[[case]]
+id = "publishers-substring"
+method = "GET"
+path = "/api/v1/publishers"
+query = { q = "news" }
+session = "student"
+
+[[case]]
+id = "publishers-wildcard"
+method = "GET"
+path = "/api/v1/publishers"
+query = { q = "_" }
+session = "student"
+
+[[case]]
+id = "publishers-no-match"
+method = "GET"
+path = "/api/v1/publishers"
+query = { q = "zzzzzzzzzz" }
+session = "student"
+
+[[case]]
+id = "publishers-repeated-q"
+method = "GET"
+path = "/api/v1/publishers?q=a&q=b"
+session = "student"
+
+[[case]]
+id = "publishers-signed-out-401"
+method = "GET"
+path = "/api/v1/publishers"
+expect_status = 401
+
+# --- Terms Class and merge history (the template has neither; each case builds it, so each has its own clone pair) ---
+
+[[case]]
+id = "article-detail-terms-syndicated-excerpt-serves-the-feed-excerpt"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ AND "analysisTextMode" = $$feed_excerpt$$ ORDER BY id LIMIT 1}'
+session = "student"
+writes = true
+setup = ['''UPDATE publishers SET "termsClass" = 'syndicated_excerpt' WHERE id = (SELECT "publisherId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'feed_excerpt' ORDER BY id LIMIT 1)''']
+
+[[case]]
+id = "article-detail-terms-syndicated-excerpt-withholds-extracted-text"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ AND "analysisTextMode" = $$api_content$$ ORDER BY id LIMIT 1}'
+session = "student"
+writes = true
+setup = ['''UPDATE publishers SET "termsClass" = 'syndicated_excerpt' WHERE id = (SELECT "publisherId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'api_content' ORDER BY id LIMIT 1)''']
+
+[[case]]
+id = "article-detail-terms-internal-only-withholds-text"
+method = "GET"
+path = '/api/v1/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = $$auto_accepted$$ AND "analysisTextMode" = $$api_content$$ ORDER BY id LIMIT 1}'
+session = "student"
+writes = true
+setup = ['''UPDATE publishers SET "termsClass" = 'internal_only' WHERE id = (SELECT "publisherId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'api_content' ORDER BY id LIMIT 1)''']
+
+[[case]]
+id = "story-detail-admin-merge-history"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}'
+session = "admin"
+writes = true
+setup = ['''INSERT INTO story_merge_records (id, "survivorStoryId", "mergedStoryId", "mergedStory", articles, "rejectedAssignments", "evidenceSetIds", "generationRunIds", "createdAt")
+SELECT md5('record' || n)::uuid, (SELECT id FROM stories ORDER BY id LIMIT 1), md5('merged' || n)::uuid, '{"id": "x", "title": "Merged away", "firstSeenAt": "2026-08-01T00:00:00.000Z"}'::jsonb,
+       '[{"id": "a", "storyAssignmentStatus": "auto_accepted", "storyAssignmentScore": 0.5, "n": 1.0}]'::jsonb, '[]'::jsonb, ARRAY[md5('evidence' || n)::uuid], '{}', ('2026-09-' || lpad(n::text, 2, '0') || 'T00:00:00.123Z')::timestamptz
+FROM generate_series(1, 12) n''']

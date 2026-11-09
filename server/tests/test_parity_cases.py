@@ -29,3 +29,10 @@ def test_setup_sql_and_user_placeholders_load_from_the_admin_users_file():
     assert cases["admin-users-patch-last-admin-409"].setup[0].startswith("UPDATE users SET active = false")
     assert cases["admin-users-delete-other-user"].path == "/api/v1/admin/users/{user:investor}"
     assert cases["admin-users-list-admin"].setup == []
+
+
+def test_readers_file_loads_with_sql_placeholders_and_setup():
+    cases = {c.id: c for c in load_all()}
+    assert "{sql:" in cases["article-detail-student"].path
+    assert cases["story-detail-admin-merge-history"].writes and cases["story-detail-admin-merge-history"].setup
+    assert cases["story-detail-investor"].pending.startswith("S01-16")

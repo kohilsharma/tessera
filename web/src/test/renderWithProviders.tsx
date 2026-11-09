@@ -23,3 +23,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
   } as Response;
   return response;
 }
+
+export function listEnvelope<T>(items: T[], overrides: Partial<{ page: number; totalPages: number; total: number }> = {}) {
+  return { items, page: 1, pageSize: 10, total: items.length, totalPages: 1, ...overrides };
+}

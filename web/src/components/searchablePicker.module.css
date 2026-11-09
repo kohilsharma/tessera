@@ -1,0 +1,42 @@
+.positioner {
+  z-index: 20;
+  min-width: max(240px, var(--anchor-width));
+  max-width: min(32rem, calc(100vw - 24px));
+}
+
+.popup {
+  padding: 4px;
+  border: 1px solid var(--rule);
+  background: var(--paper2);
+  color: var(--ink);
+  font: 400 var(--t-small)/1.4 var(--font-ui);
+  text-transform: none;
+  letter-spacing: normal;
+  max-height: min(22rem, var(--available-height));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.popup p { margin: 8px; }
+
+.option,
+.popup button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option[data-highlighted],
+.popup button:hover { background: var(--paper); }
+
+.option[data-highlighted],
+.popup button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.popup button:disabled { color: var(--quiet); cursor: default; }

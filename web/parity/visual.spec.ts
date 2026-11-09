@@ -60,8 +60,9 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
   // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and some
   // are not ported yet, so the network is never quiet. The ready selector is what says
   // the data has arrived.
-  return page.screenshot({
-    fullPage: true,
+  const target = route.region ? page.locator(route.region).first() : page;
+  return target.screenshot({
+    ...(route.region ? {} : { fullPage: true }),
     animations: "disabled",
     caret: "hide",
     mask: (route.mask ?? []).map((selector) => page.locator(selector)),

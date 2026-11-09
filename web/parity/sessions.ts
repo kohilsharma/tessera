@@ -22,9 +22,14 @@ function psql(database: string, sql: string): string {
 
 const userSql = (role: UserRole) => `select id from users where role = '${role}' and active order by "createdAt", id limit 1`;
 
-/** `{user:<role>}` in a route path is that role's first active user, the same on both clones. */
+/**
+ * `{user:<role>}` in a route path is that role's first active user, the same on both clones.
+ * `{sql:SELECT ...}` is the first column of the first row, read from clone A (the clones hold the same rows).
+ */
 export function resolvePath(routePath: string): string {
-  return routePath.replace(/\{user:(\w+)\}/g, (_, role: UserRole) => psql(process.env.PARITY_CLONE_A!, userSql(role)));
+  return routePath
+    .replace(/\{user:(\w+)\}/g, (_, role: UserRole) => psql(process.env.PARITY_CLONE_A!, userSql(role)))
+    .replace(/\{sql:(.+?)\}/g, (_, sql: string) => psql(process.env.PARITY_CLONE_A!, sql));
 }
 
 export function setAccountMode(role: UserRole, mode: Mode): void {
