@@ -75,7 +75,7 @@ def import_users(
             email = user.email.strip()
             if spellings[email.lower()] > 1:
                 record(user, "duplicate-case", "another local user has this email in a different case; resolve by hand")
-            elif user.email.endswith(FIXTURE_DOMAIN) and not include_fixtures:
+            elif email.lower().endswith(FIXTURE_DOMAIN) and not include_fixtures:
                 record(user, "skipped-fixture", "course fixture account; pass --include-fixtures on a dev instance")
             elif not user.active and not include_inactive:
                 record(user, "skipped-inactive", "inactive; pass --include-inactive (it stays refused locally)")
@@ -130,7 +130,6 @@ def reconcile_identities(
 
     with Session(engine) as session:
         users = list(session.scalars(select(User).order_by(User.createdAt, User.id)))
-        mapped = {u.clerkUserId: u for u in users if u.clerkUserId}
         by_uuid = {str(u.id): u for u in users}
 
         for user in users:
@@ -142,6 +141,7 @@ def reconcile_identities(
                 if safe:
                     user.clerkUserId = None
         session.flush()
+        mapped = {u.clerkUserId: u for u in users if u.clerkUserId}  # after the clears above
 
         for account in accounts.values():
             if not account.external_id:

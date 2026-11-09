@@ -159,3 +159,10 @@ def test_a_clerk_outage_stops_the_run_and_a_rerun_resumes(engine):
     clerk.fail_after = None
     run(engine, clerk)
     assert all(mapping(engine)[u] for u in (first, second)) and len(clerk.accounts) == 2
+
+
+def test_fixture_detection_ignores_case_and_surrounding_space(engine):
+    add_user(engine, " Student@Tessera.Local ")
+    clerk = InMemoryClerk()
+    assert actions(run(engine, clerk)) == {" Student@Tessera.Local ": "skipped-fixture"}
+    assert clerk.accounts == {}

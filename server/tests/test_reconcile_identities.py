@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
 from tessera.auth.accounts import reconcile_identities
+from tessera.db.guards import Refused
 from tessera.auth.clerk import ClerkAccount, ClerkApiGateway, ClerkNotFound, ClerkRejected, InMemoryClerk, Throttle
 
 from .test_import_users import add_user, mapping
@@ -160,3 +161,17 @@ def test_clerk_refusing_one_address_is_a_per_user_rejection_not_an_outage(monkey
     sdk.users.create.side_effect = ClerkErrors(ClerkErrorsData(errors=[], meta=None), response)
     with pytest.raises(ClerkRejected):
         gateway.create_imported_user("student@tessera.local", "$2a$10$x", "uuid-1")
+
+
+def test_a_pending_deletion_for_a_just_cleared_mapping_is_retried_in_the_same_apply(engine):
+    add_user(engine, "ada@example.com", clerk_id="user_gone")
+    add_pending(engine, "user_gone")
+    other = ClerkAccount("user_x", None, ("x@example.com",))
+    drift = reconcile(engine, InMemoryClerk(accounts={"user_x": other}), apply=True)
+    assert sorted((d.kind, d.fixed) for d in drift) == [("dangling-mapping", True), ("pending-deletion", True)]
+    assert pending(engine) == 0
+
+
+def test_reconcile_refuses_a_production_key_without_the_flag(engine):
+    with pytest.raises(Refused, match="sk_live_"):
+        reconcile_identities(engine, InMemoryClerk(), secret_key="sk_live_x", apply=True, allow_live_keys=False)
