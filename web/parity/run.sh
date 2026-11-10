@@ -22,8 +22,9 @@ REDIS_URL="${PARITY_REDIS_URL:-redis://localhost:6380}"
 LOGS="$HERE/output/logs"
 mkdir -p "$LOGS"
 
+# Listening sockets, not a connect: under WSL a connect to a closed local port can hang instead of being refused.
 for port in 3000 4000 5173 8000; do
-  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+  if ss -Hltn "sport = :$port" | grep -q .; then
     echo "port $port is in use; stop that server first" >&2
     exit 1
   fi
@@ -31,6 +32,24 @@ done
 
 CLERK_SECRET_KEY="$(cd "$REPO/server" && uv run python -m parity.dev_keys)"
 export CLERK_SECRET_KEY
+
+# Preflight: everything below that can fail late fails here in seconds, before minutes of cloning.
+docker exec "$PG_CONTAINER" psql -U tessera -d postgres -Atc "select 1" >/dev/null 2>&1 \
+  || { echo "Postgres container $PG_CONTAINER is not answering; docker compose up -d" >&2; exit 1; }
+redis_hostport="${REDIS_URL#redis://}"; redis_hostport="${redis_hostport%%/*}"
+redis_host="${redis_hostport%%:*}"; [ "$redis_host" = localhost ] && redis_host=127.0.0.1  # /dev/tcp to "localhost" can hang here
+timeout 3 bash -c "exec 3<>/dev/tcp/$redis_host/${redis_hostport##*:}" 2>/dev/null \
+  || { echo "Redis at $redis_hostport is not answering; docker compose up -d" >&2; exit 1; }
+# Launch the browser the run will use, rather than guess its path: Playwright's bundled build may be missing.
+(cd "$HERE/.." && node -e '
+  const { chromium } = require("@playwright/test");
+  const executablePath = process.env.PARITY_CHROME || undefined;
+  chromium.launch({ executablePath }).then((b) => b.close()).catch((e) => {
+    console.error("no browser for Playwright: npx playwright install chromium, or PARITY_CHROME=/usr/bin/google-chrome\n" + e.message.split("\n")[0]);
+    process.exit(1);
+  });') || exit 1
+# A checkout switched mid-run serves the wrong code to one side; the end of the run checks this did not happen.
+START_HEAD="$(git -C "$REPO" rev-parse HEAD)"; START_BRANCH="$(git -C "$REPO" rev-parse --abbrev-ref HEAD)"
 
 TEMPLATE="${PARITY_TEMPLATE:-$(docker exec "$PG_CONTAINER" psql -U tessera -d postgres -Atc \
   "select datname from pg_database where datname like 'tessera_ref_%' order by datname desc limit 1")}"
@@ -95,4 +114,10 @@ cd "$HERE/.."
 # Signed-in routes: the spec reads these to pick the same Student on both clones.
 export PARITY_CLONE_A="$CLONE_A" PARITY_CLONE_B="$CLONE_B" PG_CONTAINER
 rm -f parity/output/*.png parity/output/*.json
-npx playwright test --config parity/playwright.config.ts "$@"
+status=0
+npx playwright test --config parity/playwright.config.ts "$@" || status=$?
+if [ "$(git -C "$REPO" rev-parse HEAD)" != "$START_HEAD" ] || [ "$(git -C "$REPO" rev-parse --abbrev-ref HEAD)" != "$START_BRANCH" ]; then
+  echo "the checkout changed during the run ($START_BRANCH at $START_HEAD); these results are void, run again" >&2
+  exit 1
+fi
+exit "$status"
