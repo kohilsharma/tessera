@@ -1,36 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { nav } from "@/test/navigation";
 import StoriesPage from "./page";
 import { jsonResponse, listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
 
-// A router that behaves like the address bar: a push changes the query string and re-renders what reads it,
-// as it did with react-router's setSearchParams.
-const nav = vi.hoisted(() => ({ search: "", listeners: new Set<() => void>() }));
-vi.mock("next/navigation", async () => {
-  const { useSyncExternalStore } = await import("react");
-  const push = (url: string) => {
-    nav.search = url.split("?")[1] ?? "";
-    nav.listeners.forEach((listener) => listener());
-  };
-  return {
-    useRouter: () => ({ push, replace: push }),
-    usePathname: () => "/stories",
-    useSearchParams: () => {
-      const search = useSyncExternalStore(
-        (listener) => {
-          nav.listeners.add(listener);
-          return () => nav.listeners.delete(listener);
-        },
-        () => nav.search,
-      );
-      return new URLSearchParams(search);
-    },
-  };
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
+  nav.pathname = "/stories";
   nav.search = "";
 });
 

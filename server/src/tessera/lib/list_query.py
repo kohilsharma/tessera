@@ -23,11 +23,14 @@ MAX_PAGE_SIZE = 50
 JS_WHITESPACE = "\t\n\v\f\r                  　﻿"
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)  # use with fullmatch: `$` would accept a trailing newline
 ISO_DATE = re.compile(
-    r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?"
+    r"([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?"
     r"(?:[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?"
-    r"(?:([Zz])|([+-])(\d{2}):(\d{2}))?"
+    r"(?:([Zz])|([+-])(\d{2}):?(\d{2}))?",
+    re.ASCII,
 )
-DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+MONTHS = {name: n for n, name in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+DATE_ZONES = {"ut": 0, "utc": 0, "gmt": 0, "z": 0, "est": -5, "edt": -4, "cst": -6, "cdt": -5, "mst": -7, "mdt": -6, "pst": -8, "pdt": -7}
 
 
 def is_uuid(value: str) -> bool:
@@ -64,31 +67,129 @@ def single(params: QueryParams, name: str) -> str | None:
     return values[0] if len(values) == 1 else None
 
 
-def parse_date(raw: str, end_of_day: bool = False) -> datetime | None:
-    """`new Date(raw)` for the ISO forms a date input or an API client sends; None where JavaScript gives Invalid Date.
+def _legacy_date(raw: str) -> tuple[int, int, int, int, int, int, int, int | None] | None:
+    """V8's legacy ordering: numeric MDY/YMD, named months, clock, AM/PM and named/numeric zones."""
+    # Date's legacy lexer treats Unicode line/paragraph separators as words, unlike Number().
+    whitespace = JS_WHITESPACE.replace("\u2028", "").replace("\u2029", "")
+    raw = re.sub(f"[{re.escape(whitespace)}]", " ", raw)
+    tokens = re.findall(r"[0-9]+|[A-Za-z\u0080-\uffff]+|.", raw, re.DOTALL)
+    date, clock = [], []
+    month = hour_offset = offset = None
+    read_number = False
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        i += 1
+        if token == "(":
+            depth = 1
+            while i < len(tokens) and depth:
+                depth += (tokens[i] == "(") - (tokens[i] == ")")
+                i += 1
+            continue
+        if token.isascii() and token.isdigit():
+            n = int(token[:9])  # V8 reads at most nine significant numeral digits.
+            read_number = True
+            if i < len(tokens) and tokens[i] == ":":
+                clock.append(n)
+                i += 1
+                if i < len(tokens) and tokens[i] == ":":
+                    if len(clock) != 1:
+                        return None
+                    clock.append(0)
+                    i += 1
+            elif len(clock) in (1, 2) and n < 60:
+                clock.append(n)
+                if i < len(tokens) and tokens[i] == ".":
+                    i += 1
+                    if i == len(tokens) or not tokens[i].isascii() or not tokens[i].isdigit():
+                        return None
+                    clock += [0] * (3 - len(clock)) + [int(tokens[i][:3].ljust(3, "0"))]
+                    i += 1
+                if i < len(tokens) and tokens[i] not in whitespace and tokens[i].lower() not in ("z", "+", "-"):
+                    return None
+            else:
+                date.append(n)
+                if len(date) > 3:
+                    return None
+                if i < len(tokens) and tokens[i] == "-":
+                    i += 1
+        elif token[:3].lower() in MONTHS:
+            month = MONTHS[token[:3].lower()]
+            if i < len(tokens) and tokens[i] == "-":
+                i += 1
+        elif token.lower() in ("am", "pm") and clock:
+            hour_offset = 0 if token.lower() == "am" else 12
+        elif token.lower() in DATE_ZONES and read_number:
+            offset = DATE_ZONES[token.lower()] * 60
+        elif token in ("+", "-") and (offset == 0 or clock):
+            if i == len(tokens) or not tokens[i].isascii() or not tokens[i].isdigit():
+                return None
+            zone = tokens[i]
+            i += 1
+            if len(zone) > 4:
+                return None
+            hours, minutes = (int(zone), 0) if len(zone) <= 2 else (int(zone[:-2]), int(zone[-2:]))
+            if i < len(tokens) and tokens[i] == ":":
+                i += 1
+                if i == len(tokens) or not tokens[i].isascii() or not tokens[i].isdigit():
+                    return None
+                minutes = int(tokens[i][:9])
+                i += 1
+            offset = (1 if token == "+" else -1) * (hours * 60 + minutes)
+        elif token in ("+", "-", ")") and read_number:
+            return None
+        elif token.isalpha() or (ord(token[0]) >= 128 and token not in whitespace):
+            if read_number or (i < len(tokens) and tokens[i].isdigit()):
+                return None
+        if len(clock) > 4:
+            return None
+    if not date:
+        return None
+    if month is None:
+        a, b, c = (date + [1, 1])[:3]
+        year, month, day = (a, b, c) if not 1 <= a <= 31 else (c, a, b)
+    else:
+        a, b = (date + [0])[:2]
+        year, day = (0, a) if len(date) == 1 else (b, a) if 1 <= a <= 31 else (a, b)
+    year += 2000 if 0 <= year <= 49 else 1900 if 50 <= year <= 99 else 0
+    h, mi, s, ms = (clock + [0] * 4)[:4]
+    if hour_offset is not None:
+        if not 0 <= h <= 12:
+            return None
+        h = h % 12 + hour_offset
+    return year, month, day, h, mi, s, ms, offset
 
-    shortcut: no legacy forms ("Jan 4 2026", "12/31/2026"), no +/-YYYYYY years, offsets only as Z or +hh:mm,
-    and a time without an offset is read as UTC (the reference reads it in the server's time zone). Upgrade if
-    a client ever sends those. A day past the month's end rolls over, as V8 does ("2026-02-30" is 2 March).
-    """
+
+def parse_date(raw: str, end_of_day: bool = False) -> datetime | None:
+    """Reference ISO/legacy dates; unzoned clocks use the server zone, ISO date-only uses UTC."""
     match = ISO_DATE.fullmatch(raw)
     if not match:
+        parts = _legacy_date(raw)
+        if parts is None:
+            return None
+        y, mo, d, h, mi, s, ms, offset = parts
+    else:
+        year, month, day, hour, minute, second, fraction, zulu, sign, off_h, off_m = match.groups()
+        y, mo, d = int(year), int(month or 1), int(day or 1)
+        h, mi, s = int(hour or 0), int(minute or 0), int(second or 0)
+        ms = int((fraction or "0")[:3].ljust(3, "0"))
+        if (off_h and (int(off_h) > 23 or int(off_m) > 59)) or (sign and hour is None):
+            return None
+        offset = 0 if zulu or hour is None else None
+        if sign:
+            offset = (1 if sign == "+" else -1) * (int(off_h) * 60 + int(off_m))
+    if not (1 <= mo <= 12 and 1 <= d <= 31 and mi <= 59 and s <= 59):
         return None
-    year, month, day, hour, minute, second, fraction, zulu, sign, off_h, off_m = match.groups()
-    y, mo, d = int(year), int(month or 1), int(day or 1)
-    h, mi, s = int(hour or 0), int(minute or 0), int(second or 0)
-    if not (1 <= mo <= 12 and 1 <= d <= 31 and mi <= 59 and s <= 59 and y >= 1):
+    if h == 24 and (mi or s or ms or (match and (fraction or "").strip("0"))):
         return None
-    if h == 24 and not (mi == 0 and s == 0 and not (fraction or "").strip("0")):
-        return None
-    if h > 24 or (off_h and (int(off_h) > 23 or int(off_m) > 59)):
+    if h > 24:
         return None
     try:
-        moment = datetime(y, mo, 1, tzinfo=UTC) + timedelta(days=d - 1, hours=h, minutes=mi, seconds=s, milliseconds=int((fraction or "0")[:3].ljust(3, "0")))
-    except OverflowError:
+        # shortcut: datetime's civil-year range is 1..9999; widen only if a reader needs dates outside it.
+        moment = datetime(y, mo, 1) + timedelta(days=d - 1, hours=h, minutes=mi, seconds=s, milliseconds=ms)
+        moment = moment.astimezone(UTC) if offset is None else moment.replace(tzinfo=UTC) - timedelta(minutes=offset)
+    except (ValueError, OverflowError, OSError):
         return None
-    if sign:
-        moment -= (1 if sign == "+" else -1) * timedelta(hours=int(off_h), minutes=int(off_m))
     if end_of_day and DATE_ONLY.fullmatch(raw):  # <input type="date"> sends midnight; "to 4 Jan" must keep that whole day
         moment = moment.replace(hour=23, minute=59, second=59, microsecond=999000)
     return moment

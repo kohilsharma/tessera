@@ -8,6 +8,54 @@
 # --- stories: list -----------------------------------------------------------------------------
 
 [[case]]
+id = "stories-date-legacy-month"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "Sep 5 2026" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "stories-date-local-clock"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateFrom = "2026-09-05T12:00" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "stories-date-legacy-slash"
+method = "GET"
+path = "/api/v1/stories"
+query = { dateTo = "9/9/2026" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "articles-date-legacy-month"
+method = "GET"
+path = "/api/v1/articles"
+query = { dateFrom = "Sep 5 2026 12:00 GMT" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "articles-date-local-clock"
+method = "GET"
+path = "/api/v1/articles"
+query = { dateFrom = "2026-09-05T12:00" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "articles-date-legacy-slash"
+method = "GET"
+path = "/api/v1/articles"
+query = { dateTo = "9/9/2026" }
+session = "student"
+expect_status = 200
+
+[[case]]
 id = "stories-list-student"
 method = "GET"
 path = "/api/v1/stories"

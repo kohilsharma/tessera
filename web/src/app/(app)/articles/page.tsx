@@ -14,7 +14,7 @@ import {
   useListQueryParams,
 } from "@/components/listControls";
 import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
-import { Leaning } from "@/components/primitives";
+import { Leaning, LeaningAttribution } from "@/components/primitives";
 
 // The article index (chapter 04 item 6), added inside ADR-0022's invariant:
 // every row is an accepted Story member, so the list is the reporting a reader
@@ -124,6 +124,11 @@ function ArticlesIndex() {
             />
           ))}
         </EntryList>
+      )}
+      {page && (
+        <LeaningAttribution
+          sources={page.items.flatMap((article) => (article.publisherLeaning ? [article.publisherLeaning.source] : []))}
+        />
       )}
     </IndexPage>
   );

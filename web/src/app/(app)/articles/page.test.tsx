@@ -1,35 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
+import { nav } from "@/test/navigation";
 import ArticlesPage from "./page";
 import { jsonResponse, listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
 
-// A router that behaves like the address bar: a push changes the query string and re-renders what reads it,
-// as it did with react-router's setSearchParams.
-const nav = vi.hoisted(() => ({ search: "", listeners: new Set<() => void>() }));
-vi.mock("next/navigation", async () => {
-  const { useSyncExternalStore } = await import("react");
-  const push = (url: string) => {
-    nav.search = url.split("?")[1] ?? "";
-    nav.listeners.forEach((listener) => listener());
-  };
-  return {
-    useRouter: () => ({ push, replace: push }),
-    usePathname: () => "/articles",
-    useSearchParams: () => {
-      const search = useSyncExternalStore(
-        (listener) => {
-          nav.listeners.add(listener);
-          return () => nav.listeners.delete(listener);
-        },
-        () => nav.search,
-      );
-      return new URLSearchParams(search);
-    },
-  };
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
+  nav.pathname = "/articles";
   nav.search = "";
 });
 
@@ -63,6 +40,7 @@ describe("Articles index", () => {
     expect(within(entry).getByText("Manual fixture")).toBeInTheDocument();
     // An unrated publisher is said in words, not left as a blank cell.
     expect(within(entry).getByText("No published rating")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "CC BY-NC 4.0" })).not.toBeInTheDocument();
   });
 
   it("asks with the API's own vocabulary when the filters narrow", async () => {
@@ -76,5 +54,22 @@ describe("Articles index", () => {
     expect(asked).toContain("leaning=left");
     expect(asked).toContain("textMode=feed_excerpt");
     expect(asked).toContain("dateFrom=2026-01-01");
+  });
+
+  it("credits the ratings' licence once for a page with multiple rated Articles", async () => {
+    const publisherLeaning = {
+      rating: "left", label: "Left", band: "left",
+      source: {
+        name: "AllSides", attribution: "AllSides Media Bias Ratings. AllSides Technologies, Inc.",
+        url: "https://www.allsides.com/media-bias/media-bias-ratings",
+        licence: "CC BY-NC 4.0", licenceUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+      },
+    };
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([
+      { ...article, publisherLeaning }, { ...article, id: "a2", publisherLeaning },
+    ])));
+    renderWithProviders(<ArticlesPage />);
+    expect(await screen.findByRole("link", { name: publisherLeaning.source.licence })).toHaveAttribute("href", publisherLeaning.source.licenceUrl);
+    expect(screen.getAllByRole("link", { name: publisherLeaning.source.attribution })).toHaveLength(1);
   });
 });

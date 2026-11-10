@@ -4,9 +4,14 @@ Expected values are the reference's (`backend/src/routes/{stories,articles,publi
 checked cross-stack by `parity/cases/readers.toml`.
 """
 
+import json
+import os
+import shutil
+import subprocess
+import time
 import uuid
-from types import SimpleNamespace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from starlette.datastructures import QueryParams
@@ -217,7 +222,6 @@ def test_a_list_error_is_reported_before_a_reader_filter_error(h, corpus):  # no
     ("2026-01-04T10:00+05:30", "2026-01-04T04:30:00.000Z"),
     ("2026-01-04T10:00:00-02:00", "2026-01-04T12:00:00.000Z"),
     ("2026-01-04T24:00Z", "2026-01-05T00:00:00.000Z"),
-    ("2026-01-04T10:00", "2026-01-04T10:00:00.000Z"),
     ("2026-12-31T23:59:59.999Z", "2026-12-31T23:59:59.999Z"),
 ])
 def test_parse_date_matches_javascript_date_for_iso_forms(raw, expected):
@@ -228,9 +232,43 @@ def test_parse_date_matches_javascript_date_for_iso_forms(raw, expected):
 @pytest.mark.parametrize("raw", [
     "", "yesterday", "2026-13-01", "2026-02-32", "2026-00-10", "2026-01-00", "2026-01-04T10:60Z", "2026-01-04T10:00:60Z",
     "2026-01-04T24:00:01Z", "2026-01-04T10:00:00+24:00", "2026-01-04T10:00:00+05", "20260104", "2026-01-04T", "1700000000000",
-    "2026-01-04\n", " 2026-01-04", "2026-01-04T10:00:00.Z", "2026-01-04T10Z",
+    "2026-01-04T10:00:00.Z", "2026-01-04T10Z",
 ])
 def test_parse_date_refuses_what_javascript_calls_invalid(raw):
+    assert parse_date(raw) is None
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node supplies the reference Date parser")
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Kolkata", "America/New_York"])
+def test_date_filters_match_v8_in_the_server_time_zone(monkeypatch, zone):
+    values = [
+        "Jan 4 2026", "January 4, 2026", "4 Jan 2026", "12/31/2026", "1/2/26", "2026/1/4",
+        "2026-1-4", " 2026-01-04", "2026-01-04\n", "Sun, 04 Jan 2026 10:00:00 GMT",
+        "Jan 4 2026 10:00 PST", "4 Jan 2026 10:00 +0530", "2026-01-04 10:00", "2026-01-04T10:00",
+        "2026-01-04T10:00+0530", "2026-02-30", "Feb 30 2026", "2026-03-08T02:30", "2026-11-01T01:30",
+        "2026-01-04", "2026-01-04T10:00Z", "garbage", "2026-13-01", "2026-01-04T10:60Z", "２０２６-01-04",
+        "Jan 4 2026 12:30 PM", "Jan 4 2026 13:30 PM", "Jan 4 2026 10:00:00.123", "Jan 4 2026 24:00",
+        "Jan 4 2026 (notes)", "garbage Jan 4 2026", "Jan 4 2026 garbage", "2026-01-04GMT", "+002026-01-04T10:00Z",
+        "0", "1", "12", "13", "49", "50", "99", "100", "2026-01-04T24:00:00.0001Z", "2026-1-4T10:00Z",
+        "Jan 4 2026\u00a0GMT", "2026-01-04\u2028",
+    ]
+    script = "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(raw => { const d = new Date(raw); return Number.isNaN(+d) ? null : d.toISOString(); })))"
+    expected = json.loads(subprocess.check_output(["node", "-e", script, json.dumps(values)], env={**os.environ, "TZ": zone}, text=True))
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", zone)
+        time.tzset()
+        try:
+            for raw, reference in zip(values, expected, strict=True):
+                parsed = parse_date(raw)
+                actual = parsed.isoformat(timespec="milliseconds").replace("+00:00", "Z") if parsed else None
+                assert actual == reference, (zone, raw, actual, reference)
+        finally:
+            patch.undo()
+            time.tzset()
+
+
+@pytest.mark.parametrize("raw", ["0001-01-01T00:00:00+01:00", "Jan 4 2026 10:00 +" + "9" * 5000])
+def test_dates_outside_the_datetime_range_do_not_raise(raw):
     assert parse_date(raw) is None
 
 
