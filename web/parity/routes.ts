@@ -22,6 +22,8 @@ export type ParityRoute = {
    * heights differ by design until then.
    */
   region?: string;
+  /** Exercise the Analysis read's empty/error states on both stacks, without generating anything. */
+  analysisState?: "empty" | "error";
   /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
   session?: "student" | "investor" | "admin";
 };
@@ -225,4 +227,40 @@ export const ROUTES: ParityRoute[] = [
     region: ".rail-aside",
     session: "admin",
   },
+  // The whole read-only Analysis panel (S01-10); visual.spec.ts removes only the named later-ticket commands.
+  {
+    name: "story-analysis",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'student_context' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis"))',
+    session: "student",
+  },
+  {
+    name: "story-analysis-investor",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'investor_implication' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis"))',
+    session: "investor",
+  },
+  {
+    name: "story-analysis-admin",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'student_context' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis"))',
+    session: "admin",
+  },
 ];
+
+for (const route of ROUTES.filter((route) => route.name.startsWith("story-analysis"))) {
+  for (const analysisState of ["empty", "error"] as const) {
+    ROUTES.push({
+      ...route,
+      name: `${route.name}-${analysisState}`,
+      analysisState,
+      ready: `${route.region} ${analysisState === "empty" ? ".record-prose" : ".state-error"}`,
+    });
+  }
+}

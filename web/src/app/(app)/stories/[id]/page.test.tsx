@@ -141,10 +141,11 @@ describe("Story detail — absence, refusal, retry", () => {
     expect(await screen.findByText("This Story has no accepted reporting yet.")).toBeInTheDocument();
   });
 
-  it("asks the API for the id in the address, and only for the record", async () => {
+  it("asks the API for the id in the address, and only for the record and who is reading it", async () => {
     renderStory();
     await screen.findByRole("heading", { name: story.title, level: 1 });
-    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toEqual(["/api/v1/stories/s1"]);
+    // No analysis is asked for until the identity says whose Lens it is.
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => String(input))).toEqual(["/api/v1/stories/s1", "/api/v1/auth/me"]);
   });
 
   it("draws the coverage spectrum and the rater's credit in the rail", async () => {

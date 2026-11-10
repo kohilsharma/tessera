@@ -4,17 +4,27 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ApiError, getStory } from "@/api/client";
+import {
+  ApiError,
+  GENERATION_LENSES,
+  LENS_LABELS,
+  getMe,
+  getStory,
+  getStoryAnalysis,
+  type GenerationLens,
+} from "@/api/client";
+import { AnalysisRegister } from "@/components/analysisRegister";
 import { ArticleEntry } from "@/components/indexArchetype";
 import { SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
-import { EmptyState, EntryList, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
+import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
 
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
 // here. Three things the reference page also carries stay out until the ticket that ports their API:
-//   - the Analysis section and its Save control (S01-10, #129; Request analysis is S01-15, #134)
+//   - the Analysis section's Request analysis command and its failed-run state (S01-15, #134), and its Save
+//     control (the Brief tickets). The section reads an existing analysis (S01-10, #129).
 //   - the Timeline section and the rail's "Timeline summary" (S01-11, #130)
 //   - the role panels: the Student desk (S01-17/S01-18), the Operator panel (S01-21) and the Investor
 //     market section (S01-16). `GET /stories/:id` already answers their fields.
@@ -22,6 +32,17 @@ import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
 export default function StoryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: ["story", id], queryFn: () => getStory(id) });
+  // Read from the cache the shell's identity menu fills. An Admin is the one caller who must say which Lens they
+  // read through, because they are neither audience (ADR-0027).
+  const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  const isAdmin = me.data?.role === "admin";
+  const [adminLens, setAdminLens] = useState<GenerationLens>("student_context");
+  const existingAnalysis = useQuery({
+    queryKey: ["story-analysis", id, isAdmin ? adminLens : me.data?.role],
+    queryFn: () => getStoryAnalysis(id, isAdmin ? adminLens : undefined),
+    enabled: ["student", "investor", "admin"].includes(me.data?.role ?? ""),
+  });
+  const produced = existingAnalysis.data ?? undefined;
   // Chapter 04 item 8: the in-story search. Client-side, because a Story's accepted membership is small by
   // construction — a round trip to narrow a list already on the page would spend a request to hold the same
   // rows back.
@@ -42,6 +63,7 @@ export default function StoryDetailPage() {
   if (!query.data) return <EmptyState><p>Story not found.</p><Link href="/stories">Browse Stories</Link></EmptyState>;
 
   const story = query.data;
+  const completed = produced?.status === "completed";
   const coverage = coverageQuery.trim()
     ? story.articles.filter((article) => {
         const needle = coverageQuery.trim().toLowerCase();
@@ -154,7 +176,46 @@ export default function StoryDetailPage() {
           )}
         </RecordSection>
 
-        {/* Slot (S01-10): the "Analysis" section, above the market panel. */}
+        {/* The flagship, on the record it analyses. Above the market panel, because the market panel is a lens on
+            the reporting and the reporting's analysis comes first (item 8). */}
+        <RecordSection heading="Analysis">
+          {existingAnalysis.isPending && <PendingState>Checking for an existing analysis…</PendingState>}
+          {existingAnalysis.isError && (
+            <ErrorState>Could not load this Story's existing analysis: {(existingAnalysis.error as Error).message}</ErrorState>
+          )}
+          {!completed && (
+            <>
+              <p className="record-prose">
+                An analysis compares how these outlets reported this story. Every claim it makes cites the
+                reporting behind it, and any claim that cannot be traced back to this Story's evidence is
+                never shown.
+              </p>
+              {/* The one control an Admin needs and a reader must not have: a Lens is the reader's role, so
+                  offering it to a Student would be offering to read as somebody else. Slot (S01-15): the
+                  "Request analysis" button joins it. */}
+              {isAdmin && (
+                <div className="record-actions">
+                  <label className="filter-field">
+                    Lens
+                    <select value={adminLens} onChange={(event) => setAdminLens(event.target.value as GenerationLens)}>
+                      {GENERATION_LENSES.map((lens) => (
+                        <option key={lens} value={lens}>
+                          {LENS_LABELS[lens]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+          {completed &&
+            (produced.claims.length === 0 ? (
+              <EmptyState>This analysis produced no claims that could be cited.</EmptyState>
+            ) : (
+              <AnalysisRegister analysis={produced} />
+            ))}
+        </RecordSection>
 
         {/* Slot (S01-16): the Investor "Market intelligence" section. */}
 
