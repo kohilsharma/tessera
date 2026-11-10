@@ -264,3 +264,21 @@ for (const route of ROUTES.filter((route) => route.name.startsWith("story-analys
     });
   }
 }
+
+// S01-11: search, the search timeline and the Story timeline, once per role palette.
+const STORY_WITH_MOST_MEMBERS = `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`;
+const ROLE_PALETTES = [
+  ["", "student", [["studio", "light"], ["studio", "dark"]]],
+  ["-investor", "investor", [["terminal", "light"], ["terminal", "dark"]]],
+  ["-admin", "admin", [["newsroom", "light"], ["newsroom", "dark"]]],
+] as const;
+for (const [suffix, session, palettes] of ROLE_PALETTES) {
+  ROUTES.push(
+    { name: `search${suffix}`, path: "/search?q=said", palettes, ready: ".entry", session },
+    { name: `search-landing${suffix}`, path: "/search", palettes, ready: "main h1", session },
+    { name: `timeline${suffix}`, path: "/timeline?q=said", palettes, ready: ".entry", session },
+    { name: `timeline-lanes${suffix}`, path: "/timeline?q=said&lanes=1", palettes, ready: ".timeline-lane", session },
+    { name: `timeline-landing${suffix}`, path: "/timeline", palettes, ready: "main h1", session },
+    { name: `story-timeline${suffix}`, path: STORY_WITH_MOST_MEMBERS, palettes, ready: "#timeline .entry", region: "#timeline", session },
+  );
+}

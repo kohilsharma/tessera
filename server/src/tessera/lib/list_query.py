@@ -212,13 +212,15 @@ def parse_list_query(
     allowed_sort_by: Sequence[str],
     default_sort_by: str,
     allowed_categories: Sequence[str] | None = None,
+    max_page_size: int | None = None,
 ) -> ListQuery:
     """Raises 422 with every problem joined by "; ", in the reference's order."""
     errors: list[str] = []
     page = positive_int(params.getlist("page"), 1, errors, "page")
     page_size = positive_int(params.getlist("pageSize"), DEFAULT_PAGE_SIZE, errors, "pageSize")
-    if page_size > MAX_PAGE_SIZE:
-        errors.append(f"pageSize must be at most {MAX_PAGE_SIZE}")
+    max_page_size = max_page_size or MAX_PAGE_SIZE
+    if page_size > max_page_size:
+        errors.append(f"pageSize must be at most {max_page_size}")
 
     raw_sort = joined(params, "sort")
     parts = (default_sort_by if raw_sort is None else raw_sort).split(":")

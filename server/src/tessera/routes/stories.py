@@ -1,7 +1,7 @@
 """`/api/v1/stories` and `/stories/:id`: port of the list and detail handlers in `backend/src/routes/stories.ts`.
 
 Every read joins through accepted membership (`accepted_membership`), so a pending Story Assignment is in none
-of these responses. The analysis panel (S01-10), timeline (S01-11), market read and investor market panel
+of these responses. The timeline is S01-11's. The analysis panel (S01-10), market read and investor market panel
 (S01-16) are other tickets' handlers and fields.
 """
 
@@ -14,7 +14,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from tessera.auth.deps import current_user
-from tessera.db.models import Article, ClusteringRun, GenerationRun, IntelligenceBrief, Publisher, Story, StoryMergeRecord, User
+from tessera.db.models import Article, ClusteringRun, EvidenceSet, GenerationRun, IntelligenceBrief, Publisher, Story, StoryMergeRecord, User
 from tessera.db.session import get_session
 from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.encoding import JSONResponse
@@ -24,6 +24,7 @@ from tessera.lib.public_views import to_public_article, to_public_story
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
+from tessera.timeline import build_timeline, to_timeline_events
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
@@ -141,3 +142,17 @@ def read_story(story_id: str, user: User = Depends(current_user), session: Sessi
             "collectionCount": session.scalar(select(func.count()).select_from(IntelligenceBrief).where(IntelligenceBrief.ownerId == user.id))
         }
     return JSONResponse(body)
+
+
+@router.get("/stories/{story_id}/timeline")
+def story_timeline(story_id: str, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
+    """Accepted reporting over time, with the Story's frozen EvidenceSets and completed runs on the same axis."""
+    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
+    if story is None:
+        raise ApiError(404, NOT_FOUND)
+    articles = session.execute(
+        select(Article, Publisher).join(Publisher, Publisher.id == Article.publisherId).where(Article.storyId == story.id, accepted_membership(Article))
+    ).all()
+    evidence_sets = session.scalars(select(EvidenceSet).where(EvidenceSet.storyId == story.id)).all()
+    runs = session.scalars(select(GenerationRun).where(GenerationRun.storyId == story.id, GenerationRun.status == "completed")).all()
+    return JSONResponse(build_timeline([(a, p) for a, p in articles], to_timeline_events(list(evidence_sets), list(runs))))

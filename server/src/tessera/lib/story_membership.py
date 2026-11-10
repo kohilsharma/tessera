@@ -14,3 +14,8 @@ PENDING_ASSIGNMENT = "pending_review"
 
 def accepted_membership(article) -> ColumnElement[bool]:
     return article.storyAssignmentStatus == ACCEPTED_ASSIGNMENT
+
+
+def accepted_membership_sql(alias: str) -> str:
+    """The SQL form, for raw queries. The alias is always a literal in this repo's source, never caller input."""
+    return f"{alias}.\"storyAssignmentStatus\" = '{ACCEPTED_ASSIGNMENT}'"

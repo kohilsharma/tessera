@@ -8,6 +8,7 @@ import psycopg
 import pytest
 
 from parity.cases import load_all
+from tessera.embeddings import MockEmbeddingProvider, to_vector_literal
 from parity.compare import Response, walk, compare, format_report
 from parity.conftest import RESULTS
 from parity.db_effects import effects, snapshot
@@ -30,6 +31,12 @@ def _resolve_sql(case, conn):
     return dataclasses.replace(case, path=re.sub(r"\{sql:(.+?)\}", value, case.path))
 
 
+def _mock_vectors(statement: str) -> str:
+    """`{mock_vector:TEXT}` in setup SQL is the Mock's vector for TEXT as a pgvector literal (equal to the TS Mock's, by
+    `tests/test_embeddings.py`). It is how a case plants a semantic hit both stacks' Mock query embedding will find."""
+    return re.sub(r"\{mock_vector:(.+?)\}", lambda m: to_vector_literal(MockEmbeddingProvider().embed(m[1])), statement)
+
+
 def _run(case, pair: Pair) -> list[str]:
     pair.a.reset_redis()
     pair.b.reset_redis()
@@ -37,6 +44,7 @@ def _run(case, pair: Pair) -> list[str]:
     tables = case.tables
     with _connect(pair.a) as ca, _connect(pair.b) as cb:
         for statement in case.setup:
+            statement = _mock_vectors(statement)
             ca.execute(statement)
             cb.execute(statement)
         case = _resolve_sql(case, ca)

@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from redis import Redis as SyncRedis
 from redis.asyncio import Redis
 from sqlalchemy import create_engine
 
@@ -16,13 +17,15 @@ from tessera.auth.clerk import ClerkApiGateway, ClerkGateway, InMemoryClerk, Thr
 from tessera.auth.verifier import JwtKeyVerifier, SessionVerifier
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
+from tessera.embeddings import create_embedding_provider
+from tessera.lib.cache import Cache
 from tessera.lib.errors import install_error_handlers
 from tessera.lib.logging import configure_logging
 from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import admin_users, articles, auth, generation, health, publishers, stories
+from tessera.routes import admin_users, articles, auth, generation, health, publishers, search, stories
 from tessera.settings import Settings
 
 
@@ -46,17 +49,24 @@ def create_app(
     refuse_reference_database(url)
     engine = create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
     redis = Redis.from_url(settings.redis_url)
+    # The cache client is sync (routes run in the threadpool) and gives up fast, like the reference's 500ms connect.
+    cache_redis = SyncRedis.from_url(settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    embedder = create_embedding_provider(settings)  # misconfiguration fails at startup, as the reference's module load does
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
         engine.dispose()
         await redis.aclose()
+        cache_redis.close()
 
     # No /docs or /openapi.json: the reference serves neither, and those paths answer 404 there.
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = ExpressRoute
     app.state.engine = engine
+    app.state.settings = settings
+    app.state.embedder = embedder
+    app.state.cache = Cache(cache_redis)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk
     install_error_handlers(app)
@@ -73,4 +83,5 @@ def create_app(
     app.include_router(articles.router)
     app.include_router(publishers.router)
     app.include_router(generation.router)
+    app.include_router(search.router)
     return app
