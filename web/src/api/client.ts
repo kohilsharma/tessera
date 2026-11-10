@@ -336,6 +336,84 @@ export function getStory(id: string): Promise<StoryDetail | null> {
   return getJsonOrNull(`/api/v1/stories/${id}`, "Could not load this Story");
 }
 
+// #53: the flagship. Mirrors backend/src/entities/GenerationRun.ts and AnalysisClaim.ts. CONTEXT.md "Lens" — one
+// role-specific claim type per generation, derived from the caller's role, so a Student and an Investor get
+// different data from the same frozen evidence (ADR-0004).
+export const GENERATION_LENSES = ["student_context", "investor_implication"] as const;
+export type GenerationLens = (typeof GENERATION_LENSES)[number];
+
+// A Lens named as itself: the Admin's select over the whole vocabulary. The analysis register's own labels are
+// *claim group* headings ("Context"), not this, and collapsing the two would flatten a reader-facing distinction.
+export const LENS_LABELS: Record<GenerationLens, string> = {
+  student_context: "Student context",
+  investor_implication: "Investor implication",
+};
+
+export const CORE_CLAIM_TYPES = ["consensus", "source_specific", "contradiction"] as const;
+export type CoreClaimType = (typeof CORE_CLAIM_TYPES)[number];
+export type ClaimType = CoreClaimType | GenerationLens;
+
+// A row of the frozen EvidenceSet: the stable id a claim cites and the Article it resolves to. `excerpt` is null
+// where the Publisher's Terms Class does not clear that text for serving (ADR-0032).
+export type EvidenceRow = {
+  evidenceId: string;
+  articleId: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+  publisher: { id: string; name: string; domain: string };
+  sourceRank: number;
+  selectionReason: "earliest_reporting" | "latest_reporting" | "centroid_rank";
+  excerpt: string | null;
+};
+
+export type CitationRelationship = "supports" | "contradicts";
+export type CitationSide = { relationship: CitationRelationship; citations: string[] };
+export type AnalysisClaim = {
+  id: string;
+  claimType: ClaimType;
+  text: string;
+  citations: string[];
+  citationSides: CitationSide[] | null;
+};
+
+// A failed run is a 200 carrying `status: "failed"` from the POST, not an HTTP error (ADR-0010). The read below
+// serves completed runs only.
+export type GenerationFailureCode =
+  | "provider_error"
+  | "unparseable_output"
+  | "schema_violation"
+  | "invalid_citations"
+  | "below_claim_floor"
+  | "content_changed";
+
+export type Analysis = {
+  id: string;
+  storyId: string | null;
+  lens: GenerationLens;
+  promptVersion: string;
+  status: "completed" | "failed";
+  failureCode: GenerationFailureCode | null;
+  articleCount: number;
+  distinctPublisherCount: number;
+  evidence: EvidenceRow[];
+  claims: AnalysisClaim[];
+  completedAt: string;
+};
+
+// What the Story endpoint answers: the analysis, plus whether this request paid for it. A Brief serves the same
+// analysis without that flag.
+export type StoryAnalysis = Analysis & { reused: boolean };
+
+// `lens` is sent only by an Admin: a reader's Lens is their role's, and naming one is refused (ADR-0027).
+export async function getStoryAnalysis(storyId: string, lens?: GenerationLens): Promise<StoryAnalysis | null> {
+  const data = await getJson<Analysis | null>(
+    `/api/v1/stories/${storyId}/analysis${toQueryString({ lens })}`,
+    "Could not load this Story's existing analysis",
+  );
+  return data && "status" in data ? { ...data, reused: false } : null;
+}
+
 
 // Chapter 04 item 6: the article index. Every row is an accepted Story member —
 // the firehose stays invisible server-side, so the type carries the Story a row

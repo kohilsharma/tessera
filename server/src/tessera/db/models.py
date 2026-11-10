@@ -5,7 +5,7 @@ from datetime import datetime
 
 from typing import Any
 
-from sqlalchemy import ARRAY, Boolean, DateTime, Double, ForeignKey, Integer, String, Text, text
+from sqlalchemy import ARRAY, Boolean, DateTime, Double, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -127,6 +127,59 @@ class GenerationRun(Base):
     failureMessage: Mapped[str | None] = mapped_column(Text, nullable=True)
     startedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     completedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class EvidenceSet(Base):
+    __tablename__ = "evidence_sets"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    storyId: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stories.id"), nullable=True)
+    contentHash: Mapped[str] = mapped_column(String)
+    articleCount: Mapped[int] = mapped_column(Integer)
+    distinctPublisherCount: Mapped[int] = mapped_column(Integer)
+    dataMode: Mapped[str | None] = mapped_column(String, nullable=True)
+    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class EvidenceSetArticle(Base):
+    """One frozen row of an EvidenceSet. The `*Snapshot` columns are null together or set together."""
+
+    __tablename__ = "evidence_set_articles"
+
+    evidenceSetId: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence_sets.id"), primary_key=True)
+    articleId: Mapped[uuid.UUID] = mapped_column(ForeignKey("articles.id"), primary_key=True)
+    evidenceId: Mapped[str] = mapped_column(String)
+    articleContentHash: Mapped[str] = mapped_column(String)
+    sourceRank: Mapped[int] = mapped_column(Integer)
+    selectionReason: Mapped[str] = mapped_column(String)
+    includedExcerptSnapshot: Mapped[str] = mapped_column(Text)
+    titleSnapshot: Mapped[str | None] = mapped_column(String, nullable=True)
+    urlSnapshot: Mapped[str | None] = mapped_column(String, nullable=True)
+    publishedAtSnapshot: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    analysisTextModeSnapshot: Mapped[str | None] = mapped_column(String, nullable=True)
+    publisherIdSnapshot: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    publisherNameSnapshot: Mapped[str | None] = mapped_column(String, nullable=True)
+    publisherDomainSnapshot: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class AnalysisClaim(Base):
+    __tablename__ = "analysis_claims"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    generationRunId: Mapped[uuid.UUID] = mapped_column(ForeignKey("generation_runs.id"))
+    claimType: Mapped[str] = mapped_column(String)
+    text: Mapped[str] = mapped_column(Text)  # shadows sqlalchemy.text inside this class body, hence func.now() below
+    displayOrder: Mapped[int] = mapped_column(Integer)
+    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClaimEvidence(Base):
+    __tablename__ = "claim_evidence"
+
+    claimId: Mapped[uuid.UUID] = mapped_column(ForeignKey("analysis_claims.id"), primary_key=True)
+    evidenceId: Mapped[str] = mapped_column(String, primary_key=True)
+    articleId: Mapped[uuid.UUID] = mapped_column(ForeignKey("articles.id"))
+    relationship: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class StoryMergeRecord(Base):

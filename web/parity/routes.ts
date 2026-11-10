@@ -225,4 +225,30 @@ export const ROUTES: ParityRoute[] = [
     region: ".rail-aside",
     session: "admin",
   },
+  // The claims the Analysis section draws (S01-10). The reference also carries Request analysis, Save and Make
+  // flashcards in that section; those arrive with their tickets, so only the claim groups are compared.
+  {
+    name: "story-analysis",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'student_context' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    session: "student",
+  },
+  {
+    name: "story-analysis-investor",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'investor_implication' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    session: "investor",
+  },
+  {
+    name: "story-analysis-admin",
+    path: `/stories/{sql:SELECT g."storyId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'student_context' AND EXISTS (SELECT 1 FROM articles a WHERE a."storyId" = g."storyId" AND a."storyAssignmentStatus" = 'auto_accepted') ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    region: 'section.record-section:has(> h2:text-is("Analysis")) dl.record-note',
+    session: "admin",
+  },
 ];
