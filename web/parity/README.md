@@ -32,6 +32,11 @@ more than `PARITY_MAX_DIFF_RATIO` (default 0.05 %) of the pixels differ. Per-tes
 `output/<stem>.json`. On failure `output/<stem>.reference.png`, `.next.png` and `.diff.png` are kept.
 `output/` is gitignored.
 
+Both contexts load the declared font faces on `/status` before opening the tested route. Clerk sign-in
+already warms Next's fonts, whereas JWT setup does not warm Vite's; a cold native select can retain a
+different text baseline after fonts load even when its final computed style and box are equal. The
+preparation makes font-loading conditions equal without changing page styles or the pixel threshold.
+
 Live values (a timestamp) are painted over in both shots with the route's `mask` selectors. Nothing else is
 masked.
 

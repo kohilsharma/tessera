@@ -1,7 +1,7 @@
-// Ported from frontend/src/components/indexArchetype.tsx (S01-08). `ArticleEntry` stays behind until the
-// Article pages come across, since it needs the Article types.
+// Ported from frontend/src/components/indexArchetype.tsx (S01-08, S01-09).
 import type { ReactNode } from "react";
 import Link from "next/link";
+import type { ArticleSummary } from "@/api/client";
 import { Pagination, type PaginationEnvelope } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { EntryList } from "@/components/uiStates";
@@ -158,5 +158,24 @@ export function DateStamp({ iso, withTime = false }: { iso: string; withTime?: b
     <time dateTime={iso}>
       {withTime ? at.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }) : at.toLocaleDateString()}
     </time>
+  );
+}
+
+// A corpus Article listed under the record that holds it — a Story's coverage
+// (#33) or a Brief's attachments (#34). One definition because it is one row in
+// both: the same provenance, in the same order, linking to the same record page.
+// A search result is not this row — it carries its Story and its score, and
+// belongs to the index that ranked it.
+export function ArticleEntry({ article, action }: { article: ArticleSummary; action?: ReactNode }) {
+  return (
+    <Entry
+      to={`/articles/${article.id}`}
+      title={article.title}
+      meta={[
+        { term: "Publisher", value: article.publisher.name },
+        { term: "Published", value: <DateStamp iso={article.publishedAt} /> },
+      ]}
+      action={action}
+    />
   );
 }

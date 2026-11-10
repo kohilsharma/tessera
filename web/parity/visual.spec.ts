@@ -49,19 +49,22 @@ async function signIn(context: BrowserContext, base: string, role: UserRole): Pr
 
 async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], width: number): Promise<Buffer> {
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
-  await page.waitForSelector(route.ready);
-  // fonts.ready alone can settle before a face is requested (faces load when their text is laid
-  // out), which once left the mono face unloaded on /account. Load every declared face first.
+  // Next's Clerk sign-in warms fonts before the route; Vite's JWT setup does not. Native selects retain
+  // cold-font baselines after a face loads, so prepare both contexts on the same control-free page first.
+  await page.goto(base + "/status", { waitUntil: "load" });
   await page.evaluate(async () => {
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
     await document.fonts.ready;
   });
+  await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
+  await page.waitForSelector(route.ready);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and some
   // are not ported yet, so the network is never quiet. The ready selector is what says
   // the data has arrived.
-  return page.screenshot({
-    fullPage: true,
+  const target = route.region ? page.locator(route.region).first() : page;
+  return target.screenshot({
+    ...(route.region ? {} : { fullPage: true }),
     animations: "disabled",
     caret: "hide",
     mask: (route.mask ?? []).map((selector) => page.locator(selector)),

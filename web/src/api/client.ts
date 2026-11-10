@@ -171,3 +171,212 @@ export function updateAdminUser(id: string, input: Partial<Pick<AdminUser, "role
 export function deleteAdminUser(id: string): Promise<void> {
   return sendJson("DELETE", `/api/v1/admin/users/${id}`, undefined, "Could not delete this account");
 }
+
+// --- Stories, Articles and Publishers (S01-09). Ported unchanged from frontend/src/api/client.ts. ---
+
+// #40: mirrors backend/src/entities/Publisher.ts. CONTEXT.md "Terms Class" — the
+// per-Publisher rights vocabulary deciding whether text may be served.
+export const TERMS_CLASSES = ["open_metadata", "syndicated_excerpt", "internal_only", "licensed"] as const;
+export type TermsClass = (typeof TERMS_CLASSES)[number];
+// #85: mirrors backend/src/lib/publisherLeaning.ts. CONTEXT.md "Publisher
+// Leaning" — a publisher's placement on a left/centre/right axis, taken from a
+// published third-party rating and never Tessera's own inference. `source` is
+// part of the value rather than a sibling of it, so no surface can render a
+// rating without the credit its licence asks for; `null` where the rater has
+// published nothing about this Publisher, which is the common case.
+export const PUBLISHER_LEANINGS = ["left", "lean_left", "center", "lean_right", "right"] as const;
+export type PublisherLeaning = (typeof PUBLISHER_LEANINGS)[number];
+export type LeaningSource = {
+  name: string;
+  attribution: string;
+  url: string;
+  licence: string;
+  licenceUrl: string;
+};
+export type LeaningRating = {
+  rating: PublisherLeaning;
+  // The rater's own wording. Rendered verbatim: a rating shown under a word they
+  // do not use is a misquote of the only thing entitling us to show it at all.
+  label: string;
+  band: "left" | "centre" | "right";
+  source: LeaningSource;
+};
+
+// #19: mirrors backend/src/entities/Story.ts's constrained vocabulary.
+export const STORY_CATEGORIES = [
+  "politics",
+  "business",
+  "technology",
+  "science",
+  "health",
+  "world",
+  "sports",
+  "entertainment",
+] as const;
+export type StoryCategory = (typeof STORY_CATEGORIES)[number];
+
+export function isStoryCategory(value: string): value is StoryCategory {
+  return (STORY_CATEGORIES as readonly string[]).includes(value);
+}
+
+// CONTEXT.md "Analysis Text Mode" — mirrors backend/src/entities/Article.ts's
+// ANALYSIS_TEXT_MODES, same as STORY_CATEGORIES mirrors the Story vocabulary.
+export type AnalysisTextMode =
+  | "metadata_only"
+  | "feed_excerpt"
+  | "api_content"
+  | "licensed_full_text"
+  | "manual_fixture";
+
+// CONTEXT.md's Analysis Text Mode, said in words, beside the type it labels. The
+// raw enum member is the backend's vocabulary, not a statement a reader can act
+// on; the article index and the article record both filter and label on this
+// ladder, so the words live with the vocabulary rather than in either page.
+export const ANALYSIS_TEXT_MODES: Record<AnalysisTextMode, { label: string }> = {
+  metadata_only: { label: "Metadata only" },
+  feed_excerpt: { label: "Feed excerpt" },
+  // Not "API content", whatever the rung is called in the ladder: since #47 this
+  // text comes from Extraction reading the Publisher's own page, and no API ever
+  // served it. The rung keeps its name in CONTEXT.md; the reader gets the truth.
+  api_content: { label: "Extracted text" },
+  licensed_full_text: { label: "Licensed full text" },
+  manual_fixture: { label: "Manual fixture" },
+};
+
+export type StorySummary = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  category: StoryCategory;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  // When the Story's membership last changed — distinct from lastSeenAt, which is
+  // the newest member publish date. The two clocks mean different things.
+  lastUpdatedAt: string;
+  articleCount: number;
+  coverageSpectrum: CoverageSpectrum;
+};
+
+export type CoverageSpectrum = {
+  left: number;
+  centre: number;
+  right: number;
+  unrated: number;
+  total: number;
+  blindspot: "left" | "centre" | "right" | null;
+};
+
+export type ArticleSummary = {
+  id: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+  analysisTextMode: AnalysisTextMode;
+  publisher: { id: string; name: string; domain: string };
+};
+
+// The slots S01-10 (analysis), S01-11 (timeline) and the role panels fill add their fields to this.
+export type StoryDetail = StorySummary & {
+  articles: ArticleSummary[];
+};
+
+export type ArticleDetail = {
+  id: string;
+  title: string;
+  url: string;
+  // null where this Publisher's Terms Class does not clear its text for serving
+  // (ADR-0032) — the body is still held for analysis, just not shown. Since the
+  // default class became `licensed` this is the exception rather than the rule.
+  analysisText: string | null;
+  analysisTextMode: AnalysisTextMode;
+  publishedAt: string;
+  // The detail record carries the Publisher's rights class alongside its identity:
+  // the rights copy names the rule that governed what this page serves (chapter
+  // 04 item 9), and "which class" is a fact the response has to state.
+  publisher: { id: string; name: string; domain: string; termsClass: TermsClass };
+  // A third party's claim *about* this Publisher rather than a field of Tessera's
+  // record of it, which is why it sits beside `publisher` and not inside it (#85).
+  publisherLeaning: LeaningRating | null;
+  story: { id: string; slug: string; title: string };
+  // Other accepted Stories this Publisher also covers, most recently reported
+  // first, capped at five (chapter 04 item 9's rail).
+  relatedStories: { id: string; slug: string; title: string }[];
+};
+
+export type StorySortField = "lastUpdatedAt" | "firstSeenAt" | "title";
+
+// The leaning filter runs over the three-way axis the coverage spectrum paints;
+// the five AllSides ratings collapse onto it server-side.
+export type LeaningBand = "left" | "centre" | "right";
+
+export type StoryListParams = {
+  page?: number;
+  pageSize?: number;
+  category?: StoryCategory;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: `${StorySortField}:asc` | `${StorySortField}:desc`;
+  leaning?: LeaningBand;
+  publisher?: string;
+  hasAnalysis?: boolean;
+  // A title fragment, for the Story picker in BriefForm: typing narrows the
+  // index rather than browsing it.
+  q?: string;
+  // Chapter 07 item 4: narrows to the Stories one clustering run seeded.
+  clusteringRunId?: string;
+};
+
+// Mirrors backend/src/lib/listQuery.ts's shared filter+sort+pagination contract.
+export function getStories(params: StoryListParams = {}): Promise<ListEnvelope<StorySummary>> {
+  return getJson(`/api/v1/stories${toQueryString(params)}`, "Could not load Stories");
+}
+
+export function getStory(id: string): Promise<StoryDetail | null> {
+  return getJsonOrNull(`/api/v1/stories/${id}`, "Could not load this Story");
+}
+
+
+// Chapter 04 item 6: the article index. Every row is an accepted Story member —
+// the firehose stays invisible server-side, so the type carries the Story a row
+// is a member of rather than making it optional.
+export type ArticleIndexItem = ArticleSummary & {
+  publisherLeaning: LeaningRating | null;
+  story: { id: string; slug: string; title: string };
+};
+
+export type ArticleListParams = {
+  page?: number;
+  pageSize?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: "publishedAt:asc" | "publishedAt:desc";
+  leaning?: LeaningBand;
+  publisher?: string;
+  textMode?: AnalysisTextMode;
+};
+
+export function getArticles(params: ArticleListParams = {}): Promise<ListEnvelope<ArticleIndexItem>> {
+  return getJson(`/api/v1/articles${toQueryString(params)}`, "Could not load Articles");
+}
+
+// The typeahead behind the Publisher filter on /stories and /articles: at most
+// ten names with accepted coverage, so a corpus of ~4,540 publisher rows is
+// narrowed by typing rather than scrolled through.
+export type PublisherSuggestion = {
+  id: string;
+  name: string;
+  domain: string;
+  acceptedArticleCount: number;
+  leaning: LeaningRating | null;
+};
+
+export function getPublishers(q: string): Promise<{ items: PublisherSuggestion[] }> {
+  return getJson(`/api/v1/publishers${toQueryString({ q })}`, "Could not load publishers");
+}
+
+export function getArticle(id: string): Promise<ArticleDetail | null> {
+  return getJsonOrNull(`/api/v1/articles/${id}`, "Could not load this Article");
+}
+
+// #22: mirrors backend/src/routes/search.ts's hybrid (FTS + vector, RRF) search.

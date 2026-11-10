@@ -16,6 +16,12 @@ export type ParityRoute = {
   mask?: string[];
   /** Resolves when the page has finished loading its data. */
   ready: string;
+  /**
+   * Compare only this element instead of the full page. For a route whose reference page still carries
+   * sections that a later ticket ports (the Story record's Analysis and Timeline), so the full-page
+   * heights differ by design until then.
+   */
+  region?: string;
   /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
   session?: "student" | "investor" | "admin";
 };
@@ -82,6 +88,141 @@ export const ROUTES: ParityRoute[] = [
     path: "/admin/users/{user:student}",
     palettes: [["newsroom", "light"], ["newsroom", "dark"]],
     ready: ".record-mast h1",
+    session: "admin",
+  },
+  {
+    name: "stories",
+    path: '/stories',
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".entry",
+    session: "student",
+  },
+  {
+    name: "stories-investor",
+    path: '/stories',
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".entry",
+    session: "investor",
+  },
+  {
+    name: "stories-admin",
+    path: '/stories',
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".entry",
+    session: "admin",
+  },
+  {
+    name: "articles",
+    path: '/articles',
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".entry",
+    session: "student",
+  },
+  {
+    name: "articles-investor",
+    path: '/articles',
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".entry",
+    session: "investor",
+  },
+  {
+    name: "articles-admin",
+    path: '/articles',
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".entry",
+    session: "admin",
+  },
+  {
+    name: "article",
+    path: `/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'api_content' ORDER BY "publishedAt" DESC, id LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".record-mast h1",
+    session: "student",
+  },
+  {
+    name: "article-investor",
+    path: `/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'api_content' ORDER BY "publishedAt" DESC, id LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".record-mast h1",
+    session: "investor",
+  },
+  {
+    name: "article-admin",
+    path: `/articles/{sql:SELECT id FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' AND "analysisTextMode" = 'api_content' ORDER BY "publishedAt" DESC, id LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".record-mast h1",
+    session: "admin",
+  },
+  {
+    name: "story-mast",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".record-mast h1",
+    region: ".record-mast",
+    session: "student",
+  },
+  {
+    name: "story-mast-investor",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".record-mast h1",
+    region: ".record-mast",
+    session: "investor",
+  },
+  {
+    name: "story-mast-admin",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".record-mast h1",
+    region: ".record-mast",
+    session: "admin",
+  },
+  {
+    name: "story-coverage",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".record-mast h1",
+    region: "#coverage",
+    session: "student",
+  },
+  {
+    name: "story-coverage-investor",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".record-mast h1",
+    region: "#coverage",
+    session: "investor",
+  },
+  {
+    name: "story-coverage-admin",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".record-mast h1",
+    region: "#coverage",
+    session: "admin",
+  },
+  {
+    name: "story-rail",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    ready: ".record-mast h1",
+    region: ".rail-aside",
+    session: "student",
+  },
+  {
+    name: "story-rail-investor",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["terminal", "light"], ["terminal", "dark"]],
+    ready: ".record-mast h1",
+    region: ".rail-aside",
+    session: "investor",
+  },
+  {
+    name: "story-rail-admin",
+    path: `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: [["newsroom", "light"], ["newsroom", "dark"]],
+    ready: ".record-mast h1",
+    region: ".rail-aside",
     session: "admin",
   },
 ];

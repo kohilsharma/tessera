@@ -1,6 +1,8 @@
 """One test per case file entry. Run with `cd server && uv run pytest -m parity`."""
 
+import dataclasses
 import os
+import re
 
 import psycopg
 import pytest
@@ -18,6 +20,16 @@ def _connect(stack):
     return psycopg.connect(stack.database_url, autocommit=True)
 
 
+def _resolve_sql(case, conn):
+    """`{sql:SELECT ...}` in a path is the first column of the first row, read from clone A (both clones hold the same rows)."""
+    def value(match):
+        row = conn.execute(match[1]).fetchone()
+        if row is None:
+            raise RuntimeError(f"case {case.id}: {match[1]!r} returned no row")
+        return str(row[0])
+    return dataclasses.replace(case, path=re.sub(r"\{sql:(.+?)\}", value, case.path))
+
+
 def _run(case, pair: Pair) -> list[str]:
     pair.a.reset_redis()
     pair.b.reset_redis()
@@ -27,6 +39,7 @@ def _run(case, pair: Pair) -> list[str]:
         for statement in case.setup:
             ca.execute(statement)
             cb.execute(statement)
+        case = _resolve_sql(case, ca)
         before = (snapshot(ca, tables), snapshot(cb, tables)) if tables else None
         for _ in range(case.repeat - 1):  # earlier hits count against the limiter; only the last is compared
             for stack in (pair.a, pair.b):
