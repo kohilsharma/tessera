@@ -10,13 +10,17 @@ from typing import Any
 
 from redis import Redis
 
+from tessera.lib.list_query import JS_WHITESPACE
+
 KEY_PREFIX = "tessera-server:"
 
 
 def ttl_from_env(raw: str, fallback: int) -> int:
     """`ttlFromEnv`: `Number(value)` finite and positive, floored; anything else is the fallback."""
+    text = raw.strip(JS_WHITESPACE)
     try:
-        configured = float(raw.strip()) if raw.strip() else math.nan
+        # float() takes "1_000", which Number() refuses. shortcut: no 0x/0o/0b literals, which Number() accepts.
+        configured = float(text) if text and "_" not in text else math.nan
     except ValueError:
         return fallback
     return math.floor(configured) if math.isfinite(configured) and configured > 0 else fallback

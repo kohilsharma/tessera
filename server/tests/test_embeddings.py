@@ -156,3 +156,10 @@ def test_openai_retries_a_retryable_status_then_refuses_a_short_vector(monkeypat
     _, client = recording([httpx.Response(400, text="bad")])
     with pytest.raises(RuntimeError, match="embeddings request failed: 400 bad"):
         OpenAIEmbeddingProvider("k", "m", "https://h", client=client).embed("t")
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("", 7), ("  90 ", 90), ("2.9", 2), ("1_000", 7), ("0", 7), ("-5", 7), ("inf", 7), ("nan", 7), ("x", 7)])
+def test_ttl_reads_like_number(raw, expected):
+    from tessera.lib.cache import ttl_from_env
+
+    assert ttl_from_env(raw, 7) == expected

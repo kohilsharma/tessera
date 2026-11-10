@@ -34,7 +34,9 @@ class SearchFilters:
 
 
 def embed_query_or_none(query_text: str, embedder: EmbeddingProvider, cache: Cache, model: str, ttl_raw: str) -> str | None:
-    """ADR-0023: a failed embed costs the semantic signal, not the request. A failure is not cached."""
+    """ADR-0023: a failed embed costs the semantic signal, not the request. A failure is not cached.
+
+    The key is this stack's own (`Cache` prefixes it), so it need not hash byte-for-byte like the reference's."""
     key = "query-embedding:v1:" + hashlib.sha256(f"{model}\n{query_text}".encode("utf-8", "surrogatepass")).hexdigest()
     cached = cache.get(key)
     if isinstance(cached, str):

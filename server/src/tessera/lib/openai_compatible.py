@@ -8,17 +8,21 @@ from typing import Any
 
 import httpx
 
+from tessera.lib.list_query import JS_WHITESPACE
+
 RETRYABLE = {408, 409, 429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 5
 
 
 def _retry_after_seconds(value: str | None) -> float:
     """`Number(header)`: a missing header is `Number(null)`, 0. Anything not a finite positive number falls back."""
+    text = (value or "").strip(JS_WHITESPACE)
+    if "_" in text:
+        return math.nan
     try:
-        seconds = float(value.strip()) if value is not None and value.strip() else 0.0
+        return float(text) if text else 0.0
     except ValueError:
         return math.nan
-    return seconds
 
 
 def post_json_with_retry(client: httpx.Client, url: str, api_key: str, body: Any, label: str) -> Any:
