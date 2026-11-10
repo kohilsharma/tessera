@@ -19,6 +19,7 @@ from tessera.lib.errors import ApiError
 from tessera.lib.list_query import is_uuid
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
+from tessera.routes.stories import NOT_FOUND
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
@@ -29,7 +30,7 @@ def resolve_lens(requested: str | None | list[str], role: str) -> str:
     if requested is not None and derived:
         raise ApiError(422, "Your Lens is derived from your role and cannot be chosen")
     if not derived and requested not in GENERATION_LENSES:
-        raise ApiError(422, "lens must be one of: student_context, investor_implication")
+        raise ApiError(422, f"lens must be one of: {', '.join(GENERATION_LENSES)}")
     return derived or str(requested)
 
 
@@ -37,12 +38,17 @@ def resolve_lens(requested: str | None | list[str], role: str) -> str:
 def read_analysis(story_id: str, request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
     if story is None:
-        raise ApiError(404, "Story not found")
+        raise ApiError(404, NOT_FOUND)
 
     # Express's `req.query.lens` is a string for one value and an array or object for a repeated or bracketed one.
     sent = [value for key, value in request.query_params.multi_items() if key == "lens"]
     bracketed = any(key.startswith("lens[") for key in request.query_params)
-    requested = None if not sent and not bracketed else sent[0] if len(sent) == 1 and not bracketed else [*sent, ""]
+    if not sent and not bracketed:
+        requested = None  # no Lens sent at all
+    elif len(sent) == 1 and not bracketed:
+        requested = sent[0]
+    else:
+        requested = [*sent]  # Express would see an array or object: sent, and never a valid Lens
     lens = resolve_lens(requested, user.role)
 
     members = session.scalar(select(func.count()).select_from(Article).where(Article.storyId == story.id, accepted_membership(Article)))

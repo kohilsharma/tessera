@@ -202,3 +202,33 @@ session = "student"
 expect_status = 200
 writes = true
 setup = ['''WITH picked AS (SELECT g.id, g."storyId", g."evidenceSetId" FROM generation_runs g WHERE g.status = 'completed' AND g.lens = 'student_context' ORDER BY (SELECT count(*) FROM analysis_claims c WHERE c."generationRunId" = g.id) DESC, g.id LIMIT 1), orphan AS (INSERT INTO analysis_claims ("generationRunId", "claimType", text, "displayOrder") SELECT id, 'consensus', 'Cites an id that is not in the set.', 99 FROM picked RETURNING id) INSERT INTO claim_evidence ("claimId", "evidenceId", "articleId", relationship) SELECT orphan.id, 'A99', (SELECT "articleId" FROM evidence_set_articles WHERE "evidenceSetId" = picked."evidenceSetId" LIMIT 1), 'supports' FROM orphan, picked''']
+
+[[case]]
+id = "analysis-story-with-only-failed-runs-investor"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT f."storyId" FROM generation_runs f WHERE f.status = $$failed$$ AND NOT EXISTS (SELECT 1 FROM generation_runs c WHERE c."storyId" = f."storyId" AND c.status = $$completed$$ AND c.lens = f.lens) ORDER BY f.id LIMIT 1}/analysis'
+session = "investor"
+expect_status = 200
+
+[[case]]
+id = "analysis-story-with-only-failed-runs-admin-student-lens"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT f."storyId" FROM generation_runs f WHERE f.status = $$failed$$ AND NOT EXISTS (SELECT 1 FROM generation_runs c WHERE c."storyId" = f."storyId" AND c.status = $$completed$$ AND c.lens = f.lens) ORDER BY f.id LIMIT 1}/analysis'
+query = { lens = "student_context" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "analysis-story-with-only-failed-runs-admin-investor-lens"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT f."storyId" FROM generation_runs f WHERE f.status = $$failed$$ AND NOT EXISTS (SELECT 1 FROM generation_runs c WHERE c."storyId" = f."storyId" AND c.status = $$completed$$ AND c.lens = f.lens) ORDER BY f.id LIMIT 1}/analysis'
+query = { lens = "investor_implication" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "analysis-story-without-runs-investor"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT s.id FROM stories s WHERE NOT EXISTS (SELECT 1 FROM generation_runs g WHERE g."storyId" = s.id) ORDER BY s.id LIMIT 1}/analysis'
+session = "investor"
+expect_status = 200
