@@ -111,18 +111,29 @@ describe("Story detail: the analysis it already holds", () => {
     expect(screen.queryByText(/Cited to/)).not.toBeInTheDocument();
   });
 
-  it("gives each citation the Publisher and date, the Article it opens, and its evidence id off screen", async () => {
+  it("opens each citation's frozen excerpt without fetching the live Article", async () => {
     render("student", analysis);
 
     const claim = (await screen.findByText(analysis.claims[0].text)).closest("li")!;
-    const [first, second] = within(claim).getAllByRole("link");
+    const [first, second] = within(claim).getAllByRole("button");
     expect(first).toHaveTextContent(/^Meridian Wire · 4 Jan$/);
-    expect(first).toHaveAttribute("href", "/articles/a1");
     expect(first).toHaveAttribute("data-evidence-id", "A1");
     expect(second).toHaveTextContent(/^Harbour Ledger · 4 Jan$/);
-    expect(second).toHaveAttribute("href", "/articles/a2");
     expect(second).toHaveAttribute("data-evidence-id", "A2");
     expect(screen.queryByText(/\bA1\b/)).not.toBeInTheDocument();
+    await userEvent.click(first);
+    const evidence = await screen.findByRole("dialog");
+    expect(within(evidence).getByRole("heading", { name: analysis.evidence[0].title })).toHaveFocus();
+    expect(within(evidence).getByText(analysis.evidence[0].excerpt!)).toBeInTheDocument();
+    expect(within(evidence).getByRole("link", { name: "Open Article" })).toHaveAttribute("href", "/articles/a1");
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/articles/"))).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(first).toHaveFocus();
+    await userEvent.click(second);
+    expect(await screen.findByText("This Publisher's Terms Class does not permit serving the frozen excerpt.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close evidence" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("does not draw a citation that resolves to nothing in the frozen evidence", async () => {
@@ -132,7 +143,7 @@ describe("Story detail: the analysis it already holds", () => {
     });
 
     const claim = (await screen.findByText("Cites one real and one missing id.")).closest("li")!;
-    const links = within(claim).getAllByRole("link");
+    const links = within(claim).getAllByRole("button");
     expect(links.map((link) => link.getAttribute("data-evidence-id"))).toEqual(["A1"]);
   });
 
@@ -191,10 +202,13 @@ describe("Story detail: the Investor reading", () => {
     expect(within(claim).getByText("Contradicts")).toBeInTheDocument();
     expect(within(claim).getByText("Meridian Wire")).toBeInTheDocument();
     expect(within(claim).getByText("Harbour Ledger")).toBeInTheDocument();
-    const a1 = within(claim).getByRole("link", { name: /Pilot line targets 2027 output/ });
-    expect(a1).toHaveAttribute("href", "/articles/a1");
+    const a1 = within(claim).getByRole("button", { name: /Pilot line targets 2027 output/ });
     expect(a1).toHaveAttribute("data-evidence-id", "A1");
-    expect(within(claim).getByRole("link", { name: /Subsidy timing still unresolved/ })).toHaveAttribute("href", "/articles/a2");
+    await userEvent.click(a1);
+    expect(await screen.findByText(analysis.evidence[0].excerpt!)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close evidence" }));
+    await userEvent.click(within(claim).getByRole("button", { name: /Subsidy timing still unresolved/ }));
+    expect(await screen.findByText("This Publisher's Terms Class does not permit serving the frozen excerpt.")).toBeInTheDocument();
   });
 
   it("says an earlier contradiction did not record its sides, and still cites it", async () => {
@@ -205,7 +219,7 @@ describe("Story detail: the Investor reading", () => {
 
     const claim = (await screen.findByText("The subsidy is signed.")).closest("li")!;
     expect(within(claim).getByText("This earlier analysis did not record which citation was on each side")).toBeInTheDocument();
-    expect(within(claim).getAllByRole("link")).toHaveLength(2);
+    expect(within(claim).getAllByRole("button")).toHaveLength(2);
   });
 
   it("counts an agreement in newsrooms, and says why the count means that", async () => {

@@ -56,6 +56,13 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
     await document.fonts.ready;
   });
+  if (route.analysisState) {
+    await page.route("**/api/v1/stories/*/analysis*", (request) => request.fulfill({
+      status: route.analysisState === "error" ? 500 : 200,
+      contentType: "application/json",
+      body: route.analysisState === "error" ? JSON.stringify({ error: "Analysis is down" }) : "null",
+    }));
+  }
   await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
   await page.waitForSelector(route.ready);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -63,6 +70,24 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
   // are not ported yet, so the network is never quiet. The ready selector is what says
   // the data has arrived.
   const target = route.region ? page.locator(route.region).first() : page;
+  if (route.name.startsWith("story-analysis") && route.region) {
+    const panel = page.locator(route.region).first();
+    await expect(panel.locator(".state-pending")).toHaveCount(0);
+    if (route.session === "admin" && route.analysisState) await expect(panel.getByLabel("Lens")).toBeVisible();
+    await panel.evaluate((element) => {
+      // These commands belong to S01-15/17/18. Keep the heading, provenance, claims and read states in view.
+      for (const button of element.querySelectorAll("button")) {
+        if (["Request analysis", "Save analysis", "Make flashcards"].includes(button.textContent?.trim() ?? "")) {
+          const actions = button.closest(".record-actions");
+          if (actions?.querySelector("label")?.textContent?.trim().startsWith("Lens")) button.remove();
+          else actions?.remove();
+        }
+      }
+      // Empty slots above the panel change its fractional origin, not its layout. Compare at an integer origin.
+      const top = element.getBoundingClientRect().top;
+      (element as HTMLElement).style.transform = `translateY(${Math.floor(top) - top}px)`;
+    });
+  }
   return target.screenshot({
     ...(route.region ? {} : { fullPage: true }),
     animations: "disabled",

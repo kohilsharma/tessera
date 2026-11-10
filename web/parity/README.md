@@ -40,6 +40,16 @@ preparation makes font-loading conditions equal without changing page styles or 
 Live values (a timestamp) are painted over in both shots with the route's `mask` selectors. Nothing else is
 masked.
 
+The `story-analysis*` cases compare the whole read-only Analysis panel, including its heading,
+provenance and populated/empty/error states, for all roles and widths. The reference's named Request
+analysis, Save analysis and Make flashcards commands are removed from these screenshots only; S01-15,
+S01-17 and S01-18 own them. An Admin's Lens selector stays. Both panels are translated by less than one
+pixel to an integer screenshot origin, preserving their widths, heights, CSS and content. This avoids
+different rasterisation caused by the unported sections above them, without cropping, padding or
+changing the pixel threshold. Empty/error reads are stubbed identically on both apps; populated reads
+use the cloned databases. D44 adds frozen-excerpt popovers only in `web/`, so their opening is checked
+by interaction tests rather than compared against a reference which has no excerpt view.
+
 `computed-styles.spec.ts` is the Tailwind check: it needs only the built Next app. It shows the page's
 computed styles are unchanged by Tailwind's layers and that Tailwind's preflight would change them (which is
 why `tailwind.css` leaves preflight out).

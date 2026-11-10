@@ -1,0 +1,19 @@
+.positioner { z-index: 100; }
+
+.popup {
+  width: min(68ch, calc(100vw - 32px), var(--available-width));
+  max-height: min(70vh, var(--available-height));
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--quiet);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.55 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.popup h3 { margin: 0 0 12px; font: 700 1.2rem/1.25 var(--font-ui); }
+.popup p { margin: 0 0 16px; }
+.popup .excerpt { white-space: pre-wrap; }
+.popup a { color: var(--ink); text-underline-offset: 3px; }

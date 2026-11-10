@@ -232,3 +232,35 @@ method = "GET"
 path = '/api/v1/stories/{sql:SELECT s.id FROM stories s WHERE NOT EXISTS (SELECT 1 FROM generation_runs g WHERE g."storyId" = s.id) ORDER BY s.id LIMIT 1}/analysis'
 session = "investor"
 expect_status = 200
+
+[[case]]
+id = "analysis-student-wrapped-lens-is-refused"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}/analysis'
+query = { "[lens]" = "student_context" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "analysis-investor-wrapped-lens-is-refused"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}/analysis'
+query = { "[lens]" = "investor_implication" }
+session = "investor"
+expect_status = 422
+
+[[case]]
+id = "analysis-admin-wrapped-lens-is-accepted"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}/analysis'
+query = { "[lens]" = "student_context" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "analysis-admin-mixed-wrapped-lenses-are-refused"
+method = "GET"
+path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}/analysis'
+query = { lens = "student_context", "[lens]" = "investor_implication" }
+session = "admin"
+expect_status = 422

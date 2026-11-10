@@ -1,6 +1,11 @@
+"use client";
+
+import { useRef, type ReactNode } from "react";
+import { Popover } from "@base-ui-components/react/popover";
 import Link from "next/link";
 import type { AnalysisClaim, ClaimType, EvidenceRow, StoryAnalysis } from "@/api/client";
 import { citationLabel } from "./CitationChip";
+import styles from "./analysisRegister.module.css";
 
 // Ported from frontend/src/components/analysisRegister.tsx (S01-10). One rendering of a cited analysis, for the
 // two records that carry one: the Story it was written about and the Brief a reader saved it into (S01-17).
@@ -25,18 +30,46 @@ const CLAIM_LABELS: Record<ClaimType, string> = {
   investor_implication: "Investor implication",
 };
 
-// A citation is the invariant made clickable: the reporting the claim cited, the outlet it resolves to, and a
-// link to the Article itself. DESIGN.md §8: the visible label is `Publisher · 4 Sep`; the evidence id is still
-// the anchor but rides in `data-evidence-id` and is never said on screen.
-export type Citation = { evidenceId: string; articleId: string; publisherName: string; publishedAt: string };
+// D44: open the frozen words, never replace them with the Article's current text.
+function EvidenceCitation({ row, children }: { row: EvidenceRow; children: ReactNode }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        nativeButton={false}
+        render={<a />}
+        data-evidence-id={row.evidenceId}
+      >
+        {children}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8} className={styles.positioner}>
+          <Popover.Popup className={styles.popup} initialFocus={title}>
+            <Popover.Title ref={title} render={<h3 tabIndex={-1} />}>{row.title}</Popover.Title>
+            <Popover.Description>
+              Frozen evidence from {citationLabel(row.publisher.name, row.publishedAt)}.
+            </Popover.Description>
+            <p className={styles.excerpt}>
+              {row.excerpt ?? "This Publisher's Terms Class does not permit serving the frozen excerpt."}
+            </p>
+            <div className="record-actions">
+              <Link href={`/articles/${row.articleId}`}>Open Article</Link>
+              <Popover.Close>Close evidence</Popover.Close>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
 
-export function CitationRow({ citations }: { citations: Citation[] }) {
+export function CitationRow({ citations }: { citations: EvidenceRow[] }) {
   return (
     <p className="claim-cites">
-      {citations.map((citation) => (
-        <Link key={citation.evidenceId} href={`/articles/${citation.articleId}`} data-evidence-id={citation.evidenceId}>
-          {citationLabel(citation.publisherName, citation.publishedAt)}
-        </Link>
+      {citations.map((row) => (
+        <EvidenceCitation key={row.evidenceId} row={row}>
+          {citationLabel(row.publisher.name, row.publishedAt)}
+        </EvidenceCitation>
       ))}
     </p>
   );
@@ -49,7 +82,7 @@ function Citations({ claim, evidence }: { claim: AnalysisClaim; evidence: Map<st
     <CitationRow
       citations={claim.citations.flatMap((evidenceId) => {
         const row = evidence.get(evidenceId);
-        return row ? [{ evidenceId, articleId: row.articleId, publisherName: row.publisher.name, publishedAt: row.publishedAt }] : [];
+        return row ? [row] : [];
       })}
     />
   );
@@ -88,9 +121,9 @@ function ContradictionSides({ claim, evidence }: { claim: AnalysisClaim; evidenc
             return (
               <p key={row.evidenceId} className="side-cite">
                 <span>{row.publisher.name}</span> ·{" "}
-                <Link href={`/articles/${row.articleId}`} data-evidence-id={row.evidenceId}>
+                <EvidenceCitation row={row}>
                   {row.title}
-                </Link>
+                </EvidenceCitation>
               </p>
             );
           })}

@@ -108,6 +108,15 @@ def test_the_lens_is_checked_after_the_story_exists(h, story):  # noqa: F811
     assert analysis(h, MISSING, sub="user_s", lens=STUDENT_LENS).status_code == 404
 
 
+@pytest.mark.parametrize("key", ["[lens]", "[lens]tail"])
+def test_express_wrapped_lens_keys_keep_role_and_duplicate_validation(h, story, key):  # noqa: F811
+    assert analysis(h, story.id, sub="user_s", **{key: STUDENT_LENS}).status_code == 422
+    assert analysis(h, story.id, sub="user_i", **{key: INVESTOR_LENS}).status_code == 422
+    assert analysis(h, story.id, sub="user_a", **{key: STUDENT_LENS}).status_code == 200
+    assert analysis(h, story.id, sub="user_a", **{"lens": STUDENT_LENS, key: INVESTOR_LENS}).status_code == 422
+    assert analysis(h, story.id, sub="user_a", **{key + "[]": STUDENT_LENS}).status_code == 422
+
+
 # --- which run is chosen --------------------------------------------------------------------------
 
 def test_no_run_is_null(h, story):  # noqa: F811

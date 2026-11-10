@@ -41,8 +41,17 @@ def read_analysis(story_id: str, request: Request, user: User = Depends(current_
         raise ApiError(404, NOT_FOUND)
 
     # Express's `req.query.lens` is a string for one value and an array or object for a repeated or bracketed one.
-    sent = [value for key, value in request.query_params.multi_items() if key == "lens"]
-    bracketed = any(key.startswith("lens[") for key in request.query_params)
+    sent = []
+    bracketed = False
+    for key, value in request.query_params.multi_items():
+        # qs treats a wrapped root like `[lens]tail` as `lens`, ignoring text between bracket groups.
+        if key.startswith("[lens]"):
+            tail = key[6:]
+            key = "lens" + (tail[tail.index("["):] if "[" in tail else "")
+        if key == "lens":
+            sent.append(value)
+        elif key.startswith("lens["):
+            bracketed = True
     if not sent and not bracketed:
         requested = None  # no Lens sent at all
     elif len(sent) == 1 and not bracketed:
