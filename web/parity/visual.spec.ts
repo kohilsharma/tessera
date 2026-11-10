@@ -83,9 +83,16 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
           else actions?.remove();
         }
       }
-      // Empty slots above the panel change its fractional origin, not its layout. Compare at an integer origin.
-      const top = element.getBoundingClientRect().top;
-      (element as HTMLElement).style.transform = `translateY(${Math.floor(top) - top}px)`;
+      // Capture the read-only panel at its original width, outside the unported sections and sticky header.
+      const { width, height } = element.getBoundingClientRect();
+      Object.assign((element as HTMLElement).style, {
+        position: "absolute", top: "0", left: "0", marginTop: "0", width: `${width}px`,
+        zIndex: "10000", background: "var(--paper)",
+      });
+      document.body.append(element);
+      window.scrollTo(0, 0);
+      const isolated = element.getBoundingClientRect();
+      if (isolated.width !== width || isolated.height !== height) throw new Error("Analysis fixture changed the panel size");
     });
   }
   return target.screenshot({

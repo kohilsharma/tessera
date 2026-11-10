@@ -38,6 +38,7 @@ function EvidenceCitation({ row, children }: { row: EvidenceRow; children: React
       <Popover.Trigger
         nativeButton={false}
         render={<a />}
+        className={styles.citation}
         data-evidence-id={row.evidenceId}
       >
         {children}
