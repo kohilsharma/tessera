@@ -75,3 +75,22 @@ def test_output_is_valid_json():
 def test_unknown_type_is_an_error_not_a_silent_str():
     with pytest.raises(TypeError):
         dumps({"x": object()})
+
+
+# S01-14. Expected values below were printed by Node 22 (`JSON.stringify`, `Date.toISOString`, `Buffer.from`).
+
+def test_lone_surrogates_print_as_lowercase_escapes_and_a_pair_stays_whole():
+    assert dumps("a\ud83db \x7f\ude00") == '"a\\ud83db \x7f\\ude00"'
+    assert dumps("\U0001F600") == '"\U0001F600"'
+    assert dumps({"k\ud83d": 1}) == '{"k\\ud83d":1}'
+
+
+def test_node_hashes_a_lone_surrogate_as_the_replacement_character():
+    from tessera.lib.encoding import utf8
+
+    assert utf8("a\ud83d").hex() == "61efbfbd"
+
+
+def test_years_below_1000_keep_four_digits():
+    assert dumps(datetime(5, 1, 1, tzinfo=UTC)) == '"0005-01-01T00:00:00.000Z"'
+    assert dumps(datetime(999, 12, 31, 23, 59, 59, 999999, tzinfo=UTC)) == '"0999-12-31T23:59:59.999Z"'

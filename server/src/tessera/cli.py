@@ -1,17 +1,45 @@
 """`uv run tessera <command>`."""
 
 import argparse
+import json
 import sys
 
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from tessera.app import build_identity
 from tessera.auth.accounts import import_users, reconcile_identities
 from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
-from tessera.db.engine import to_sqlalchemy_url
+from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
+from tessera.generation.verify_hashes import compare_selection, verify_hashes
 from tessera.settings import Settings
+
+
+def verify_evidence(ts_selection: str | None) -> int:
+    """Needs only DATABASE_URL. Refuses the reference database; every query runs in a READ ONLY transaction."""
+    try:
+        url = database_url()
+        refuse_reference_database(url)
+    except (Refused, RuntimeError) as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    engine = create_engine(url)
+    with Session(engine) as session:
+        report = verify_hashes(session)
+        print(f"evidence sets: {report.sets} checked, {report.sets_matched} matched, {report.sets_not_recomputable} not recomputable (null snapshot)")
+        print(f"frozen rows: {report.rows} checked, {report.rows_matched} content hashes and excerpts matched, "
+              f"{report.rows_text_changed} text mode moved since the freeze, {report.rows_not_recomputable} not recomputable (no text, or null snapshot)")
+        problems = list(report.problems)
+        if ts_selection:
+            with open(ts_selection, encoding="utf-8") as handle:
+                checked, differences = compare_selection(session, json.load(handle))
+            print(f"selection: {checked} Stories compared with the TS output, {len(differences)} differ")
+            problems += differences
+    for line in problems:
+        print(f"MISMATCH {line}")
+    return 1 if problems else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,8 +56,12 @@ def main(argv: list[str] | None = None) -> int:
     rec = commands.add_parser("reconcile-identities", help="report drift between local users and Clerk")
     rec.add_argument("--apply", action="store_true", help="fix the safe cases: clear a dangling clerkUserId, retry a pending Clerk deletion")
     rec.add_argument("--allow-live-keys", action="store_true", help="allow a production (sk_live_) Clerk key")
+    ver = commands.add_parser("verify-evidence", help="read-only: recompute stored EvidenceSet and content hashes on a clone")
+    ver.add_argument("--ts-selection", help="JSON from tests/ts/select_evidence_dump.ts for the same database; compare Python selection to it")
     args = parser.parse_args(argv)
 
+    if args.command == "verify-evidence":
+        return verify_evidence(args.ts_selection)
     try:
         settings = Settings()  # type: ignore[call-arg]
         url = to_sqlalchemy_url(settings.database_url)

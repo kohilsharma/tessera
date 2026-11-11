@@ -23,7 +23,26 @@ def iso_ms(moment: datetime) -> str:
     # shortcut: a naive datetime is read as UTC; upgrade if a `timestamp` (no tz) column is ever
     # shown to hold local time.
     utc = moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
-    return f"{utc:%Y-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
+    # `%Y` is not zero-padded on glibc (year 5 prints "5"); toISOString always prints four digits.
+    return f"{utc.year:04d}{utc:-%m-%dT%H:%M:%S}.{utc.microsecond // 1000:03d}Z"
+
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def js_string(value: str) -> str:
+    """JSON.stringify of a string. A pair is one character in Python, so any surrogate left is lone, and
+    well-formed JSON.stringify prints it as a lowercase `\\udXXX` escape where json.dumps would keep it raw."""
+    return _LONE_SURROGATE.sub(lambda m: f"\\u{ord(m.group()):04x}", json.dumps(value, ensure_ascii=False))
+
+
+def has_lone_surrogate(value: str) -> bool:
+    return _LONE_SURROGATE.search(value) is not None
+
+
+def utf8(value: str) -> bytes:
+    """What Node's `hash.update(string)` hashes: UTF-8, with each lone surrogate as U+FFFD."""
+    return _LONE_SURROGATE.sub("\ufffd", value).encode("utf-8")
 
 
 def js_number(value: float) -> str:
@@ -59,7 +78,7 @@ def _write(value: Any, out: list[str]) -> None:
     elif value is False:
         out.append("false")
     elif isinstance(value, str):
-        out.append(json.dumps(value, ensure_ascii=False))
+        out.append(js_string(value))
     elif isinstance(value, int):
         out.append(str(value))
     elif isinstance(value, float):
@@ -74,7 +93,7 @@ def _write(value: Any, out: list[str]) -> None:
         for index, (key, item) in enumerate(value.items()):
             if index:
                 out.append(",")
-            out.append(json.dumps(str(key), ensure_ascii=False) + ":")
+            out.append(js_string(str(key)) + ":")
             _write(item, out)
         out.append("}")
     elif isinstance(value, (list, tuple)):
