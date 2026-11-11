@@ -1,9 +1,10 @@
 "use client";
 
-// Ported unchanged from frontend/src/pages/DashboardShell.tsx (S01-13).
+// Ported from frontend/src/pages/DashboardShell.tsx (S01-13); failures offer retry, refusals keep their fallback.
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { PendingState } from "@/components/uiStates";
+import { ApiError } from "@/api/client";
+import { PendingState, RetryableError } from "@/components/uiStates";
 import DashboardError from "./DashboardError";
 
 // The loading/error half of every dashboard, in one place. isPending rather than isLoading: a paused query (the browser
@@ -22,6 +23,13 @@ export default function DashboardShell<T>({
         <PendingState>Loading your dashboard…</PendingState>
       </main>
     );
-  if (query.isError) return <DashboardError message={query.error.message} />;
+  if (query.isError) {
+    if (query.error instanceof ApiError && query.error.status === 403) return <DashboardError message={query.error.message} />;
+    return (
+      <main>
+        <RetryableError message={query.error.message} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+      </main>
+    );
+  }
   return <>{children(query.data)}</>;
 }

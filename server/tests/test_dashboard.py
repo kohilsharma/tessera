@@ -130,6 +130,25 @@ def test_publishers_ignores_a_repeated_q_like_express(h, corpus):  # noqa: F811
     assert (res["q"], res["total"]) == ("", 2)
 
 
+@pytest.mark.parametrize(
+    ("query", "status", "fields"),
+    [
+        ("page[]=2", 200, {"page": 2, "q": ""}),
+        ("page[0]=2", 200, {"page": 2, "q": ""}),
+        ("page[]=0", 422, {"error": "page must be a positive integer"}),
+        ("page[x]=2", 422, {"error": "page must be a positive integer"}),
+        ("q=needle&q[]=hay", 200, {"page": 1, "q": "", "total": 2}),
+    ],
+)
+def test_publishers_preserves_express_bracketed_query_parameters(h, corpus, query, status, fields):  # noqa: F811
+    corpus.publisher("needle.example", name="Needle Daily")
+    corpus.publisher("hay.example", name="Hay Daily")
+    res = h.client.get(f"/api/v1/admin/publishers?{query}", headers=h.headers("user_a"))
+    assert res.status_code == status
+    body = res.json()
+    assert {key: body[key] for key in fields} == fields
+
+
 # --- /dashboard/admin ----------------------------------------------------------------------------
 
 def test_the_admin_dashboard_payload_keys_and_user_counts(h, corpus):  # noqa: F811

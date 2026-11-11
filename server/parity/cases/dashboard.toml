@@ -180,7 +180,43 @@ query = { q = "zz-no-such-publisher-zz" }
 session = "admin"
 expect_status = 200
 
-# an array in Express is not a string, so q is ""
+# Bracketed page arrays coerce numerically; object pages fail, and a bracketed q is not a string.
+
+[[case]]
+id = "publishers-bracket-page-2"
+method = "GET"
+path = '''/api/v1/admin/publishers?page[]=2'''
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "publishers-bracket-indexed-page-2"
+method = "GET"
+path = '''/api/v1/admin/publishers?page[0]=2'''
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "publishers-bracket-page-0-422"
+method = "GET"
+path = '''/api/v1/admin/publishers?page[]=0'''
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-bracket-object-page-422"
+method = "GET"
+path = '''/api/v1/admin/publishers?page[x]=2'''
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-bracket-q-mixed-reads-as-no-search"
+method = "GET"
+path = '''/api/v1/admin/publishers?q=news&q[]=times'''
+session = "admin"
+expect_status = 200
+
 [[case]]
 id = "publishers-q-repeated-reads-as-no-search"
 method = "GET"

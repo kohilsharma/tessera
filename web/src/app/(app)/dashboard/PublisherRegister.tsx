@@ -1,6 +1,6 @@
 "use client";
 
-// Ported from frontend/src/pages/PublisherRegister.tsx (S01-13). Unchanged but for the import paths.
+// Ported from frontend/src/pages/PublisherRegister.tsx (S01-13); empty-state setup points at a restored clone.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getAdminPublishers, type TermsClass } from "@/api/client";
@@ -49,7 +49,7 @@ export default function PublisherRegister() {
         <RetryableError message={query.error.message} retrying={query.isFetching} onRetry={() => void query.refetch()} />
       ) : query.data.items.length === 0 ? (
         <EmptyState>
-          <p>{query.data.q ? "No publisher matches that name." : "No publishers. Run npm run seed in backend/."}</p>
+          <p>{query.data.q ? "No publisher matches that name." : "No publishers. Restore and adopt a corpus clone using server/README.md."}</p>
         </EmptyState>
       ) : (
         <>

@@ -98,7 +98,7 @@ def student_dashboard(user: User = Depends(require_role("student")), session: Se
 @router.get("/admin/publishers")
 def admin_publishers(request: Request, _admin: User = Depends(require_role("admin")), session: Session = Depends(get_session)) -> JSONResponse:
     errors: list[str] = []
-    page = positive_int(request.query_params.getlist("page"), 1, errors, "page")
+    page = positive_int(request.query_params, 1, errors, "page")
     # A repeated `q` is an array in Express, so it is not a string and reads as no search.
     q = (single(request.query_params, "q") or "").strip(JS_WHITESPACE)
     if errors:

@@ -55,6 +55,7 @@ describe("Student dashboard", () => {
     renderWithProviders(<StudentDashboard />);
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this resource");
     expect(screen.getByRole("link", { name: "Go to your dashboard" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });
 
@@ -194,6 +195,29 @@ describe("Admin dashboard", () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Database unreachable" }, 500));
     renderWithProviders(<AdminDashboard />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Database unreachable");
+  });
+
+  it.each(["server", "network"])("retries a dashboard %s failure and recovers", async (failure) => {
+    if (failure === "network") vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    else vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ error: "Database unreachable" }, 500));
+
+    renderWithProviders(<AdminDashboard />);
+
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(screen.queryByRole("link", { name: "Go to your dashboard" })).not.toBeInTheDocument();
+    mockConsole();
+    await userEvent.click(retry);
+    expect(await screen.findByRole("heading", { level: 1, name: "Operator console" })).toBeInTheDocument();
+    expect(dashboardRequests()).toBe(2);
+  });
+
+  it("directs an empty Publisher register to clone setup without a reference seed command", async () => {
+    mockConsole(() => jsonResponse({ ...publisherPage, total: 0, items: [] }));
+
+    renderWithProviders(<AdminDashboard />);
+
+    expect(await screen.findByText("No publishers. Restore and adopt a corpus clone using server/README.md.")).toBeInTheDocument();
+    expect(screen.queryByText(/npm run seed/)).not.toBeInTheDocument();
   });
 
   it("keeps Publisher loading and retry local to its register", async () => {
