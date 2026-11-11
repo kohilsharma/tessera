@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { jsonResponse, renderWithProviders } from "@/test/renderWithProviders";
 import AdminDashboard from "./AdminDashboard";
+import InvestorDashboard from "./InvestorDashboard";
 import StudentDashboard from "./StudentDashboard";
 
 // Ported from frontend/src/pages/dashboards.test.tsx (S01-13): the Student dashboard, the Admin registers whose data this
@@ -56,6 +57,212 @@ describe("Student dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this resource");
     expect(screen.getByRole("link", { name: "Go to your dashboard" })).toHaveAttribute("href", "/dashboard");
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Investor dashboard", () => {
+  const mockQuote = { ticker: "AAPL", price: 328.21, change: 3.25, changePercent: 1.0, previousClose: 324.96, asOf: "2026-09-07T20:00:00.000Z", source: "mock" as const };
+  const investorPayload = (overrides: Record<string, unknown> = {}) => ({
+    role: "investor",
+    watchlist: [],
+    watchlistTotal: 0,
+    sectors: [
+      { category: "business", storyCount: 3, articleCount: 12 },
+      { category: "health", storyCount: 1, articleCount: 2 },
+    ],
+    comparableStories: [],
+    ...overrides,
+  });
+
+  // Chapter 06 item 2: one watchlist register, and the sectors rollup is a menu
+  // behind its Add control rather than a register of its own — the second block
+  // existed only to be a source for the first.
+  it("has one watchlist register and no standalone sectors register", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(investorPayload()));
+
+    renderWithProviders(<InvestorDashboard />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Your watchlist" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Sectors" })).not.toBeInTheDocument();
+    expect(screen.getByText(/No Tickers or sectors are tracked yet/)).toBeInTheDocument();
+  });
+
+  it("adds a sector from the menu, and the row arrives with it", async () => {
+    // The dashboard refetches after the mutation invalidates it, so the mock
+    // answers by method and URL: the first read has an empty watchlist, the
+    // read after the add carries the new row.
+    const withRow = investorPayload({
+      watchlist: [
+        {
+          id: "w1",
+          kind: "sector",
+          value: "business",
+          createdAt: "2026-09-07T09:00:00.000Z",
+          coverage: { storyCount: 3, articleCount: 12, analysedCount: 1, coverageSpectrum: { left: 1, centre: 0, right: 0, unrated: 11, total: 12, blindspot: null } },
+        },
+      ],
+      watchlistTotal: 1,
+    });
+    let dashboardReads = 0;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/watchlist")) {
+        expect(JSON.parse(String(init.body))).toEqual({ kind: "sector", value: "business" });
+        return jsonResponse({ id: "w1", kind: "sector", value: "business", createdAt: "2026-09-07T09:00:00.000Z" }, 201);
+      }
+      dashboardReads += 1;
+      return jsonResponse(dashboardReads === 1 ? investorPayload() : withRow);
+    });
+
+    const user = userEvent.setup();
+    renderWithProviders(<InvestorDashboard />);
+
+    await user.click(await screen.findByRole("button", { name: /Add/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /business/ }));
+
+    expect(await screen.findByRole("link", { name: "business" })).toHaveAttribute(
+      "href",
+      "/stories?category=business",
+    );
+    // The tracked sector's row carries its counts, its analysis count, and the
+    // composition of its coverage (chapter 06 item 3).
+    const row = screen.getByRole("link", { name: "business" }).closest("li")!;
+    expect(within(row).getByText("3")).toBeInTheDocument();
+    expect(within(row).getByText("12")).toBeInTheDocument();
+    expect(within(row).getByText("1 rated, left, 11 unrated")).toBeInTheDocument();
+  });
+
+  it("does not offer a sector the watchlist already tracks", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        investorPayload({
+          watchlist: [
+            {
+              id: "w1",
+              kind: "sector",
+              value: "business",
+              createdAt: "2026-09-07T09:00:00.000Z",
+              coverage: { storyCount: 3, articleCount: 12, analysedCount: 0, coverageSpectrum: { left: 0, centre: 0, right: 0, unrated: 12, total: 12, blindspot: null } },
+            },
+          ],
+          watchlistTotal: 1,
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderWithProviders(<InvestorDashboard />);
+
+    await user.click(await screen.findByRole("button", { name: /Add/ }));
+    // health is offered, business already has a row.
+    expect(await screen.findByRole("menuitem", { name: /health/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /business/ })).not.toBeInTheDocument();
+  });
+
+  // Chapter 06 item 3: a Ticker row carries the reporting behind it — the Story
+  // count and when the newest last changed — and, non-negotiably (ADR-0036), the
+  // name of whoever produced the quote, so a Mock price cannot read as though a
+  // market set it.
+  it("carries a Ticker row's counts, freshness and quote provider, and links to its reporting", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        investorPayload({
+          watchlist: [
+            {
+              id: "w2",
+              kind: "ticker",
+              value: "AAPL",
+              createdAt: "2026-09-07T09:00:00.000Z",
+              quote: mockQuote,
+              quoteStatus: "ready",
+              stats: { storyCount: 2, lastUpdatedAt: "2026-09-06T14:00:00.000Z" },
+            },
+          ],
+          watchlistTotal: 1,
+        }),
+      ),
+    );
+
+    renderWithProviders(<InvestorDashboard />);
+
+    const link = await screen.findByRole("link", { name: "AAPL" });
+    expect(link).toHaveAttribute("href", "/search?ticker=AAPL");
+    const row = link.closest("li")!;
+    expect(within(row).getByText("$328.21")).toBeInTheDocument();
+    expect(within(row).getByText("mock")).toBeInTheDocument();
+    expect(within(row).getByText("2")).toBeInTheDocument();
+    expect(within(row).getByText(new Date("2026-09-06T14:00:00.000Z").toLocaleDateString())).toBeInTheDocument();
+  });
+
+  // #56: the route into the Investor Lens. A row here is a Story the analysis
+  // endpoint will actually write about, so it opens the record that carries the
+  // consensus/contradiction reading.
+  it("routes into the comparable Stories, stating how many Publishers each holds", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        investorPayload({
+          comparableStories: [
+            {
+              id: "s1",
+              title: "Interconnector timetable slips",
+              category: "business",
+              publisherCount: 3,
+              lastSeenAt: "2026-08-31T08:00:00.000Z",
+              coverageSpectrum: { left: 1, centre: 1, right: 0, unrated: 1, total: 3, blindspot: null },
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderWithProviders(<InvestorDashboard />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Ready to analyse" })).toBeInTheDocument();
+    const row = await screen.findByRole("link", { name: "Interconnector timetable slips" });
+    expect(row).toHaveAttribute("href", "/stories/s1");
+    const entry = row.closest("li")!;
+    expect(within(entry).getByText("3")).toBeInTheDocument();
+    // No article count: the eligible members behind that 3 are a subset of the accepted
+    // members /stories counts, and one word for two facts would be the defect.
+    expect(within(entry).queryByText("Articles")).not.toBeInTheDocument();
+    // Chapter 06 item 5: the composition is stated in words, and a blindspot is
+    // named rather than left to be inferred from a bar. No publisher total in
+    // the note — the Publishers term is the row's one publisher number.
+    expect(within(entry).getByText("2 rated, left and centre, 1 unrated")).toBeInTheDocument();
+  });
+
+  it("names a blindspot on a single-sided comparable Story", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(
+        investorPayload({
+          comparableStories: [
+            {
+              id: "s2",
+              title: "Only the left covers this",
+              category: "business",
+              publisherCount: 2,
+              lastSeenAt: "2026-08-31T08:00:00.000Z",
+              coverageSpectrum: { left: 2, centre: 0, right: 0, unrated: 0, total: 2, blindspot: "left" },
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderWithProviders(<InvestorDashboard />);
+
+    const entry = await screen.findByRole("link", { name: "Only the left covers this" }).then((link) => link.closest("li")!);
+    expect(within(entry).getByText(/^2 rated, left\./)).toBeInTheDocument();
+    expect(within(entry).getByText(/Blindspot: effectively nothing from the right/)).toBeInTheDocument();
+  });
+
+  it("explains why no Story is ready to analyse rather than showing a vague empty list", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(investorPayload()));
+
+    renderWithProviders(<InvestorDashboard />);
+
+    expect(await screen.findByText(/independent reporting from two or more Publishers/)).toBeInTheDocument();
+    expect(screen.getByText(/wire-copy collapse/)).toBeInTheDocument();
   });
 });
 

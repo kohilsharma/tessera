@@ -5,35 +5,11 @@ import type { ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { getMe, type UserRole } from "@/api/client";
-import { DashboardOnward, DashboardPage, DashboardRegister } from "@/components/dashboardArchetype";
-import { NoticeState } from "@/components/uiStates";
 import AdminDashboard from "../AdminDashboard";
 import DashboardError from "../DashboardError";
 import DashboardShell from "../DashboardShell";
+import InvestorDashboard from "../InvestorDashboard";
 import StudentDashboard from "../StudentDashboard";
-
-// The Investor dashboard (watchlist, sectors, comparable Stories) and its endpoint belong to S01-16 (#135); the role
-// keeps its dashboard route and chrome until then.
-function InvestorDashboard() {
-  return (
-    <DashboardPage
-      role="investor"
-      folio="Investor dashboard"
-      title="Watchlist"
-      dek="What you follow and what is ready to read comparatively. Counts are live, not forecasts."
-    >
-      <DashboardRegister heading="Watchlist" folio="not on the new stack yet">
-        <NoticeState>The Investor dashboard arrives with S01-16 (#135).</NoticeState>
-      </DashboardRegister>
-      <DashboardOnward
-        links={[
-          { to: "/stories", label: "Browse Stories" },
-          { to: "/search", label: "Search the corpus" },
-        ]}
-      />
-    </DashboardPage>
-  );
-}
 
 // One map instead of one route per role: adding a role is an entry here, not an edit elsewhere.
 const DASHBOARDS: Record<UserRole, ComponentType> = {

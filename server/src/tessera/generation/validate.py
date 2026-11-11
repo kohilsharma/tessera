@@ -85,7 +85,7 @@ ISSUE_GUIDANCE = {
 _BRACKET_EDGES = re.compile(r"^\[|\]\Z")
 
 
-def _normalise_citation(value: str) -> str:
+def normalise_citation(value: str) -> str:
     """`a1`, ` A1 ` and `[A1]` are all the model naming A1: refusing to fail a run over the syntax of an unambiguous reference."""
     return _BRACKET_EDGES.sub("", value.strip(JS_WHITESPACE)).strip(JS_WHITESPACE).upper()
 
@@ -169,8 +169,8 @@ def validate_analysis(
             ):
                 drop("omission_language" if not full_permitted_text and has_omission_language(text) else "unsupported_contradiction")
                 continue
-            supported = [i for i in _unique([_normalise_citation(i) for i in supports]) if i != ""]
-            contradicted = [i for i in _unique([_normalise_citation(i) for i in contradicts]) if i != ""]
+            supported = [i for i in _unique([normalise_citation(i) for i in supports]) if i != ""]
+            contradicted = [i for i in _unique([normalise_citation(i) for i in contradicts]) if i != ""]
             if not supported or not contradicted or any(i in contradicted for i in supported):
                 drop("unsupported_contradiction")
                 continue
@@ -178,7 +178,7 @@ def validate_analysis(
         else:
             if not isinstance(citations, list) or any(not isinstance(i, str) for i in citations):
                 return structural("A claim's citations are not a list of evidence ids", claim_index)
-            parsed_citations = [ParsedCitation(i, "supports") for i in _unique([_normalise_citation(i) for i in citations]) if i != ""]
+            parsed_citations = [ParsedCitation(i, "supports") for i in _unique([normalise_citation(i) for i in citations]) if i != ""]
 
         if not parsed_citations:
             drop("claim_without_citation")

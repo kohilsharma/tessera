@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
+import { LockKey } from "@phosphor-icons/react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { PUBLISHER_LEANINGS, type CoverageSpectrum, type LeaningRating, type LeaningSource } from "@/api/client";
 import styles from "./primitives.module.css";
 
 // Ported from frontend/src/components/primitives.tsx (S01-08). Only what a ported page reads is here;
 // each page ticket brings the rest of the file across unchanged (S01-09: Leaning and CoverageSpectrum).
+export function RolePanel({ role, children }: { role: string; children: ReactNode }) {
+  return <section className={styles.rolePanel} aria-label={`${role} panel`}><p className={styles.rolePanelLabel}><LockKey aria-hidden="true" size={16} /> {role}</p>{children}</section>;
+}
+
 export function RefusedState({ role = "your role", children }: { role?: string; children?: ReactNode }) {
   return <section className={`${styles.state} ${styles.refused}`} role="alert" aria-label={`Restricted to ${role}`}><p className={styles.stateTitle}>This area is restricted to {role}.</p><p className={styles.stateCopy}>{children ?? "You do not have permission to view this content."}</p></section>;
 }
