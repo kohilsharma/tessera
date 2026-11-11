@@ -114,11 +114,12 @@ class TiingoMarketProvider:
             raise ValueError("MARKET_API_BASE must be an https endpoint")
         self.api_key = api_key
         self.api_base = api_base[:-1] if api_base.endswith("/") else api_base
-        self.client = client or httpx.Client(timeout=REQUEST_TIMEOUT_S)
+        self.client = client  # None: one request through httpx's own, so a provider built per cache miss holds no pool
 
     def _get(self, url: str, what: str) -> Any:
         # The token goes in a header rather than the query string, so it stays out of request logs and redirect targets.
-        res = self.client.get(url, headers={"Authorization": f"Token {self.api_key}"}, follow_redirects=False)
+        get = self.client.get if self.client else httpx.get
+        res = get(url, headers={"Authorization": f"Token {self.api_key}"}, follow_redirects=False, timeout=REQUEST_TIMEOUT_S)
         if not res.is_success:
             raise RuntimeError(f"tiingo {what} failed: {res.status_code}")
         return res.json()

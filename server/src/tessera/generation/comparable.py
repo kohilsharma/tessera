@@ -40,7 +40,7 @@ def _is_count(value: Any) -> bool:
 def _is_spectrum(value: Any) -> bool:
     return (
         isinstance(value, dict) and all(_is_count(value.get(key)) for key in ("left", "centre", "right", "unrated", "total"))
-        and (value.get("blindspot") is None or value.get("blindspot") in ("left", "centre", "right"))
+        and "blindspot" in value and (value["blindspot"] is None or value["blindspot"] in ("left", "centre", "right"))
     )
 
 

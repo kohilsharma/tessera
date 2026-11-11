@@ -35,7 +35,7 @@ def request_market_read(
     if story is None:
         raise ApiError(404, NOT_FOUND)
     state = request.app.state
-    outcome = generate_market_read(session, state.cache, state.settings, synthesis_for(request), str(story.id))
+    outcome = generate_market_read(session, state.cache, state.settings, lambda: synthesis_for(request), str(story.id))
     if "unavailable" in outcome:
         raise ApiError(422, UNAVAILABLE[outcome["unavailable"]])
     if "refused" in outcome:

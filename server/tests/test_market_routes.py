@@ -296,6 +296,10 @@ def test_a_cached_register_of_the_wrong_shape_is_a_miss(h, corpus):  # noqa: F81
                                                         "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 0, "total": 0, "blindspot": None}}]):
         cache.set("comparable-stories:v2", bad, 60)
         assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == []
+    no_key = {"id": "x", "title": "t", "category": "science", "publisherCount": 2, "lastSeenAt": "2026-01-01T00:00:00.000Z",
+              "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 2, "total": 2}}
+    cache.set("comparable-stories:v2", [no_key], 60)  # `blindspot` absent is not `null`: a miss
+    assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == []
     good = {"id": "x", "title": "t", "category": "science", "publisherCount": 2, "lastSeenAt": "2026-01-01",
             "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 2, "total": 2, "blindspot": None}}
     cache.set("comparable-stories:v2", [good], 60)
@@ -592,6 +596,16 @@ def test_a_missing_story_missing_market_data_and_missing_reporting_are_refused_w
     res = world.post()
     assert (res.status_code, res.json()) == (422, {"error": "This Story has no usable market data to read"})
     assert tuple(world.counts()) == (0, 0)
+
+
+def test_a_misconfigured_synthesis_host_does_not_hide_the_no_market_answer(world):
+    """The reference reads the provider identity only after the two "unavailable" answers."""
+    world.h.sql("UPDATE entities SET ticker = NULL WHERE ticker = 'NWD'")
+    state = world.h.client.app.state
+    state.synthesis, state.settings.synthesis_provider = None, "openai"
+    assert world.post().json() == {"error": "This Story has no usable market data to read"}
+    world.h.sql("UPDATE entities SET ticker = 'NWD' WHERE \"canonicalName\" = 'Northwind'")
+    assert world.post().status_code == 500  # with market data the same setting is a sanitized 500
 
 
 def test_the_market_read_has_the_generation_rate_limit(limit_two, h, corpus):  # noqa: F811

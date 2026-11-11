@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from tessera.lib.cache import Cache
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.market.indicators import relative_strength_index, simple_moving_average, volatility
-from tessera.market.provider import normalize_ticker  # noqa: F401  (search imports it from here)
 from tessera.market.service import daily_series_result, quote_result
 
 

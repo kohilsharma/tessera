@@ -7,6 +7,7 @@ render; none is a fault. A refusal is never cached: it must not become the store
 
 import hashlib
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -135,7 +136,7 @@ def _is_cached(value: Any, reporting: list[dict[str, Any]]) -> bool:
 
 
 def generate_market_read(
-    session: Session, cache: Cache, settings, synthesis: tuple[SynthesisProvider, SynthesisIdentity], story_id: str
+    session: Session, cache: Cache, settings, synthesis: Callable[[], tuple[SynthesisProvider, SynthesisIdentity]], story_id: str
 ) -> dict[str, Any]:
     """`{"unavailable": ...}`, `{"refused": code}` or the read. `story_id` is the Story's canonical (lowercase) id."""
     market = load_story_market(session, cache, settings, story_id)
@@ -163,7 +164,7 @@ def generate_market_read(
         }
         for panel in market["market"]
     ]
-    provider, identity = synthesis
+    provider, identity = synthesis()  # after the two "unavailable" answers, as the reference reads the identity
     content_hash = hash_input(story_id, reporting, markets, evidence_content_hash(selected), identity.provider, identity.model)
     key = f"market-read:v2:{content_hash}"
     cached = cache.get(key)

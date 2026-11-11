@@ -213,6 +213,14 @@ path = '''/api/v1/stories/00000000-0000-4000-8000-000000000000/market-read'''
 session = "investor"
 expect_status = 404
 
+# a Story whose accepted members resolve to no Ticker: refused before anything is frozen, so nothing is written
+[[case]]
+id = "market-read-no-market-data"
+method = "POST"
+path = '''/api/v1/stories/{sql:SELECT s.id FROM stories s WHERE NOT EXISTS (SELECT 1 FROM gkg_annotations g JOIN articles a ON a.id = g."articleId" JOIN entities e ON e.kind = $$organization$$ AND e."normalizedName" = btrim(regexp_replace(lower(g."surfaceName"), $$[^[:alnum:]]+$$, $$ $$, $$g$$)) AND e.ticker IS NOT NULL WHERE a."storyId" = s.id AND a."storyAssignmentStatus" = $$auto_accepted$$) ORDER BY s.id LIMIT 1}/market-read'''
+session = "investor"
+expect_status = 422
+
 # --- write cases: one fresh clone pair each ---
 
 # a Ticker with stray whitespace and case is stored normalized; the item's id and time are generated per database
@@ -223,7 +231,7 @@ path = '''/api/v1/watchlist'''
 session = "investor"
 expect_status = 201
 writes = true
-body = { kind = "ticker", value = " aapl " }
+body = { kind = "ticker", value = " zzzq " }
 tables = ["watchlist_items"]
 
 [[case.ignore]]
@@ -268,7 +276,7 @@ setup = [
   '''INSERT INTO watchlist_items (id, "ownerId", kind, value, "createdAt")
 SELECT v.id::uuid, (SELECT id FROM users WHERE role = $$investor$$ AND active ORDER BY "createdAt", id LIMIT 1), v.kind, v.value, v.created::timestamptz
   FROM (VALUES
-    ($$00000000-0000-4000-8000-0000000000e1$$, $$ticker$$, (SELECT e.ticker FROM entities e WHERE e.ticker IS NOT NULL ORDER BY e.ticker LIMIT 1), $$2090-01-01T00:00:00.000Z$$),
+    ($$00000000-0000-4000-8000-0000000000e1$$, $$ticker$$, COALESCE((SELECT e.ticker FROM gkg_annotations g JOIN articles a ON a.id = g."articleId" JOIN entities e ON e.kind = $$organization$$ AND e."normalizedName" = btrim(regexp_replace(lower(g."surfaceName"), $$[^[:alnum:]]+$$, $$ $$, $$g$$)) AND e.ticker IS NOT NULL WHERE a."storyAssignmentStatus" = $$auto_accepted$$ AND e.ticker NOT IN (SELECT w.value FROM watchlist_items w WHERE w.kind = $$ticker$$) ORDER BY e.ticker LIMIT 1), $$ZZZP$$), $$2090-01-01T00:00:00.000Z$$),
     ($$00000000-0000-4000-8000-0000000000e2$$, $$ticker$$, $$NOSTORY$$, $$2090-01-02T00:00:00.000Z$$),
     ($$00000000-0000-4000-8000-0000000000e3$$, $$sector$$, $$technology$$, $$2090-01-03T00:00:00.000Z$$),
     ($$00000000-0000-4000-8000-0000000000e4$$, $$sector$$, $$sports$$, $$2090-01-04T00:00:00.000Z$$)

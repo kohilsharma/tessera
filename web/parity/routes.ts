@@ -300,6 +300,7 @@ for (const route of ROUTES.filter((route) => route.name.startsWith("story-analys
 
 // S01-11: search, the search timeline and the Story timeline, once per role palette.
 const STORY_WITH_MOST_MEMBERS = `/stories/{sql:SELECT "storyId" FROM articles WHERE "storyAssignmentStatus" = 'auto_accepted' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`;
+const STORY_WITH_TICKER = `/stories/{sql:SELECT a."storyId" FROM gkg_annotations g JOIN articles a ON a.id = g."articleId" JOIN entities e ON e.kind = 'organization' AND e."normalizedName" = btrim(regexp_replace(lower(g."surfaceName"), '[^[:alnum:]]+', ' ', 'g')) AND e.ticker IS NOT NULL WHERE a."storyAssignmentStatus" = 'auto_accepted' ORDER BY a."storyId" LIMIT 1}`;
 const ROLE_PALETTES = [
   ["", "student", [["studio", "light"], ["studio", "dark"]]],
   ["-investor", "investor", [["terminal", "light"], ["terminal", "dark"]]],
@@ -334,11 +335,12 @@ ROUTES.push(
     isolate: true,
     session: "admin",
   },
-  // S01-16: the Investor dashboard whole, and the Story's market panel by region (Mock market, so the figures are fixed).
+  // S01-16: the Investor dashboard whole, and the market panel of a Story whose accepted members resolve to a Ticker, by
+  // region (Mock market, so the figures are fixed).
   { name: "dashboard-investor", path: "/dashboard/investor", palettes: ROLE_PALETTES[1][2], ready: ".dash-register .entry, .dash-register .state-empty", session: "investor" },
   {
     name: "story-market-investor",
-    path: STORY_WITH_MOST_MEMBERS,
+    path: STORY_WITH_TICKER,
     palettes: ROLE_PALETTES[1][2],
     ready: 'section[aria-label="Investor panel"]',
     region: 'section[aria-label="Investor panel"]',

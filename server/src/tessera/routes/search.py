@@ -20,7 +20,7 @@ from tessera.lib.hybrid_search import SearchFilters, embed_query_or_none, hybrid
 from tessera.lib.list_query import JS_WHITESPACE, joined, parse_list_query, single, to_envelope
 from tessera.lib.public_views import to_public_article
 from tessera.lib.routing import ExpressRoute
-from tessera.market.story_market import normalize_ticker
+from tessera.market.provider import normalize_ticker
 from tessera.routes.stories import STORY_CATEGORIES
 from tessera.timeline import build_timeline, to_lanes
 
