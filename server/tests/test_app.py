@@ -284,7 +284,7 @@ def test_auth_and_generation_share_the_reference_redis_bucket(make_app):
     ("path", "first_status"),
     [
         ("/api/v1/stories/not-a-uuid/analysis", 401),  # ported (S01-15): an anonymous caller is refused, after the limiter counts it
-        ("/api/v1/stories/not-a-uuid/market-read", 404),
+        ("/api/v1/stories/not-a-uuid/market-read", 401),  # ported (S01-16): refused as anonymous, after the limiter counts it
         ("/api/v1/flashcards", 404),
         ("/api/v1/flashcards/search", 404),
     ],

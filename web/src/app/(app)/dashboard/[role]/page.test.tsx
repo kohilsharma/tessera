@@ -44,12 +44,16 @@ describe("Role dashboard routing", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Your desk" })).toBeInTheDocument();
   });
 
-  it("holds the Investor dashboard's place until its own ticket", async () => {
-    vi.mocked(fetch).mockResolvedValue(me("investor"));
+  it("opens the Investor dashboard for an Investor", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes("/dashboard/investor")
+        ? jsonResponse({ role: "investor", watchlist: [], watchlistTotal: 0, sectors: [], comparableStories: [] })
+        : me("investor"),
+    );
 
     render("/dashboard/investor");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Watchlist" })).toBeInTheDocument();
-    expect(screen.getByText(/arrives with S01-16 \(#135\)/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Your watchlist" })).toBeInTheDocument();
   });
 });

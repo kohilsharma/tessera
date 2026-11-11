@@ -8,16 +8,19 @@ import {
   ApiError,
   GENERATION_LENSES,
   LENS_LABELS,
+  addToWatchlist,
   getMe,
   getStory,
   getStoryTimeline,
   getStoryAnalysis,
   requestStoryAnalysis,
+  requestStoryMarketRead,
   type GenerationFailureCode,
   type GenerationLens,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
+import { InvestorMarketPanel } from "@/components/marketPanel";
 import { ArticleEntry } from "@/components/indexArchetype";
 import { SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
@@ -43,8 +46,8 @@ const UNAVAILABLE: Record<GenerationFailureCode, string> = {
 // here. Two things the reference page also carries stay out until the ticket that ports their API:
 //   - the Analysis section's Save control (the Brief tickets). The section reads an existing analysis (S01-10, #129)
 //     and requests one (S01-15, #134).
-//   - the role panels: the Student desk (S01-17/S01-18), the Operator panel (S01-21) and the Investor
-//     market section (S01-16). `GET /stories/:id` already answers their fields.
+//   - the role panels: the Student desk (S01-17/S01-18) and the Operator panel (S01-21); the Investor market section
+//     is S01-16's and is here.
 // Each goes where its comment sits, so the page order stays the reference's.
 export default function StoryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -73,6 +76,8 @@ export default function StoryDetailPage() {
   });
   const produced =
     analysis.data && (!isAdmin || analysis.data.lens === adminLens) ? analysis.data : (existingAnalysis.data ?? undefined);
+  const marketRead = useMutation({ mutationFn: () => requestStoryMarketRead(id) });
+  const watchlist = useMutation({ mutationFn: (ticker: string) => addToWatchlist({ kind: "ticker", value: ticker }) });
   // Chapter 04 item 8: the in-story search. Client-side, because a Story's accepted membership is small by
   // construction — a round trip to narrow a list already on the page would spend a request to hold the same
   // rows back.
@@ -278,7 +283,27 @@ export default function StoryDetailPage() {
             ))}
         </RecordSection>
 
-        {/* Slot (S01-16): the Investor "Market intelligence" section. */}
+        {/* The market panel below the Analysis (item 8): it is a lens on the reporting, so the reporting's analysis is
+            read first. Chapter 06 owns the panel's contents. */}
+        {me.data?.role === "investor" && (
+          <RecordSection heading="Market intelligence">
+            <InvestorMarketPanel
+              markets={story.market}
+              status={story.marketStatus}
+              total={story.marketTotal}
+              onRetry={() => query.refetch()}
+              retrying={query.isFetching}
+              read={marketRead.data?.marketRead}
+              onGenerateRead={() => marketRead.mutate()}
+              generatingRead={marketRead.isPending}
+              readError={marketRead.error as Error | null}
+              onAddWatchlist={(ticker) => watchlist.mutate(ticker)}
+              addingWatchlist={watchlist.isPending}
+            />
+            {watchlist.isError && <ErrorState>Could not add this Ticker to your watchlist: {(watchlist.error as Error).message}</ErrorState>}
+            {watchlist.isSuccess && <p role="status">Ticker added to your watchlist.</p>}
+          </RecordSection>
+        )}
 
         {/* #64: the reporting ordered over time against the analytical events that happened to it. */}
         <RecordSection id="timeline" heading="Timeline">

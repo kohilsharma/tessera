@@ -334,6 +334,17 @@ ROUTES.push(
     isolate: true,
     session: "admin",
   },
+  // S01-16: the Investor dashboard whole, and the Story's market panel by region (Mock market, so the figures are fixed).
+  { name: "dashboard-investor", path: "/dashboard/investor", palettes: ROLE_PALETTES[1][2], ready: ".dash-register .entry, .dash-register .state-empty", session: "investor" },
+  {
+    name: "story-market-investor",
+    path: STORY_WITH_MOST_MEMBERS,
+    palettes: ROLE_PALETTES[1][2],
+    ready: 'section[aria-label="Investor panel"]',
+    region: 'section[aria-label="Investor panel"]',
+    isolate: true,
+    session: "investor",
+  },
   {
     name: "dashboard-admin-prompts",
     path: "/dashboard/admin",

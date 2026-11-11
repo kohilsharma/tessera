@@ -276,9 +276,38 @@ export type ArticleSummary = {
   publisher: { id: string; name: string; domain: string };
 };
 
+export type MarketPanel = {
+  entity: { id: string; canonicalName: string; ticker: string };
+  quote: {
+    ticker: string;
+    price: number;
+    change: number;
+    changePercent: number;
+    previousClose: number;
+    asOf: string;
+    source: "tiingo" | "mock";
+  };
+  indicators: { sma50: number | null; rsi14: number | null; volatility: number | null };
+  series: { date: string; close: number; adjClose: number }[];
+};
+
+export type MarketRead = {
+  read: string;
+  citations: string[];
+  contentHash: string;
+  provider: string;
+  model: string;
+  generatedAt: string;
+  evidenceSetId: string;
+  citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
+};
+
 // The slots S01-10 (analysis), S01-11 (timeline) and the role panels fill add their fields to this.
 export type StoryDetail = StorySummary & {
   articles: ArticleSummary[];
+  market?: MarketPanel[] | null;
+  marketStatus?: "ready" | "empty" | "unavailable";
+  marketTotal?: number;
 };
 
 export type ArticleDetail = {
@@ -665,7 +694,7 @@ export function getEdgeCitations(
   );
 }
 
-// --- Dashboards (S01-13). Ported unchanged from frontend/src/api/client.ts; the Investor dashboard is S01-16's. ---
+// --- Dashboards (S01-13). Ported unchanged from frontend/src/api/client.ts; the Investor dashboard and watchlist are S01-16's. ---
 
 // The study session's counts: a Student with no cards has a deck to make, and a Student with nothing due is finished for
 // today. `nextDueAt` is what lets the second of those say when. Study itself arrives with S01-18.
@@ -682,6 +711,41 @@ export type StudentDashboardData = {
   role: "student";
   studyCollections: { id: string; title: string; category: StoryCategory }[];
   flashcards: StudySummary;
+};
+
+export type Sector = { category: StoryCategory; storyCount: number; articleCount: number };
+// #56: a Story an Investor can read comparatively — two or more Publishers' accepted, citable reporting. No article
+// count: the members counted for eligibility are a subset of the accepted members `/stories` counts.
+export type ComparableStory = {
+  id: string;
+  title: string;
+  category: StoryCategory;
+  publisherCount: number;
+  lastSeenAt: string;
+  coverageSpectrum: CoverageSpectrum;
+};
+export type InvestorDashboardData = {
+  role: "investor";
+  watchlist: WatchlistDashboardItem[];
+  watchlistTotal: number;
+  sectors: Sector[];
+  comparableStories: ComparableStory[];
+};
+
+export type WatchlistItem = { id: string; kind: "sector" | "ticker"; value: string; createdAt: string };
+// What a Ticker row's `stats` carries (chapter 06 item 3).
+export type TickerStoryStats = { storyCount: number; lastUpdatedAt: string | null };
+export type WatchlistCoverage = {
+  storyCount: number;
+  articleCount: number;
+  analysedCount: number;
+  coverageSpectrum: CoverageSpectrum;
+};
+export type WatchlistDashboardItem = WatchlistItem & {
+  quote?: MarketPanel["quote"] | null;
+  quoteStatus?: "ready" | "empty" | "unavailable";
+  coverage?: WatchlistCoverage;
+  stats?: TickerStoryStats;
 };
 
 export type ConnectorKind = "gdelt_gkg" | "gdelt_doc" | "rss" | "readability";
@@ -829,6 +893,22 @@ export type AdminDashboardData = {
 
 export function getStudentDashboard(): Promise<StudentDashboardData> {
   return getJson("/api/v1/dashboard/student", "Could not load this dashboard");
+}
+
+export function getInvestorDashboard(): Promise<InvestorDashboardData> {
+  return getJson("/api/v1/dashboard/investor", "Could not load this dashboard");
+}
+
+export function addToWatchlist(input: { kind: "sector" | "ticker"; value: string }): Promise<WatchlistItem> {
+  return sendJson("POST", "/api/v1/watchlist", input, "Could not add this to your watchlist");
+}
+
+export function removeFromWatchlist(id: string): Promise<void> {
+  return sendJson("DELETE", `/api/v1/watchlist/${id}`, undefined, "Could not remove this from your watchlist");
+}
+
+export function requestStoryMarketRead(storyId: string): Promise<{ marketRead: MarketRead }> {
+  return sendJson("POST", `/api/v1/stories/${storyId}/market-read`, {}, "Could not generate this market read");
 }
 
 export function getAdminDashboard(): Promise<AdminDashboardData> {

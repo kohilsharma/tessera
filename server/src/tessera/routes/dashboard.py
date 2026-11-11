@@ -1,6 +1,6 @@
-"""`/api/v1/dashboard/student`, `/dashboard/admin` and `/admin/publishers`: port of `backend/src/routes/dashboard.ts`.
+"""`/api/v1/dashboard/student`, `/dashboard/investor`, `/dashboard/admin` and `/admin/publishers`: port of `backend/src/routes/dashboard.ts`.
 
-ADR-0004: each role's dashboard is its own endpoint with its own field set. The Investor dashboard is #135's.
+ADR-0004: each role's dashboard is its own endpoint with its own field set.
 Key order is the reference entities' property order, which is what Express serialized.
 """
 
@@ -22,14 +22,20 @@ from tessera.db.models import (
     Publisher,
     PromptTemplate,
     User,
+    WatchlistItem,
 )
 from tessera.db.session import get_session
+from tessera.generation.comparable import comparable_stories
 from tessera.lib.corpus_counts import USER_ROLES, load_corpus_counts
 from tessera.lib.encoding import JSONResponse
+from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.errors import ApiError
 from tessera.lib.list_query import JS_WHITESPACE, paginate, positive_int, single
 from tessera.lib.publisher_leaning import to_public_leaning
 from tessera.lib.routing import ExpressRoute
+from tessera.lib.story_membership import accepted_membership_sql
+from tessera.market.service import quotes_result
+from tessera.market.story_market import ticker_story_stats
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
@@ -40,6 +46,7 @@ RECENT_CLUSTERING_RUNS = 20
 RECENT_ENTITY_RESOLUTION_RUNS = 20
 PROMPT_TEMPLATE_LIMIT = 100
 PUBLISHERS_PAGE_SIZE = 20
+WATCHLIST_DASHBOARD_LIMIT = 50
 # `MIN_SURVIVING_CLAIMS` and `MAX_REQUESTED_CLAIMS` in `backend/src/generation/config.ts`; the generation port (#134) owns them.
 PROMPT_CLAIM_COUNT_RANGE = {"min": 2, "max": 8}
 
@@ -92,6 +99,79 @@ def student_dashboard(user: User = Depends(require_role("student")), session: Se
         "role": "student",
         "studyCollections": [{"id": b.id, "title": b.title, "category": b.category} for b in briefs],
         "flashcards": dict(summary),
+    })
+
+
+def watchlist_item(item: WatchlistItem) -> dict[str, Any]:
+    return {"id": item.id, "kind": item.kind, "value": item.value, "createdAt": item.createdAt}
+
+
+# The Investor surface is market context over the corpus (CONTEXT.md: Investor = "watchlist/sectors"): the Story categories rolled
+# up with live coverage counts, the Investor's own watchlist with the reporting behind each row, and the Stories an analysis can
+# be written about.
+@router.get("/dashboard/investor")
+def investor_dashboard(request: Request, user: User = Depends(require_role("investor")), session: Session = Depends(get_session)) -> JSONResponse:
+    state = request.app.state
+    # Accepted members only (#50): a rollup counting proposals would state coverage no Investor can reach.
+    sectors = session.execute(text(f"""
+        SELECT story."category" AS category, COUNT(DISTINCT story."id")::int AS "storyCount", COUNT(article."id")::int AS "articleCount"
+          FROM "stories" story
+          LEFT JOIN "articles" article ON article."storyId" = story."id" AND {accepted_membership_sql("article")}
+         GROUP BY story."category" ORDER BY story."category" ASC
+    """)).mappings().all()
+    sector_counts = {row["category"]: (row["storyCount"], row["articleCount"]) for row in sectors}
+
+    watchlist = session.scalars(
+        select(WatchlistItem).where(WatchlistItem.ownerId == user.id).order_by(WatchlistItem.createdAt, WatchlistItem.id).limit(WATCHLIST_DASHBOARD_LIMIT)
+    ).all()
+    watchlist_total = session.scalar(select(func.count()).select_from(WatchlistItem).where(WatchlistItem.ownerId == user.id))
+    tickers = [item.value for item in watchlist if item.kind == "ticker"]
+    ticker_quotes = quotes_result(state.cache, state.settings, tickers)
+    # How much reporting stands behind each tracked Ticker, through the same join as the Story market panel, so the numbers
+    # cannot disagree with the panel a row opens into.
+    ticker_stats = ticker_story_stats(session, tickers)
+
+    # The composition a tracked sector's reporting is read through: how many of its Stories carry a completed analysis, and the
+    # coverage spectrum over its accepted Articles, the same calculation /stories draws with.
+    tracked = [item.value for item in watchlist if item.kind == "sector"]
+    analysed: dict[str, int] = {}
+    leanings: dict[str, list[tuple[str | None, int]]] = {}
+    if tracked:
+        analysed = dict(session.execute(text("""
+            SELECT s."category", COUNT(DISTINCT gr."storyId")::int AS "analysedCount"
+              FROM "generation_runs" gr JOIN "stories" s ON s."id" = gr."storyId"
+             WHERE gr."status" = 'completed' AND s."category" = ANY(:tracked)
+             GROUP BY s."category"
+        """), {"tracked": tracked}).all())
+        for category, leaning, count in session.execute(text(f"""
+            SELECT s."category", p."leaning", COUNT(*)::int AS "articleCount"
+              FROM "articles" a
+              JOIN "stories" s ON s."id" = a."storyId"
+              JOIN "publishers" p ON p."id" = a."publisherId"
+             WHERE {accepted_membership_sql("a")} AND s."category" = ANY(:tracked)
+             GROUP BY s."category", p."leaning"
+        """), {"tracked": tracked}):
+            leanings.setdefault(category, []).append((leaning, count))
+
+    def row_for(item: WatchlistItem) -> dict[str, Any]:
+        if item.kind == "ticker":
+            status, value = ticker_quotes.get(item.value, ("empty", None))
+            return {
+                **watchlist_item(item), "quote": value, "quoteStatus": status,
+                "stats": ticker_stats.get(item.value, {"storyCount": 0, "lastUpdatedAt": None}),
+            }
+        story_count, article_count = sector_counts.get(item.value, (0, 0))
+        return {**watchlist_item(item), "coverage": {
+            "storyCount": story_count, "articleCount": article_count, "analysedCount": analysed.get(item.value, 0),
+            "coverageSpectrum": build_coverage_spectrum(leanings.get(item.value, [])),
+        }}
+
+    return JSONResponse({
+        "role": "investor",
+        "watchlistTotal": watchlist_total,
+        "watchlist": [row_for(item) for item in watchlist],
+        "sectors": [{"category": c, "storyCount": counts[0], "articleCount": counts[1]} for c, counts in sector_counts.items()],
+        "comparableStories": comparable_stories(session, state.cache, state.settings),
     })
 
 

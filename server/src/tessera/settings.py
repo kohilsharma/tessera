@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     synthesis_thinking: str = ""
     synthesis_max_tokens: int | float = DEFAULT_SYNTHESIS_MAX_TOKENS
     synthesis_timeout_ms: int | float = DEFAULT_SYNTHESIS_TIMEOUT_MS
+    # Market data (S01-16): the reference's MARKET_* names and selection (`createMarketProvider`). No key means the Mock, and a
+    # Mock price is labelled as one (ADR-0036). TTLs are read like `ttlFromEnv`: a finite positive number, floored, else the default.
+    market_provider: str = ""
+    market_api_key: str = ""
+    market_api_base: str = ""
+    market_quote_cache_ttl_seconds: str = ""
+    market_series_cache_ttl_seconds: str = ""
+    market_read_cache_ttl_seconds: str = ""
+    market_read_max_tokens: int | float = 2_000
+    comparable_stories_cache_ttl_seconds: str = ""
     clustering_recency_window_hours: int | float = 168
     graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
     graph_view_nodes: int = VIEW_NODE_CAP
@@ -78,7 +88,7 @@ class Settings(BaseSettings):
     def recency_window(cls, value):
         return recency_window_hours(str(value))
 
-    @field_validator("synthesis_max_tokens", "synthesis_timeout_ms", mode="before")
+    @field_validator("synthesis_max_tokens", "synthesis_timeout_ms", "market_read_max_tokens", mode="before")
     @classmethod
     def synthesis_budget(cls, value, info: ValidationInfo):
         # The reference does `Number(env ?? default)`, so an empty or malformed value would silently become 0 or NaN and make

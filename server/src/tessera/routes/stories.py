@@ -1,8 +1,7 @@
 """`/api/v1/stories` and `/stories/:id`: port of the list and detail handlers in `backend/src/routes/stories.ts`.
 
 Every read joins through accepted membership (`accepted_membership`), so a pending Story Assignment is in none
-of these responses. The timeline is S01-11's. The analysis panel (S01-10), market read and investor market panel
-(S01-16) are other tickets' handlers and fields.
+of these responses. The timeline is S01-11's. The analysis panel is S01-10's; the Investor market panel is S01-16's (`/stories/:id/market-read` is in `routes/market.py`).
 """
 
 import uuid
@@ -24,6 +23,7 @@ from tessera.lib.public_views import to_public_article, to_public_story
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
+from tessera.market.story_market import load_story_market
 from tessera.timeline import build_timeline, to_timeline_events
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
@@ -107,7 +107,7 @@ def list_stories(request: Request, _user: User = Depends(current_user), session:
 
 
 @router.get("/stories/{story_id}")
-def read_story(story_id: str, user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
+def read_story(story_id: str, request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
     if story is None:
         raise ApiError(404, NOT_FOUND)
@@ -122,7 +122,11 @@ def read_story(story_id: str, user: User = Depends(current_user), session: Sessi
     count, spectrum = spectra(session, [story.id])[story.id]
     body = {**to_public_story(story, count, spectrum), "articles": [to_public_article(a, p) for a, p in members]}
 
-    if user.role == "admin":
+    if user.role == "investor":
+        state = request.app.state
+        market = load_story_market(session, state.cache, state.settings, str(story.id))
+        body.update(market=market["market"], marketStatus=market["status"], marketTotal=market["total"])
+    elif user.role == "admin":
         run = session.get(ClusteringRun, story.clusteringRunId) if story.clusteringRunId else None
         latest = session.scalars(
             select(GenerationRun).where(GenerationRun.storyId == story.id, GenerationRun.status == "completed").order_by(GenerationRun.completedAt.desc()).limit(1)
