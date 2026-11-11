@@ -235,6 +235,15 @@ def test_the_audit_flags_a_tampered_hash_and_a_changed_text(corpus):
     assert report.sets_matched == 0 and len(report.problems) == 2  # the set, and the row whose mode did not move
 
 
+def test_a_row_without_a_mode_snapshot_whose_text_moved_is_not_recomputable_not_a_problem(corpus):
+    freeze_evidence_with(corpus, story_id("wire"), select_evidence(corpus, story_id("wire")))
+    corpus.execute(text('UPDATE evidence_set_articles SET "titleSnapshot" = NULL, "urlSnapshot" = NULL, "publishedAtSnapshot" = NULL, "analysisTextModeSnapshot" = NULL, "publisherIdSnapshot" = NULL, "publisherNameSnapshot" = NULL, "publisherDomainSnapshot" = NULL'))
+    corpus.execute(text("UPDATE articles SET \"analysisText\" = 'rewritten' WHERE id = :id"), {"id": fixture_id("a", "w1")})
+    corpus.commit()
+    report = verify_hashes(corpus)
+    assert (report.sets_not_recomputable, report.rows_not_recomputable, report.problems) == (1, 1, [])
+
+
 def test_both_audits_open_with_set_transaction_read_only_and_leave_nothing_behind(corpus):
     from sqlalchemy import event
 

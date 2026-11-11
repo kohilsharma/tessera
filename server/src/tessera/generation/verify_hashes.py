@@ -9,6 +9,8 @@ And, given the TS `selectEvidence` output for the same database, Python selectio
 The whole run is one `SET TRANSACTION READ ONLY` transaction, so a bug here cannot write.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -33,18 +35,24 @@ class HashReport:
     rows: int = 0
     rows_matched: int = 0
     rows_text_changed: int = 0  # the Article's text or mode moved since the freeze (ADR-0024); expected after enrichment
-    rows_not_recomputable: int = 0  # the Article has no text now
+    rows_not_recomputable: int = 0  # the Article has no text now, or the row has no mode snapshot
     problems: list[str] = field(default_factory=list)  # every mismatch that is not explained
 
 
-def verify_hashes(session: Session) -> HashReport:
+@contextmanager
+def _read_only(session: Session) -> Iterator[None]:
     session.execute(text("SET TRANSACTION READ ONLY"))
-    report = HashReport()
     try:
-        _verify_sets(session, report)
-        _verify_rows(session, report)
+        yield
     finally:
         session.rollback()
+
+
+def verify_hashes(session: Session) -> HashReport:
+    report = HashReport()
+    with _read_only(session):
+        _verify_sets(session, report)
+        _verify_rows(session, report)
     return report
 
 
@@ -91,7 +99,9 @@ def _verify_rows(session: Session, report: HashReport) -> None:
             report.rows_matched += 1
             if excerpt_of(current_text) != stored_excerpt:
                 report.problems.append(f"{where}: text unchanged but excerpt differs")
-        elif snapshot_mode is not None and current_mode != snapshot_mode:
+        elif snapshot_mode is None:
+            report.rows_not_recomputable += 1  # frozen before snapshots existed: drift cannot be told from a port bug
+        elif current_mode != snapshot_mode:
             report.rows_text_changed += 1
         else:
             # Same mode, different hash: either the text changed within a rung or the port is wrong. Never silent.
@@ -113,9 +123,8 @@ def selection_json(rows: list[SelectedEvidence]) -> dict[str, Any]:
 
 def compare_selection(session: Session, ts_selection: dict[str, Any]) -> tuple[int, list[str]]:
     """`ts_selection` maps storyId to `{rows, contentHash}` as `tests/ts/select_evidence_dump.ts` prints it."""
-    session.execute(text("SET TRANSACTION READ ONLY"))
     problems: list[str] = []
-    try:
+    with _read_only(session):
         for story_id, expected in ts_selection.items():
             mine = select_evidence(session, story_id)
             got = selection_json(mine)
@@ -123,6 +132,4 @@ def compare_selection(session: Session, ts_selection: dict[str, Any]) -> tuple[i
                 problems.append(f"story {story_id}: TS {[r['articleId'][:8] + r['evidenceId'] for r in expected['rows']]} "
                                 f"hash {expected['contentHash'][:12]}, Python {[r['articleId'][:8] + r['evidenceId'] for r in got['rows']]} "
                                 f"hash {got['contentHash'][:12]}")
-    finally:
-        session.rollback()
     return len(ts_selection), problems

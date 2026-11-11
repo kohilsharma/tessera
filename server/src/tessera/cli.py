@@ -5,13 +5,12 @@ import json
 import sys
 
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from tessera.app import build_identity
 from tessera.auth.accounts import import_users, reconcile_identities
 from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
-from sqlalchemy.orm import Session
-
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
 from tessera.generation.verify_hashes import compare_selection, verify_hashes
@@ -31,7 +30,7 @@ def verify_evidence(ts_selection: str | None) -> int:
         report = verify_hashes(session)
         print(f"evidence sets: {report.sets} checked, {report.sets_matched} matched, {report.sets_not_recomputable} not recomputable (null snapshot)")
         print(f"frozen rows: {report.rows} checked, {report.rows_matched} content hashes and excerpts matched, "
-              f"{report.rows_text_changed} text mode moved since the freeze, {report.rows_not_recomputable} without text")
+              f"{report.rows_text_changed} text mode moved since the freeze, {report.rows_not_recomputable} not recomputable (no text, or null snapshot)")
         problems = list(report.problems)
         if ts_selection:
             with open(ts_selection, encoding="utf-8") as handle:

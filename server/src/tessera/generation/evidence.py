@@ -269,12 +269,12 @@ def frozen_evidence_changed(session: Session, story_id: str, frozen: list[Select
     rows = session.execute(text(f"""
         SELECT "id", "analysisText", ("storyId" = :story_id AND {accepted_membership_sql('"articles"')}) AS member
           FROM "articles" WHERE "id" = ANY(CAST(:ids AS uuid[])) ORDER BY "id" FOR UPDATE
-    """), {"ids": [row.article_id for row in frozen], "story_id": story_id}).all()
-    held: dict[str, Any] = {str(r[0]): r for r in rows}
+    """), {"ids": [row.article_id for row in frozen], "story_id": story_id}).mappings().all()
+    held: dict[str, Any] = {str(r["id"]): r for r in rows}
     for row in frozen:
         current = held.get(row.article_id)
-        if current is None or not current[2]:
+        if current is None or not current["member"]:
             return True
-        if current[1] is None or content_hash_of(current[1]) != row.article_content_hash:
+        if current["analysisText"] is None or content_hash_of(current["analysisText"]) != row.article_content_hash:
             return True
     return False
