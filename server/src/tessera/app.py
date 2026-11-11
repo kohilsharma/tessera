@@ -25,7 +25,7 @@ from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import admin_users, articles, auth, dashboard, generation, graph, health, publishers, search, stories
+from tessera.routes import admin_users, articles, auth, dashboard, generation, graph, health, prompts, publishers, search, stories
 from tessera.settings import Settings
 
 
@@ -66,6 +66,7 @@ def create_app(
     app.state.engine = engine
     app.state.settings = settings
     app.state.embedder = embedder
+    app.state.synthesis = None  # built on first use by `routes.generation.synthesis_for`; tests may set it
     app.state.cache = Cache(cache_redis)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk
@@ -83,6 +84,7 @@ def create_app(
     app.include_router(articles.router)
     app.include_router(publishers.router)
     app.include_router(generation.router)
+    app.include_router(prompts.router)
     app.include_router(search.router)
     app.include_router(graph.router)
     app.include_router(dashboard.router)

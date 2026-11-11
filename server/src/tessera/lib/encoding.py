@@ -40,9 +40,23 @@ def has_lone_surrogate(value: str) -> bool:
     return _LONE_SURROGATE.search(value) is not None
 
 
+def without_lone_surrogates(value: str) -> str:
+    """What reaches Postgres from Node: each lone surrogate becomes U+FFFD (Python's driver would refuse to encode it)."""
+    return _LONE_SURROGATE.sub("\ufffd", value)
+
+
 def utf8(value: str) -> bytes:
     """What Node's `hash.update(string)` hashes: UTF-8, with each lone surrogate as U+FFFD."""
-    return _LONE_SURROGATE.sub("\ufffd", value).encode("utf-8")
+    return without_lone_surrogates(value).encode("utf-8")
+
+
+def utf16_len(value: str) -> int:
+    return len(value.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def utf16_prefix(value: str, units: int) -> str:
+    """`value.slice(0, units)`: may end in the first half of a surrogate pair, as in JS."""
+    return value.encode("utf-16-le", "surrogatepass")[: units * 2].decode("utf-16-le", "surrogatepass")
 
 
 def js_number(value: float) -> str:

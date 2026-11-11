@@ -16,3 +16,5 @@ def recency_window_hours(raw: str) -> int | float:
     if not math.isfinite(value) or value < 1 or value > 24 * 365:
         raise ValueError(f'CLUSTERING_RECENCY_WINDOW_HOURS must be a number between 1 and {24 * 365}, got "{raw}"')
     return int(value) if value.is_integer() else value
+
+STORY_NAME_MAX_LENGTH = 120  # UTF-16 code units, as `backend/src/clustering/config.ts` counts them

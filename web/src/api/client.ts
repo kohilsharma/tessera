@@ -405,6 +405,13 @@ export type Analysis = {
 // analysis without that flag.
 export type StoryAnalysis = Analysis & { reused: boolean };
 
+// Synchronous: one request selects and freezes the evidence, calls the model, validates the citations and answers with the
+// finished run. `lens` is only for an Admin, who belongs to neither reading audience and so has to name one; the backend
+// refuses a Lens from a Student or an Investor, whose own role decides it (ADR-0027).
+export function requestStoryAnalysis(storyId: string, lens?: GenerationLens): Promise<StoryAnalysis> {
+  return sendJson("POST", `/api/v1/stories/${storyId}/analysis`, lens ? { lens } : {}, "Could not analyse this Story");
+}
+
 // `lens` is sent only by an Admin: a reader's Lens is their role's, and naming one is refused (ADR-0027).
 export async function getStoryAnalysis(storyId: string, lens?: GenerationLens): Promise<StoryAnalysis | null> {
   const data = await getJson<Analysis | null>(
@@ -772,6 +779,16 @@ export type PromptTemplateSummary = {
   // How many GenerationRuns reference this version — the number that says what tuning reaches.
   generationRunCount?: number;
 };
+
+// #57: create, then activate. Creating one changes nothing about what is generated; the current prompt version is part of
+// the reuse key. Activation is the only mutation: a version is superseded by making another current, never switched off.
+export function createPromptTemplate(input: { version: string; params: PromptParams }): Promise<PromptTemplateSummary> {
+  return sendJson("POST", "/api/v1/prompt-templates", input, "Could not create this prompt version");
+}
+
+export function setPromptTemplateCurrent(id: string): Promise<PromptTemplateSummary> {
+  return sendJson("PATCH", `/api/v1/prompt-templates/${id}`, { isCurrent: true }, "Could not make this prompt version current");
+}
 
 export type PublisherPage = {
   page: number;

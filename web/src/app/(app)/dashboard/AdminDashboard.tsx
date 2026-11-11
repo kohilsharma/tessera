@@ -2,7 +2,7 @@
 
 // Ported from frontend/src/pages/AdminDashboard.tsx (S01-13). The Accounts and Corpus counts registers and the Publisher
 // register are the reference's, unchanged. Every other register needs routes that are not on FastAPI yet (connector and
-// run commands, the clustering and Entity review queues, prompt versions), so it keeps its place and heading and says
+// run commands, the clustering and Entity review queues), so it keeps its place and heading and says
 // which ticket brings it. The payload still carries their data: GET /dashboard/admin is ported whole.
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import {
 } from "@/components/dashboardArchetype";
 import { EntryList, NoticeState } from "@/components/uiStates";
 import DashboardShell from "./DashboardShell";
+import PromptVersionsRegister from "./PromptVersionsRegister";
 import PublisherRegister from "./PublisherRegister";
 
 // Chapter 07 item 8: the corpus as counts, in the console's own register vocabulary — plates for standing totals, rows
@@ -138,7 +139,7 @@ export default function AdminDashboard() {
           <PlaceholderRegister heading="Clustering review" ticket="S01-21 (#140)" />
           <PlaceholderRegister heading="Entity merge review" ticket="S01-22 (#141)" />
           <PlaceholderRegister heading="Story merge" ticket="S01-21 (#140)" />
-          <PlaceholderRegister heading="Prompt versions" ticket="S01-15 (#134)" />
+          <PromptVersionsRegister templates={data.promptTemplates} claimCountRange={data.promptClaimCountRange} />
 
           <PublisherRegister />
 

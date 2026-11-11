@@ -281,18 +281,18 @@ def test_auth_and_generation_share_the_reference_redis_bucket(make_app):
 
 
 @pytest.mark.parametrize(
-    "path",
+    ("path", "first_status"),
     [
-        "/api/v1/stories/not-a-uuid/analysis",
-        "/api/v1/stories/not-a-uuid/market-read",
-        "/api/v1/flashcards",
-        "/api/v1/flashcards/search",
+        ("/api/v1/stories/not-a-uuid/analysis", 401),  # ported (S01-15): an anonymous caller is refused, after the limiter counts it
+        ("/api/v1/stories/not-a-uuid/market-read", 404),
+        ("/api/v1/flashcards", 404),
+        ("/api/v1/flashcards/search", 404),
     ],
 )
-def test_expensive_generation_routes_are_limited(make_app, path):
+def test_expensive_generation_routes_are_limited(make_app, path, first_status):
     client = make_app(generation_rate_limit_max=1)
 
-    assert client.post(path, json={}).status_code == 404
+    assert client.post(path, json={}).status_code == first_status
     assert client.post(path, json={}).status_code == 429
 
 

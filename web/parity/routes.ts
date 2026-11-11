@@ -334,4 +334,13 @@ ROUTES.push(
     isolate: true,
     session: "admin",
   },
+  {
+    name: "dashboard-admin-prompts",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Prompt versions")} .entry`,
+    region: adminRegister("Prompt versions"),
+    isolate: true,
+    session: "admin",
+  },
 );

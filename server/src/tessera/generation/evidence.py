@@ -30,15 +30,14 @@ from tessera.generation.config import (
     NEAR_DUPLICATE_SIMILARITY,
 )
 from tessera.lib.corpus_counts import ANALYSIS_TEXT_MODES
-from tessera.lib.encoding import dumps, has_lone_surrogate, utf8
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.lib.encoding import dumps, has_lone_surrogate, utf8, utf16_len, utf16_prefix
+from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.story_membership import accepted_centroid_sql, accepted_membership_sql
 
 # `manual_fixture` has no rung on the enrichment ladder (ADR-0024); for an EvidenceSet it counts as full text (ADR-0027).
 EVIDENCE_TEXT_MODE_RANK = {"metadata_only": 0, "feed_excerpt": 1, "api_content": 2, "licensed_full_text": 3, "manual_fixture": 3}
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
-_WHITESPACE_RUN = re.compile(f"[{re.escape(JS_WHITESPACE)}]+")
 # Postgres `[:space:]`, passed as a bind so SQLAlchemy does not read `:space` in the regex as a parameter.
 _NON_SPACE = "[^[:space:]]"
 
@@ -74,15 +73,6 @@ def epoch_ms(moment: datetime) -> int:
     return (truncate_ms(moment) - _EPOCH) // timedelta(milliseconds=1)
 
 
-def utf16_len(value: str) -> int:
-    return len(value.encode("utf-16-le", "surrogatepass")) // 2
-
-
-def utf16_prefix(value: str, units: int) -> str:
-    """`value.slice(0, units)`: may end in the first half of a surrogate pair, as in JS."""
-    return value.encode("utf-16-le", "surrogatepass")[: units * 2].decode("utf-16-le", "surrogatepass")
-
-
 def content_hash_of(analysis_text: str) -> str:
     return hashlib.sha256(utf8(analysis_text)).hexdigest()
 
@@ -104,7 +94,7 @@ def without_citation_brackets(value: str) -> str:
 
 
 def excerpt_of(analysis_text: str) -> str:
-    collapsed = without_citation_brackets(_WHITESPACE_RUN.sub(" ", analysis_text).strip(JS_WHITESPACE))
+    collapsed = without_citation_brackets(JS_WS_RUN.sub(" ", analysis_text).strip(JS_WHITESPACE))
     if utf16_len(collapsed) <= EXCERPT_CHARS:
         return collapsed
     cut = utf16_prefix(collapsed, EXCERPT_CHARS)
