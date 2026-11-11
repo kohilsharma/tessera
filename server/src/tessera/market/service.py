@@ -10,7 +10,8 @@ import logging
 from typing import Any
 
 from tessera.lib.cache import Cache, ttl_from_env
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.lib.encoding import is_number
+from tessera.lib.list_query import js_trim
 from tessera.market.provider import DailyBar, MarketProvider, MockMarketProvider, Quote, TiingoMarketProvider, normalize_ticker
 
 DEFAULT_TTL_SECONDS = 60
@@ -23,13 +24,9 @@ EMPTY: Result = ("empty", None)
 UNAVAILABLE: Result = ("unavailable", None)
 
 
-def _trim(value: str) -> str:
-    return value.strip(JS_WHITESPACE)
-
-
 def create_market_provider(settings) -> MarketProvider:
-    api_key = _trim(settings.market_api_key)
-    explicit = _trim(settings.market_provider).lower()
+    api_key = js_trim(settings.market_api_key)
+    explicit = js_trim(settings.market_provider).lower()
     if explicit and explicit not in ("mock", "tiingo"):
         raise ValueError(f'MARKET_PROVIDER must be mock or tiingo; got "{explicit}"')
     if (explicit or ("tiingo" if api_key else "mock")) == "mock":
@@ -39,13 +36,9 @@ def create_market_provider(settings) -> MarketProvider:
         return MockMarketProvider()
     if not api_key:
         raise ValueError("MARKET_PROVIDER=tiingo needs MARKET_API_KEY")
-    if not _trim(settings.market_api_base):
+    if not js_trim(settings.market_api_base):
         raise ValueError("MARKET_API_BASE is required for the selected market provider")
-    return TiingoMarketProvider(api_key, _trim(settings.market_api_base))
-
-
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return TiingoMarketProvider(api_key, js_trim(settings.market_api_base))
 
 
 def _is_cached_quote(value: Any) -> bool:
@@ -53,7 +46,7 @@ def _is_cached_quote(value: Any) -> bool:
     if not isinstance(value, dict) or "quote" not in value:
         return False
     quote = value["quote"]
-    return quote is None or (isinstance(quote, dict) and _is_number(quote.get("price")))
+    return quote is None or (isinstance(quote, dict) and is_number(quote.get("price")))
 
 
 def _quote_result(cached: dict) -> Result:

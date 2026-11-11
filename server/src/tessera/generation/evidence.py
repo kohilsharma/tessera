@@ -39,7 +39,7 @@ EVIDENCE_TEXT_MODE_RANK = {"metadata_only": 0, "feed_excerpt": 1, "api_content":
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # Postgres `[:space:]`, passed as a bind so SQLAlchemy does not read `:space` in the regex as a parameter.
-_NON_SPACE = "[^[:space:]]"
+NON_SPACE = "[^[:space:]]"
 
 
 @dataclass
@@ -135,7 +135,7 @@ def ranked_candidates(session: Session, story_id: str) -> list[SelectedEvidence]
            AND a."analysisText" ~ :non_space
            AND a."embedding" IS NOT NULL
          ORDER BY distance ASC, a."publishedAt" ASC, a."id" ASC
-    """), {"story_id": story_id, "non_space": _NON_SPACE}).mappings().all()
+    """), {"story_id": story_id, "non_space": NON_SPACE}).mappings().all()
     return [
         SelectedEvidence(
             evidence_id="", article_id=str(r["articleId"]), article_content_hash="", title=r["title"], url=r["url"],

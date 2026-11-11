@@ -21,6 +21,11 @@ from tessera.lib.errors import ApiError
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
 JS_WHITESPACE = "\t\n\v\f\r                  　﻿"
+
+
+def js_trim(value: str) -> str:
+    """`String.prototype.trim`."""
+    return value.strip(JS_WHITESPACE)
 JS_WS = f"[{re.escape(JS_WHITESPACE)}]"  # one JavaScript whitespace character, for patterns
 JS_WS_RUN = re.compile(JS_WS + "+")
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)  # use with fullmatch: `$` would accept a trailing newline

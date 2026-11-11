@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from tessera.lib.encoding import iso_ms
+from tessera.lib.encoding import is_number, iso_ms, js_round
 from tessera.lib.list_query import JS_WHITESPACE, parse_date
 
 # A Ticker is checked before it becomes a URL query or a cache key, since it arrives from an `Entity` row an Admin edits.
@@ -37,12 +37,6 @@ class MarketProvider(Protocol):
 
     def quotes(self, tickers: list[str]) -> list[Quote | None]: ...
     def daily_series(self, ticker: str) -> list[DailyBar]: ...
-
-
-def js_round(value: float) -> int:
-    """`Math.round`: halves go up (Python's `round` goes to even)."""
-    floor = math.floor(value)
-    return floor + 1 if value - floor >= 0.5 else floor
 
 
 def _round2(value: float) -> float:
@@ -89,10 +83,6 @@ class MockMarketProvider:
         return bars
 
 
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
 def _encode_uri_component(value: str) -> str:
     return url_quote(value, safe="-_.!~*'()")
 
@@ -134,10 +124,10 @@ class TiingoMarketProvider:
             if row is None and len(tickers) == 1 and len(quote_rows) == 1:
                 row = quote_rows[0]
             price = None if row is None else (row["tngoLast"] if row.get("tngoLast") is not None else row.get("last"))
-            if row is None or not _is_number(price) or not math.isfinite(price) or price <= 0:
+            if row is None or not is_number(price) or not math.isfinite(price) or price <= 0:
                 result.append(None)
                 continue
-            previous_close = row["prevClose"] if _is_number(row.get("prevClose")) else 0
+            previous_close = row["prevClose"] if is_number(row.get("prevClose")) else 0
             # Tiingo reports no change field, so it is subtracted here from *their* previous close, which already accounts
             # for splits and dividends. A close we had stored ourselves would not.
             change = price - previous_close if previous_close > 0 else 0
@@ -160,7 +150,7 @@ class TiingoMarketProvider:
             if not isinstance(row, dict) or not isinstance(row.get("date"), str):
                 continue
             close, adj = row.get("close"), row.get("adjClose")
-            if not (_is_number(close) and _is_number(adj) and math.isfinite(close) and math.isfinite(adj)):
+            if not (is_number(close) and is_number(adj) and math.isfinite(close) and math.isfinite(adj)):
                 continue
             bars.append({"date": _iso(row["date"]), "close": close, "adjClose": adj})
         return bars

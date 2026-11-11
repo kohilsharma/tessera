@@ -7,7 +7,7 @@ silent fallback when a real provider is down (ADR-0033): it is chosen only when 
 
 from dataclasses import dataclass
 
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.lib.list_query import js_trim
 from tessera.synthesis.base import SynthesisProvider, SynthesisRequest
 from tessera.synthesis.mock import MockSynthesisProvider
 from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider, url_origin
@@ -24,23 +24,19 @@ class SynthesisIdentity:
     model: str
 
 
-def _trim(value: str) -> str:
-    return value.strip(JS_WHITESPACE)
-
-
 def _required(name: str, value: str) -> str:
-    if not _trim(value):
+    if not js_trim(value):
         raise ValueError(f"{name} is required for the selected synthesis provider")
-    return _trim(value)
+    return js_trim(value)
 
 
 def _choice(settings) -> str:
-    explicit = _trim(settings.synthesis_provider).lower()
+    explicit = js_trim(settings.synthesis_provider).lower()
     if explicit in ("mock", "openai"):
         return explicit
     if explicit:
         raise ValueError(f'SYNTHESIS_PROVIDER must be mock or openai; got "{explicit}"')
-    return "openai" if _trim(settings.synthesis_api_key) else "mock"
+    return "openai" if js_trim(settings.synthesis_api_key) else "mock"
 
 
 def synthesis_provider_identity(settings) -> SynthesisIdentity:
@@ -52,12 +48,12 @@ def synthesis_provider_identity(settings) -> SynthesisIdentity:
 def create_synthesis_provider(settings) -> SynthesisProvider:
     if _choice(settings) == "mock":
         return MockSynthesisProvider()
-    if not _trim(settings.synthesis_api_key):
+    if not js_trim(settings.synthesis_api_key):
         raise ValueError("SYNTHESIS_PROVIDER=openai needs SYNTHESIS_API_KEY")
     return OpenAICompatibleSynthesisProvider(
-        _trim(settings.synthesis_api_key),
+        js_trim(settings.synthesis_api_key),
         _required("SYNTHESIS_MODEL", settings.synthesis_model),
         _required("SYNTHESIS_API_BASE", settings.synthesis_api_base),
         _required("SYNTHESIS_ALLOWED_ORIGIN", settings.synthesis_allowed_origin),
-        _trim(settings.synthesis_thinking) == "disabled",
+        js_trim(settings.synthesis_thinking) == "disabled",
     )

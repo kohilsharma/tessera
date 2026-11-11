@@ -14,9 +14,10 @@ import httpx
 import pytest
 
 from tessera.lib.cache import Cache
-from tessera.market.indicators import js_log, relative_strength_index, simple_moving_average, volatility
-from tessera.market.market_read import to_fixed2, to_precision2, validate_market_read
-from tessera.market.provider import MockMarketProvider, TiingoMarketProvider, js_round, normalize_ticker
+from tessera.lib.encoding import js_log, js_round, to_fixed2, to_precision2
+from tessera.market.indicators import relative_strength_index, simple_moving_average, volatility
+from tessera.market.market_read import validate_market_read
+from tessera.market.provider import MockMarketProvider, TiingoMarketProvider, normalize_ticker
 from tessera.market.service import create_market_provider, daily_series_result, quote_result, quotes_result
 
 TS = json.loads((Path(__file__).parent / "fixtures" / "ts_market.json").read_text())

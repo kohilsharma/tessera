@@ -16,10 +16,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from tessera.generation.config import MIN_DISTINCT_PUBLISHERS
-from tessera.generation.evidence import _NON_SPACE, distinct_publisher_count, epoch_ms, select_evidence
+from tessera.generation.evidence import NON_SPACE, distinct_publisher_count, epoch_ms, select_evidence
 from tessera.lib.cache import Cache, ttl_from_env
 from tessera.lib.coverage_spectrum import build_coverage_spectrum
-from tessera.lib.encoding import iso_ms
+from tessera.lib.encoding import is_number, iso_ms
 from tessera.lib.list_query import parse_date
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.routes.stories import STORY_CATEGORIES
@@ -33,13 +33,9 @@ def invalidate_comparable_stories_cache(cache: Cache) -> None:
     cache.delete(COMPARABLE_STORIES_CACHE_KEY)
 
 
-def _is_count(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
 def _is_spectrum(value: Any) -> bool:
     return (
-        isinstance(value, dict) and all(_is_count(value.get(key)) for key in ("left", "centre", "right", "unrated", "total"))
+        isinstance(value, dict) and all(is_number(value.get(key)) for key in ("left", "centre", "right", "unrated", "total"))
         and "blindspot" in value and (value["blindspot"] is None or value["blindspot"] in ("left", "centre", "right"))
     )
 
@@ -56,7 +52,7 @@ def _decode(value: Any) -> list[dict[str, Any]] | None:
         count = row.get("publisherCount")
         if (
             not isinstance(row.get("id"), str) or not isinstance(row.get("title"), str) or row.get("category") not in STORY_CATEGORIES
-            or not _is_count(count) or count != int(count) or count < 0 or not _is_spectrum(row.get("coverageSpectrum")) or last_seen is None
+            or not is_number(count) or count != int(count) or count < 0 or not _is_spectrum(row.get("coverageSpectrum")) or last_seen is None
         ):
             return None
         decoded.append({
@@ -85,7 +81,7 @@ def comparable_stories(session: Session, cache: Cache, settings) -> list[dict[st
            AND a."analysisText" ~ :non_space AND a."embedding" IS NOT NULL
          GROUP BY s."id"
         HAVING COUNT(DISTINCT a."publisherId") >= :minimum
-    """), {"non_space": _NON_SPACE, "minimum": MIN_DISTINCT_PUBLISHERS}).mappings().all()
+    """), {"non_space": NON_SPACE, "minimum": MIN_DISTINCT_PUBLISHERS}).mappings().all()
 
     # One row per distinct eligible Publisher per candidate: two unrated outlets leaning the same way are still two.
     leaning_rows = session.execute(text(f"""
@@ -94,7 +90,7 @@ def comparable_stories(session: Session, cache: Cache, settings) -> list[dict[st
           JOIN "publishers" p ON p."id" = a."publisherId"
          WHERE a."storyId" = ANY(CAST(:ids AS uuid[])) AND {accepted_membership_sql("a")}
            AND a."analysisText" ~ :non_space AND a."embedding" IS NOT NULL
-    """), {"ids": [str(c["id"]) for c in candidates], "non_space": _NON_SPACE}).mappings().all() if candidates else []
+    """), {"ids": [str(c["id"]) for c in candidates], "non_space": NON_SPACE}).mappings().all() if candidates else []
     spectrum = {
         c["id"]: build_coverage_spectrum([(r["leaning"], 1) for r in leaning_rows if r["storyId"] == c["id"]]) for c in candidates
     }

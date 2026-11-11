@@ -9,7 +9,6 @@ import hashlib
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -17,13 +16,12 @@ from sqlalchemy.orm import Session
 
 from tessera.db.models import Article, Publisher
 from tessera.generation.evidence import evidence_content_hash, evidence_from_articles, freeze_evidence_with
-from tessera.generation.validate import _normalise_citation, has_prohibited_investor_language
+from tessera.generation.validate import normalise_citation, has_prohibited_investor_language
 from tessera.lib.cache import Cache, ttl_from_env
-from tessera.lib.encoding import dumps, iso_ms, utf8, utf16_prefix
+from tessera.lib.encoding import dumps, iso_ms, js_round, to_fixed2, to_precision2, utf8, utf16_prefix
 from tessera.lib.list_query import JS_WHITESPACE, is_uuid, parse_date
 from tessera.lib.model_json import parse_model_object
 from tessera.lib.story_membership import accepted_membership
-from tessera.market.provider import js_round
 from tessera.market.story_market import load_story_market
 from tessera.synthesis import SynthesisIdentity, SynthesisProvider, SynthesisRequest
 
@@ -32,17 +30,6 @@ MARKET_READ_EXCERPT_CHARS = 900
 MARKET_READ_ARTICLES = 8
 DEFAULT_CACHE_TTL_SECONDS = 3_600
 _CAUSAL = re.compile(r"\b(?:caused|causes|led to|drives|drove|because of|due to)\b", re.ASCII | re.IGNORECASE)
-
-
-def to_fixed2(value: float) -> str:
-    """`Number.prototype.toFixed(2)`: the exact decimal value, ties going away from zero (`format` rounds ties to even)."""
-    return str(Decimal(0 if value == 0 else value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-
-
-def to_precision2(value: float) -> float:
-    """`Number(value.toPrecision(2))`: two significant digits, exact ties going up."""
-    exact = Decimal(value)
-    return float(exact.quantize(Decimal(1).scaleb(exact.adjusted() - 1), rounding=ROUND_HALF_UP)) if value else 0.0
 
 
 def validate_market_read(raw: str, evidence: dict[str, str]) -> dict[str, Any]:
@@ -55,7 +42,7 @@ def validate_market_read(raw: str, evidence: dict[str, str]) -> dict[str, Any]:
         return {"ok": False, "code": "schema_violation"}
     if not isinstance(citations, list) or any(not isinstance(i, str) for i in citations):
         return {"ok": False, "code": "schema_violation"}
-    unique = [i for i in dict.fromkeys(_normalise_citation(i) for i in citations) if i]
+    unique = [i for i in dict.fromkeys(normalise_citation(i) for i in citations) if i]
     if not unique:
         return {"ok": False, "code": "claim_without_citation"}
     if any(i not in evidence for i in unique):

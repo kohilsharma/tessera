@@ -21,7 +21,7 @@ from tessera.routes.generation import synthesis_for
 from tessera.routes.stories import NOT_FOUND
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
-UNAVAILABLE = {
+UNAVAILABLE_MESSAGE = {
     "market_data": "This Story has no usable market data to read",
     "reporting": "This Story has no accepted reporting to read",
 }
@@ -37,7 +37,7 @@ def request_market_read(
     state = request.app.state
     outcome = generate_market_read(session, state.cache, state.settings, lambda: synthesis_for(request), str(story.id))
     if "unavailable" in outcome:
-        raise ApiError(422, UNAVAILABLE[outcome["unavailable"]])
+        raise ApiError(422, UNAVAILABLE_MESSAGE[outcome["unavailable"]])
     if "refused" in outcome:
         raise ApiError(422, "This market read was refused before it could be shown", outcome["refused"])
     return JSONResponse({"marketRead": outcome})
