@@ -499,6 +499,10 @@ export function GraphPlot({
       });
       cy.on("mouseout", "node, edge", clearHover);
       setDrawn((count) => count + 1);
+    }).catch((error: unknown) => {
+      // A chunk that fails to load leaves the frame, the legend and the register in words, which are the reading a
+      // keyboard and a screen reader get anyway; say so in the console rather than as an unhandled rejection.
+      console.error("The graph canvas could not be loaded", error);
     });
 
     return () => {

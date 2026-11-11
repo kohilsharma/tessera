@@ -8,12 +8,11 @@ the reference, which refuses to start on a bad value; so does this module, at im
 import math
 import os
 
-from dotenv import dotenv_values
-
 from tessera.lib.list_query import parse_number
 
-# The reference loads `.env` into `process.env`; Settings reads `.env` from the working directory too.
-_ENV = {**dotenv_values(".env"), **os.environ}
+# shortcut: the process environment only. The reference loads `.env` into `process.env` first; here a GRAPH_* value
+# written only in server/.env is not seen (tests must not read server/.env). Upgrade by moving these into `Settings`.
+_ENV = os.environ
 
 
 def env_number(key: str, fallback: int, *, low: int, high: int) -> int:

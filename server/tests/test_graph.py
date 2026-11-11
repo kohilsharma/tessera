@@ -12,7 +12,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
+from sqlalchemy.orm import Session
 
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
@@ -365,10 +366,39 @@ def test_the_neighbourhood_states_the_names_folded_into_the_focus(g):
     assert labelled(body) == [{"pair": f"Ada Lovelace — {spelled}", "weight": 2 * FLOOR + 1}]
 
 
-def test_the_read_runs_in_one_repeatable_read_snapshot(g):
-    # The user lookup has already opened a READ COMMITTED transaction on the request's session; the seam must not share it.
-    with _snapshot(g.h.client.app.state.engine) as conn:
+def test_the_read_runs_in_one_repeatable_read_snapshot_even_after_the_user_lookup_began_a_transaction(g):
+    # `current_user` has already begun a READ COMMITTED transaction on the request's session; the level cannot change
+    # mid-transaction, so the seam ends it first.
+    with Session(g.h.client.app.state.engine) as session:
+        session.execute(text("SELECT 1"))
+        assert session.execute(text("SHOW transaction_isolation")).scalar() == "read committed"
+        conn = _snapshot(session)
         assert conn.execute(text("SHOW transaction_isolation")).scalar() == "repeatable read"
+
+
+def test_a_request_never_holds_two_pooled_connections_at_once(g):
+    # A second connection per request would starve the pool (5 + 10 by default) once that many requests overlap.
+    g.co_mention(["Ada Lovelace", "Charles Babbage"], FLOOR)
+    engine = g.h.client.app.state.engine
+    held, peak = [0], [0]
+
+    def checkout(*_):
+        held[0] += 1
+        peak[0] = max(peak[0], held[0])
+
+    def checkin(*_):
+        held[0] -= 1
+
+    event.listen(engine, "checkout", checkout)
+    event.listen(engine, "checkin", checkin)
+    try:
+        assert graph(g)["nodes"]
+        neighbourhood(g, "Ada Lovelace")
+        citations(g, "Ada Lovelace", "Charles Babbage")
+    finally:
+        event.remove(engine, "checkout", checkout)
+        event.remove(engine, "checkin", checkin)
+    assert peak[0] == 1
 
 
 # --- GET /graph/entities/:id/edges/:other -------------------------------------------------------

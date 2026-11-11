@@ -14,7 +14,8 @@ Dict key order matters: the ETag hashes the response bytes, so keys follow Expre
 
 from typing import Any
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Connection, text
+from sqlalchemy.orm import Session
 
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
@@ -190,11 +191,16 @@ CITATIONS_SQL = f"""
    LIMIT :citation_cap"""
 
 
-def _snapshot(engine: Engine):
+def _snapshot(session: Session) -> Connection:
     """One REPEATABLE READ snapshot for every statement of a read: the hourly pass rebuilds the whole graph in one
     transaction, and under READ COMMITTED each statement would take its own snapshot and could pair nodes counted before
-    that commit with edges selected after it. Read-only, so it cannot fail with a serialization error."""
-    return engine.connect().execution_options(isolation_level="REPEATABLE READ")
+    that commit with edges selected after it. Read-only, so it cannot fail with a serialization error.
+
+    The request's session has already begun a READ COMMITTED transaction (`current_user` read the user), and an isolation
+    level cannot change mid-transaction; ending it also frees its connection for this one, so a request holds a single
+    pooled connection, not two."""
+    session.rollback()
+    return session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
 
 
 def _node(row: Any) -> dict[str, Any]:
@@ -205,16 +211,16 @@ def _edge(row: Any) -> dict[str, Any]:
     return {"entityAId": row.entityAId, "entityBId": row.entityBId, "weight": row.weight}
 
 
-def load_graph_view(engine: Engine) -> dict[str, Any]:
+def load_graph_view(session: Session) -> dict[str, Any]:
     # `None` for the facet throughout: the global view is every reader's one shared picture.
-    with _snapshot(engine) as conn:
-        nodes = [_node(row) for row in conn.execute(text(NODES_SQL), {"theme": None, "node_cap": VIEW_NODE_CAP})]
-        substrate = conn.execute(text(SUBSTRATE_SQL)).one()
-        edges = (
-            [_edge(row) for row in conn.execute(text(EDGES_SQL), {"theme": None, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY})]
-            if nodes
-            else []
-        )
+    conn = _snapshot(session)
+    nodes = [_node(row) for row in conn.execute(text(NODES_SQL), {"theme": None, "node_cap": VIEW_NODE_CAP})]
+    substrate = conn.execute(text(SUBSTRATE_SQL)).one()
+    edges = (
+        [_edge(row) for row in conn.execute(text(EDGES_SQL), {"theme": None, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY})]
+        if nodes
+        else []
+    )
     return {
         "retainedDays": GDELT_RETENTION_DAYS,
         "promotionFloor": ENTITY_PROMOTION_FLOOR,
@@ -227,27 +233,27 @@ def load_graph_view(engine: Engine) -> dict[str, Any]:
     }
 
 
-def load_entity_neighbourhood(engine: Engine, entity_id: str, theme: str | None) -> dict[str, Any] | None:
+def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | None) -> dict[str, Any] | None:
     """One Entity's neighbourhood, or None where the graph no longer holds that name (the route answers 404)."""
-    with _snapshot(engine) as conn:
-        focus = conn.execute(text(FOCUS_SQL), {"theme": theme, "focus": entity_id}).first()
-        if focus is None:
-            return None
-        neighbours = conn.execute(text(NEIGHBOURS_SQL), {"theme": theme, "focus": entity_id, "neighbour_cap": VIEW_NODE_CAP - 1}).all()
-        themes = conn.execute(text(THEMES_SQL), {"focus": entity_id, "theme_cap": VIEW_THEME_FACETS}).all()
-        # The focus is a node like any other, drawn from the profile so its size means what every other node's size means.
-        nodes = [_node(focus), *(_node(row) for row in neighbours)]
-        edges = (
-            [
-                _edge(row)
-                for row in conn.execute(
-                    text(NEIGHBOURHOOD_EDGES_SQL),
-                    {"theme": theme, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY, "focus": entity_id},
-                )
-            ]
-            if neighbours
-            else []
-        )
+    conn = _snapshot(session)
+    focus = conn.execute(text(FOCUS_SQL), {"theme": theme, "focus": entity_id}).first()
+    if focus is None:
+        return None
+    neighbours = conn.execute(text(NEIGHBOURS_SQL), {"theme": theme, "focus": entity_id, "neighbour_cap": VIEW_NODE_CAP - 1}).all()
+    themes = conn.execute(text(THEMES_SQL), {"focus": entity_id, "theme_cap": VIEW_THEME_FACETS}).all()
+    # The focus is a node like any other, drawn from the profile so its size means what every other node's size means.
+    nodes = [_node(focus), *(_node(row) for row in neighbours)]
+    edges = (
+        [
+            _edge(row)
+            for row in conn.execute(
+                text(NEIGHBOURHOOD_EDGES_SQL),
+                {"theme": theme, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY, "focus": entity_id},
+            )
+        ]
+        if neighbours
+        else []
+    )
     return {
         "retainedDays": GDELT_RETENTION_DAYS,
         "promotionFloor": ENTITY_PROMOTION_FLOOR,
@@ -269,14 +275,13 @@ def load_entity_neighbourhood(engine: Engine, entity_id: str, theme: str | None)
     }
 
 
-def load_edge_citations(engine: Engine, entity_a_id: str, entity_b_id: str, theme: str | None) -> dict[str, Any] | None:
+def load_edge_citations(session: Session, entity_a_id: str, entity_b_id: str, theme: str | None) -> dict[str, Any] | None:
     """The Articles one edge was observed in, newest first, metadata only (`to_public_article` leaves out the body, and so
     does this projection). None where the graph holds no edge for the pair: an empty list would assert a co-mention that
-    was never reported. One statement, so no explicit transaction."""
-    with engine.connect() as conn:
-        rows = conn.execute(
-            text(CITATIONS_SQL), {"theme": theme, "a": entity_a_id, "b": entity_b_id, "citation_cap": VIEW_EDGE_CITATIONS}
-        ).all()
+    was never reported. One statement, so its snapshot is its own and the session's default level will do."""
+    rows = session.execute(
+        text(CITATIONS_SQL), {"theme": theme, "a": entity_a_id, "b": entity_b_id, "citation_cap": VIEW_EDGE_CITATIONS}
+    ).all()
     if not rows:
         return None
     return {
