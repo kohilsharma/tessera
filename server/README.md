@@ -36,6 +36,10 @@ the reference defaults. Auth and generation share the reference's Redis bucket p
 uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, so behind the Next rewrite the limiter keys on
 the browser address, where Express keys on the socket address (Next itself). Keep that default.
 
+Run one uvicorn worker. Story generation dedupes identical in-flight requests with a per-process map
+(`generation/run.py`, `shortcut:`), so two workers could each start a run for the same key. Upgrade to a
+Postgres advisory lock before running more than one.
+
 Graph settings use the same environment/dotenv source: `GRAPH_ENTITY_PROMOTION_FLOOR` (5, range 1-1000),
 `GRAPH_VIEW_NODES` (50, 1-200), `GRAPH_VIEW_EDGES_PER_ENTITY` (6, 1-100),
 `GRAPH_VIEW_THEME_FACETS` (12, 1-100), and `GRAPH_VIEW_EDGE_CITATIONS` (20, 1-200).

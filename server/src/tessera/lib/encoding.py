@@ -40,6 +40,11 @@ def has_lone_surrogate(value: str) -> bool:
     return _LONE_SURROGATE.search(value) is not None
 
 
+def without_lone_surrogates(value: str) -> str:
+    """What reaches Postgres from Node: each lone surrogate becomes U+FFFD (Python's driver would refuse to encode it)."""
+    return _LONE_SURROGATE.sub("\ufffd", value)
+
+
 def utf8(value: str) -> bytes:
     """What Node's `hash.update(string)` hashes: UTF-8, with each lone surrogate as U+FFFD."""
     return _LONE_SURROGATE.sub("\ufffd", value).encode("utf-8")

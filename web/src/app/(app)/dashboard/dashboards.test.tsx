@@ -137,7 +137,7 @@ describe("Admin dashboard", () => {
     const owners: Record<string, string> = {
       "Ingestion connectors": "S01-19 (#138)", "Ingestion runs": "S01-19 (#138)", "Clustering runs": "S01-21 (#140)",
       "Entity resolution runs": "S01-22 (#141)", "Clustering review": "S01-21 (#140)", "Entity merge review": "S01-22 (#141)",
-      "Story merge": "S01-21 (#140)", "Prompt versions": "S01-15 (#134)",
+      "Story merge": "S01-21 (#140)",
     };
     for (const [heading, ticket] of Object.entries(owners)) {
       expect(within(screen.getByRole("region", { name: heading })).getByRole("status")).toHaveTextContent(ticket);
@@ -264,5 +264,87 @@ describe("Admin dashboard", () => {
     expect(requests[2].searchParams.get("q")).toBe("zzz");
     expect(requests[2].searchParams.get("page")).toBe("1");
     expect(dashboardRequests()).toBe(initialDashboardRequests);
+  });
+  describe("Prompt versions", () => {
+    const params = { tone: "plainer", lensEmphasis: "", claimCount: { min: 2, max: 8 }, surfacedClaimTypes: ["consensus", "source_specific"] };
+    const templates = [
+      { id: "t1", version: "2026-09-03", params, isCurrent: true, createdAt: "2026-09-03T00:00:00.000Z", generationRunCount: 4 },
+      { id: "t2", version: "2026-10-01", params, isCurrent: false, createdAt: "2026-10-01T00:00:00.000Z", generationRunCount: 0 },
+    ];
+    const promptRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/v1/prompt-templates"));
+
+    function mockWithTemplates(rows: unknown[]) {
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input), "https://console.test");
+        if (url.pathname === "/api/v1/admin/publishers") return jsonResponse(publisherPage);
+        if (url.pathname.startsWith("/api/v1/prompt-templates")) {
+          return jsonResponse({ ...templates[1], ...(init?.method === "POST" ? { version: "2026-11-01", isCurrent: false } : {}) });
+        }
+        return jsonResponse({ ...payload, promptTemplates: rows });
+      });
+    }
+
+    it("says there are none, and that the shipped prompt serves until one exists", async () => {
+      mockWithTemplates([]);
+      renderWithProviders(<AdminDashboard />);
+
+      const region = await screen.findByRole("region", { name: "Prompt versions" });
+      expect(within(region).getByText(/No prompt versions/)).toBeInTheDocument();
+      expect(within(region).getByText(/shipped prompt/)).toBeInTheDocument();
+    });
+
+    it("lists each version with its status and offers Make current only on a retained one", async () => {
+      mockWithTemplates(templates);
+      renderWithProviders(<AdminDashboard />);
+
+      const region = await screen.findByRole("region", { name: "Prompt versions" });
+      expect(within(region).getByText("2026-10-01")).toBeInTheDocument();
+      expect(within(region).getByText("Current")).toBeInTheDocument();
+      expect(within(region).getByText("Retained")).toBeInTheDocument();
+      expect(within(region).getAllByRole("button", { name: "Make current" })).toHaveLength(1);
+    });
+
+    it("makes a version current with a PATCH and refetches the console", async () => {
+      mockWithTemplates(templates);
+      renderWithProviders(<AdminDashboard />);
+      const region = await screen.findByRole("region", { name: "Prompt versions" });
+      const before = dashboardRequests();
+
+      await userEvent.click(within(region).getByRole("button", { name: "Make current" }));
+
+      expect(await within(region).findByText(/Version 2026-10-01 is current/)).toBeInTheDocument();
+      const [url, init] = promptRequests()[0]!;
+      expect(String(url)).toBe("/api/v1/prompt-templates/t2");
+      expect(init?.method).toBe("PATCH");
+      expect(JSON.parse(String(init?.body))).toEqual({ isCurrent: true });
+      await vi.waitFor(() => expect(dashboardRequests()).toBeGreaterThan(before));
+    });
+
+    it("creates a version with a POST of the form's parameters", async () => {
+      mockWithTemplates(templates);
+      renderWithProviders(<AdminDashboard />);
+      const region = await screen.findByRole("region", { name: "Prompt versions" });
+      const create = within(region).getByRole("button", { name: "Create version" });
+      expect(create).toBeDisabled();
+
+      await userEvent.type(within(region).getByLabelText(/Version label/), "2026-11-01");
+      await userEvent.type(within(region).getByLabelText(/Tone/), "terse");
+      await userEvent.click(create);
+
+      expect(await within(region).findByText(/Version 2026-11-01 created/)).toBeInTheDocument();
+      const [url, init] = promptRequests()[0]!;
+      expect(String(url)).toBe("/api/v1/prompt-templates");
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(String(init?.body))).toEqual({
+        version: "2026-11-01",
+        params: {
+          tone: "terse",
+          lensEmphasis: "",
+          claimCount: { min: 3, max: 6 },
+          surfacedClaimTypes: ["consensus", "source_specific", "contradiction"],
+        },
+      });
+    });
   });
 });

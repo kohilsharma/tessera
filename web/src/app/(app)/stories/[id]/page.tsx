@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -12,6 +12,8 @@ import {
   getStory,
   getStoryTimeline,
   getStoryAnalysis,
+  requestStoryAnalysis,
+  type GenerationFailureCode,
   type GenerationLens,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
@@ -23,10 +25,24 @@ import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
 
+// Why a failed run has nothing to show, in words a reader can act on. The detail behind a code (a provider's own error text)
+// stays on the run and is never returned: "the provider is down" and "there is nothing to say" are different facts about the
+// same empty screen. Ported from frontend/src/pages/StoryDetail.tsx.
+const UNAVAILABLE: Record<GenerationFailureCode, string> = {
+  provider_error: "The analysis provider did not answer.",
+  unparseable_output: "The provider's answer could not be read.",
+  schema_violation: "The provider answered outside the claim contract.",
+  // Partial acceptance means a single bad claim is dropped rather than fatal (#54), so both of these are the harder case:
+  // after dropping what could not be shown, too little was left to publish.
+  invalid_citations: "Too little of it could be traced back to this Story's evidence, so none of it was displayed.",
+  below_claim_floor: "Too little of it could be published as an analysis.",
+  content_changed: "The underlying reporting changed while this analysis was being written.",
+};
+
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
 // here. Two things the reference page also carries stay out until the ticket that ports their API:
-//   - the Analysis section's Request analysis command and its failed-run state (S01-15, #134), and its Save
-//     control (the Brief tickets). The section reads an existing analysis (S01-10, #129).
+//   - the Analysis section's Save control (the Brief tickets). The section reads an existing analysis (S01-10, #129)
+//     and requests one (S01-15, #134).
 //   - the role panels: the Student desk (S01-17/S01-18), the Operator panel (S01-21) and the Investor
 //     market section (S01-16). `GET /stories/:id` already answers their fields.
 // Each goes where its comment sits, so the page order stays the reference's.
@@ -41,12 +57,22 @@ export default function StoryDetailPage() {
   const timeline = useQuery({ queryKey: ["story-timeline", id], queryFn: () => getStoryTimeline(id), enabled: !!id });
   const isAdmin = me.data?.role === "admin";
   const [adminLens, setAdminLens] = useState<GenerationLens>("student_context");
+  const queryClient = useQueryClient();
+  const analysisKey = ["story-analysis", id, isAdmin ? adminLens : me.data?.role];
   const existingAnalysis = useQuery({
-    queryKey: ["story-analysis", id, isAdmin ? adminLens : me.data?.role],
+    queryKey: analysisKey,
     queryFn: () => getStoryAnalysis(id, isAdmin ? adminLens : undefined),
     enabled: ["student", "investor", "admin"].includes(me.data?.role ?? ""),
   });
-  const produced = existingAnalysis.data ?? undefined;
+  // A mutation, not a query: asking for an analysis may spend money and create a run, so it happens when a reader asks and
+  // never on render. Repeating it is cheap (the backend answers a second identical request with the run it already has), but
+  // that is the backend's decision to make, not a reason to poll it.
+  const analysis = useMutation({
+    mutationFn: () => requestStoryAnalysis(id, isAdmin ? adminLens : undefined),
+    onSuccess: (data) => queryClient.setQueryData(analysisKey, data),
+  });
+  const produced =
+    analysis.data && (!isAdmin || analysis.data.lens === adminLens) ? analysis.data : (existingAnalysis.data ?? undefined);
   // Chapter 04 item 8: the in-story search. Client-side, because a Story's accepted membership is small by
   // construction — a round trip to narrow a list already on the page would spend a request to hold the same
   // rows back.
@@ -202,7 +228,7 @@ export default function StoryDetailPage() {
         {/* The flagship, on the record it analyses. Above the market panel, because the market panel is a lens on
             the reporting and the reporting's analysis comes first (item 8). */}
         <RecordSection heading="Analysis">
-          {existingAnalysis.isPending && <PendingState>Checking for an existing analysis…</PendingState>}
+          {existingAnalysis.isPending && !analysis.isPending && <PendingState>Checking for an existing analysis…</PendingState>}
           {existingAnalysis.isError && (
             <ErrorState>Could not load this Story's existing analysis: {(existingAnalysis.error as Error).message}</ErrorState>
           )}
@@ -213,11 +239,10 @@ export default function StoryDetailPage() {
                 reporting behind it, and any claim that cannot be traced back to this Story's evidence is
                 never shown.
               </p>
-              {/* The one control an Admin needs and a reader must not have: a Lens is the reader's role, so
-                  offering it to a Student would be offering to read as somebody else. Slot (S01-15): the
-                  "Request analysis" button joins it. */}
-              {isAdmin && (
-                <div className="record-actions">
+              <div className="record-actions">
+                {/* The one control an Admin needs and a reader must not have: a Lens is the reader's role, so
+                    offering it to a Student would be offering to read as somebody else. */}
+                {isAdmin && (
                   <label className="filter-field">
                     Lens
                     <select value={adminLens} onChange={(event) => setAdminLens(event.target.value as GenerationLens)}>
@@ -228,15 +253,28 @@ export default function StoryDetailPage() {
                       ))}
                     </select>
                   </label>
-                </div>
-              )}
+                )}
+                <button type="button" className="record-command" onClick={() => analysis.mutate()} disabled={analysis.isPending}>
+                  {analysis.isPending ? "Analysing…" : produced || analysis.isError ? "Try again" : "Request analysis"}
+                </button>
+              </div>
             </>
+          )}
+          {analysis.isPending && <PendingState>Selecting evidence and writing claims…</PendingState>}
+          {analysis.isError && <ErrorState>Could not analyse this Story: {(analysis.error as Error).message}</ErrorState>}
+          {produced?.status === "failed" && (
+            <ErrorState>
+              <p>This analysis is unavailable. {UNAVAILABLE[produced.failureCode ?? "provider_error"]}</p>
+            </ErrorState>
           )}
           {completed &&
             (produced.claims.length === 0 ? (
               <EmptyState>This analysis produced no claims that could be cited.</EmptyState>
             ) : (
-              <AnalysisRegister analysis={produced} />
+              <>
+                <AnalysisRegister analysis={produced} />
+                {produced.reused && <p role="status">This analysis was reused; it was not regenerated.</p>}
+              </>
             ))}
         </RecordSection>
 

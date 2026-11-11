@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => vi.clearAllMocks());
 
 // Ported from the analysis cases in frontend/src/pages/records.test.tsx (S01-10, #129). The panel here is
-// read-only: Request analysis is S01-15 (#134), Save to a Brief and Make flashcards come with their tickets.
+// Request analysis is S01-15 (#134); Save to a Brief and Make flashcards come with their tickets.
 
 const publisher = { id: "p1", name: "Meridian Wire", domain: "meridianwire.example" };
 const ledger = { id: "p2", name: "Harbour Ledger", domain: "harbourledger.example" };
@@ -77,12 +77,13 @@ const investorAnalysis: StoryAnalysis = {
 };
 
 /** Serves the Story, the caller's identity, and `answer` for the analysis read; returns the analysis URLs asked for. */
-function render(role: UserRole, answer: unknown | (() => Promise<Response>)) {
+function render(role: UserRole, answer: unknown | (() => Promise<Response>), post?: () => Promise<Response>) {
   const asked: string[] = [];
-  vi.mocked(fetch).mockImplementation(async (input) => {
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.includes("/auth/me")) return jsonResponse({ id: "u1", email: "u@b.c", role, colorMode: "light", active: true });
     if (url.includes("/timeline")) return jsonResponse({ from: null, to: null, granularity: "day", points: [], events: [], volume: [] });
+    if (url.includes("/analysis") && init?.method === "POST") return post!();
     if (url.includes("/analysis")) {
       asked.push(url);
       return typeof answer === "function" ? (answer as () => Promise<Response>)() : jsonResponse(answer);
@@ -241,5 +242,71 @@ describe("Story detail: the Investor reading", () => {
 
     expect(await screen.findByText("Where it disagrees")).toBeInTheDocument();
     expect(screen.getByText(/No disagreement between these outlets is recorded/)).toBeInTheDocument();
+  });
+});
+
+describe("Story detail: requesting an analysis", () => {
+  const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+
+  it("asks only when the reader presses the command, then shows what came back", async () => {
+    render("student", null, async () => jsonResponse(analysis));
+
+    const command = await screen.findByRole("button", { name: "Request analysis" });
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(command);
+
+    expect(await screen.findByText(analysis.claims[0].text)).toBeInTheDocument();
+    expect(posts()).toHaveLength(1);
+    expect(String(posts()[0][0])).toBe("/api/v1/stories/s1/analysis");
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({});
+    expect(screen.queryByRole("button", { name: "Request analysis" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/was reused/)).not.toBeInTheDocument();
+  });
+
+  it("says what is happening while the provider works", async () => {
+    render("student", null, () => new Promise<Response>(() => {}));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Request analysis" }));
+
+    expect(await screen.findByText("Selecting evidence and writing claims…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analysing…" })).toBeDisabled();
+  });
+
+  it("says when the analysis was reused rather than regenerated", async () => {
+    render("student", null, async () => jsonResponse({ ...analysis, reused: true }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Request analysis" }));
+
+    expect(await screen.findByText("This analysis was reused; it was not regenerated.")).toBeInTheDocument();
+  });
+
+  it("states a refusal in the server's own words and offers another try", async () => {
+    render("student", null, async () => jsonResponse({ error: "This Story is awaiting review" }, 422));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Request analysis" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not analyse this Story: This Story is awaiting review");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("states a failed run by its code and shows no claims", async () => {
+    render("student", null, async () =>
+      jsonResponse({ ...analysis, status: "failed", failureCode: "invalid_citations", claims: [], reused: false }),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Request analysis" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/This analysis is unavailable\..*traced back/);
+    expect(screen.queryByText("Where the reporting agrees")).not.toBeInTheDocument();
+  });
+
+  it("sends an Admin's chosen Lens", async () => {
+    render("admin", null, async () => jsonResponse({ ...investorAnalysis, reused: false }));
+
+    await userEvent.selectOptions(await screen.findByLabelText("Lens"), "investor_implication");
+    await userEvent.click(screen.getByRole("button", { name: "Request analysis" }));
+
+    expect(await screen.findByText(investorAnalysis.claims[3].text)).toBeInTheDocument();
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ lens: "investor_implication" });
   });
 });

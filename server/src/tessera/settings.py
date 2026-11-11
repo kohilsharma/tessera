@@ -6,6 +6,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tessera.clustering.config import recency_window_hours
+from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS, DEFAULT_SYNTHESIS_TIMEOUT_MS
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
     VIEW_EDGE_CITATIONS,
@@ -46,6 +47,15 @@ class Settings(BaseSettings):
     search_embedding_cache_ttl_seconds: str = ""
     # Read like the reference's `ttlFromEnv` and `envNumber`: validated here so a bad value stops the app at startup.
     corpus_counts_cache_ttl_seconds: str = ""
+    # Synthesis (S01-15): the reference's SYNTHESIS_* names and selection (`createSynthesisProvider`). Empty keys mean the Mock.
+    synthesis_provider: str = ""
+    synthesis_api_key: str = ""
+    synthesis_api_base: str = ""
+    synthesis_allowed_origin: str = ""
+    synthesis_model: str = ""
+    synthesis_thinking: str = ""
+    synthesis_max_tokens: int | float = DEFAULT_SYNTHESIS_MAX_TOKENS
+    synthesis_timeout_ms: int | float = DEFAULT_SYNTHESIS_TIMEOUT_MS
     clustering_recency_window_hours: int | float = 168
     graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
     graph_view_nodes: int = VIEW_NODE_CAP
@@ -67,6 +77,18 @@ class Settings(BaseSettings):
     @classmethod
     def recency_window(cls, value):
         return recency_window_hours(str(value))
+
+    @field_validator("synthesis_max_tokens", "synthesis_timeout_ms", mode="before")
+    @classmethod
+    def synthesis_budget(cls, value, info: ValidationInfo):
+        # The reference does `Number(env ?? default)`, so an empty or malformed value would silently become 0 or NaN and make
+        # every call fail. Here an unset, empty, malformed or non-positive value is the default.
+        default = cls.model_fields[info.field_name].default
+        try:
+            number = float(value.strip() or "0") if isinstance(value, str) else float(value)
+        except (TypeError, ValueError):
+            return default
+        return int(number) if math.isfinite(number) and number > 0 and number.is_integer() else (number if math.isfinite(number) and number > 0 else default)
 
     @field_validator("auth_rate_limit_window_ms", "auth_rate_limit_max",
                      "generation_rate_limit_window_ms", "generation_rate_limit_max", mode="before")
