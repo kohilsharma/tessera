@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { renderWithProviders } from "./renderWithProviders";
 
 // A push changes the address bar and notifies the hooks subscribed to it.
-const nav = vi.hoisted(() => ({ pathname: "", search: "", listeners: new Set<() => void>() }));
+const nav = vi.hoisted(() => ({ pathname: "", search: "", pattern: "", listeners: new Set<() => void>() }));
 export { nav };
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
@@ -14,7 +14,23 @@ vi.mock("next/navigation", async () => {
     nav.search = next.search.slice(1);
     nav.listeners.forEach((listener) => listener());
   };
+  // The route's dynamic segments, read from the address against the pattern the test rendered the page at
+  // (`/graph/entities/:entityId`), so a navigation to another record changes the params as the router's would.
+  const subscribe = (listener: () => void) => {
+    nav.listeners.add(listener);
+    return () => nav.listeners.delete(listener);
+  };
+  const params = (): Record<string, string> => {
+    const names: string[] = [];
+    const source = nav.pattern.replace(/:(\w+)/g, (_, name) => (names.push(name), "([^/]+)"));
+    const match = new RegExp(`^${source}$`).exec(nav.pathname);
+    return Object.fromEntries(names.map((name, i) => [name, match?.[i + 1] ?? ""]));
+  };
   return {
+    useParams: () => {
+      useSyncExternalStore(subscribe, () => nav.pathname);
+      return params();
+    },
     useRouter: () => ({ push, replace: push }),
     usePathname: () => nav.pathname,
     useSearchParams: () => {
@@ -31,7 +47,8 @@ vi.mock("next/navigation", async () => {
 });
 
 // Set the reference's MemoryRouter address before rendering the ported page.
-export function renderWithNavigation(ui: ReactElement, { route = "/" }: { route?: string } = {}) {
+export function renderWithNavigation(ui: ReactElement, { route = "/", path = "" }: { route?: string; path?: string } = {}) {
+  nav.pattern = path;
   const url = new URL(route, "https://tessera.test");
   nav.pathname = url.pathname;
   nav.search = url.search.slice(1);

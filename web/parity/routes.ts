@@ -24,6 +24,12 @@ export type ParityRoute = {
   region?: string;
   /** Exercise the Analysis read's empty/error states on both stacks, without generating anything. */
   analysisState?: "empty" | "error";
+  /**
+   * Fail when the new app logs a console error or throws on load (a hydration mismatch is one). For a route that
+   * loads browser-only code, where "builds" and "renders" are different claims. Failed requests are not counted:
+   * Next prefetches routes a later ticket ports.
+   */
+  cleanConsole?: boolean;
   /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
   session?: "student" | "investor" | "admin";
 };
@@ -154,6 +160,28 @@ export const ROUTES: ParityRoute[] = [
     palettes: [["newsroom", "light"], ["newsroom", "dark"]],
     ready: ".record-mast h1",
     session: "admin",
+  },
+  // The graph canvas is masked: fcose starts from random positions, so two draws of the same graph (even on the same
+  // app) differ. Everything around it (the corpus ledger, the legend, the rail's register, the masthead) is compared.
+  // The plot's own size is not masked away: the mask paints over its box in both shots, so a box that differs shows.
+  {
+    name: "graph",
+    path: "/graph",
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    mask: [".graph-plot"],
+    ready: ".graph-plot canvas",
+    cleanConsole: true,
+    session: "student",
+  },
+  // "United States", the most co-cited Entity of the review152 template (97,860 edge rows): a full neighbourhood.
+  {
+    name: "graph-entity",
+    path: "/graph/entities/ace789b5-2f07-4cef-8183-9c52e31d8b34",
+    palettes: [["studio", "light"], ["studio", "dark"]],
+    mask: [".graph-plot"],
+    ready: ".graph-plot canvas",
+    cleanConsole: true,
+    session: "student",
   },
   {
     name: "story-mast",

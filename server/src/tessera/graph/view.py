@@ -1,0 +1,297 @@
+"""Port of `backend/src/graph/loadGraphView.ts` (reader half): the graph's one read seam.
+
+Both pictures (`GET /graph` and one Entity's neighbourhood) and the evidence under an edge read through here. The SQL is
+the reference's, with `$n` turned into named binds and `::type` on a bind written `CAST(... AS type)`, which `text()`
+needs. Nothing here takes a caller's number: the bounds live in `config.py`; a Theme is the one thing a caller says, and
+it only narrows.
+
+AGENTS.md: this seam is the one documented exception to the accepted-membership join (ADR-0028). It reads the retained
+firehose on purpose, and membership only LABELS a citation (`story`), never filters it. Do not add a filter.
+
+Dict key order matters: the ETag hashes the response bytes, so keys follow Express's `res.json` order.
+`loadProposalCitations` (the merge queue's reader) is #141's.
+"""
+
+from typing import Any
+
+from sqlalchemy import Engine, text
+
+from tessera.graph.config import (
+    ENTITY_PROMOTION_FLOOR,
+    GDELT_RETENTION_DAYS,
+    GRAPH_EXCLUDED_NAMES_SQL,
+    NEIGHBOURHOOD_DEPTH,
+    VIEW_EDGE_CITATIONS,
+    VIEW_EDGES_PER_ENTITY,
+    VIEW_NODE_CAP,
+    VIEW_THEME_FACETS,
+)
+from tessera.graph.edge_bound import both_ends_bound_sql
+from tessera.lib.story_membership import accepted_membership_sql
+
+# The citations every statement reads, and the only place the Theme facet is applied: `:theme` is a Theme or NULL, and NULL
+# is the whole graph. Applied to the citations rather than to the picture afterwards, so a facet narrows what an edge
+# weighs and what a profile counts.
+CITED_SQL = f"""
+  cited AS (
+    SELECT ee."entityAId", ee."entityBId", ee."articleId"
+      FROM "entity_edges" ee
+      JOIN "entities" ea ON ea."id" = ee."entityAId"
+      JOIN "entities" eb ON eb."id" = ee."entityBId"
+     WHERE (CAST(:theme AS text) IS NULL
+        OR EXISTS (
+             SELECT 1 FROM "gkg_annotations" ga
+              WHERE ga."articleId" = ee."articleId"
+                AND ga."kind" = 'theme'
+                AND ga."surfaceName" = :theme
+           ))
+       AND ea."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+       AND eb."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+  )"""
+
+# Presence read from the citations rather than `gkg_annotations` (millions of rows): an Entity nothing co-cites has no row
+# here and is never drawn by the global view.
+PRESENCE_SQL = """
+  presence AS (
+    SELECT "entityId", COUNT(DISTINCT "articleId")::int AS "articleCount"
+      FROM (
+        SELECT "entityAId" AS "entityId", "articleId" FROM cited
+        UNION ALL
+        SELECT "entityBId", "articleId" FROM cited
+      ) cite
+     GROUP BY "entityId"
+  )"""
+
+NODES_SQL = f"""
+  WITH {CITED_SQL}, {PRESENCE_SQL}
+  SELECT e."id", e."kind", e."canonicalName", p."articleCount"
+    FROM presence p
+   JOIN "entities" e ON e."id" = p."entityId"
+   WHERE e."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+   ORDER BY p."articleCount" DESC, e."canonicalName" ASC, e."id" ASC
+   LIMIT :node_cap"""
+
+
+def _bounded_edges_sql(also_keep: str = "") -> str:
+    """Edges among the drawn nodes only, bounded again from both ends. `COUNT(*)` is the weight: a unique index makes one
+    row per (pair, Article), so the count cannot disagree with the citations it counts."""
+    return f"""
+  WITH {CITED_SQL},
+  pair AS MATERIALIZED (
+    SELECT "entityAId" AS a, "entityBId" AS b, COUNT(*)::int AS w
+      FROM cited
+     WHERE "entityAId" = ANY(CAST(:ids AS uuid[])) AND "entityBId" = ANY(CAST(:ids AS uuid[]))
+     GROUP BY 1, 2
+  ),
+  {both_ends_bound_sql(":edge_bound", also_keep)}
+  SELECT p.a AS "entityAId", p.b AS "entityBId", p.w AS "weight"
+    FROM pair p JOIN kept k ON k.a = p.a AND k.b = p.b
+   ORDER BY p.w DESC, p.a ASC, p.b ASC"""
+
+
+EDGES_SQL = _bounded_edges_sql()
+NEIGHBOURHOOD_EDGES_SQL = _bounded_edges_sql(' OR "self" = CAST(:focus AS uuid)')
+
+# The corpus statement's facts, measured over every eligible edge rather than the drawn ones.
+SUBSTRATE_SQL = f"""
+  SELECT (SELECT COUNT(*)::int FROM "entities"
+           WHERE "normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})) AS "entityCount",
+         COUNT(DISTINCT e."articleId")::int AS "articleCount",
+         MIN(a."publishedAt") AS "from",
+         MAX(a."publishedAt") AS "to"
+    FROM "entity_edges" e
+    JOIN "entities" ea ON ea."id" = e."entityAId"
+    JOIN "entities" eb ON eb."id" = e."entityBId"
+    JOIN "articles" a ON a."id" = e."articleId"
+   WHERE ea."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+     AND eb."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})"""
+
+# The profile. `span` is one row whatever the facet leaves, so a focus whose every co-mention has rolled out of the window
+# reads as a count of zero and a null window. The `WHERE` is the existence check for the whole page.
+FOCUS_SQL = f"""
+  WITH {CITED_SQL},
+  own AS (
+    SELECT DISTINCT "articleId" FROM cited WHERE "entityAId" = CAST(:focus AS uuid) OR "entityBId" = CAST(:focus AS uuid)
+  ),
+  span AS (
+    SELECT COUNT(*)::int AS "articleCount",
+           MIN(a."publishedAt") AS "from",
+           MAX(a."publishedAt") AS "to"
+      FROM own JOIN "articles" a ON a."id" = own."articleId"
+  )
+  SELECT e."id", e."kind", e."canonicalName",
+         span."articleCount", span."from", span."to",
+         COALESCE((
+           SELECT array_agg(al."normalizedName" ORDER BY al."normalizedName")
+             FROM "entity_aliases" al
+            WHERE al."kind" = e."kind"
+              AND al."featureKey" = COALESCE(e."featureId", '')
+              AND al."targetNormalizedName" = e."normalizedName"
+         ), '{{}}') AS "aliases"
+    FROM "entities" e CROSS JOIN span
+   WHERE e."id" = CAST(:focus AS uuid)
+     AND e."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})"""
+
+# One hop out, strongest tie first, with the count of the whole hop beside it (`COUNT(*) OVER ()` runs before the LIMIT).
+NEIGHBOURS_SQL = f"""
+  WITH {CITED_SQL}, {PRESENCE_SQL},
+  tie AS (
+    SELECT CASE WHEN "entityAId" = CAST(:focus AS uuid) THEN "entityBId" ELSE "entityAId" END AS "entityId",
+           COUNT(*)::int AS w
+      FROM cited
+     WHERE "entityAId" = CAST(:focus AS uuid) OR "entityBId" = CAST(:focus AS uuid)
+     GROUP BY 1
+  )
+  SELECT e."id", e."kind", e."canonicalName", p."articleCount",
+         (COUNT(*) OVER ())::int AS "neighbourCount"
+    FROM tie t
+    JOIN "entities" e ON e."id" = t."entityId"
+    JOIN presence p ON p."entityId" = t."entityId"
+   ORDER BY t.w DESC, p."articleCount" DESC, e."canonicalName" ASC, e."id" ASC
+   LIMIT :neighbour_cap"""
+
+# The one statement that deliberately does NOT take the Theme in force: the facet vocabulary is computed over the focus's
+# whole reporting, so narrowing to one Theme never dead-ends on its first click.
+THEMES_SQL = f"""
+  WITH own AS (
+    SELECT DISTINCT ee."articleId"
+      FROM "entity_edges" ee
+      JOIN "entities" ea ON ea."id" = ee."entityAId"
+      JOIN "entities" eb ON eb."id" = ee."entityBId"
+     WHERE (ee."entityAId" = CAST(:focus AS uuid) OR ee."entityBId" = CAST(:focus AS uuid))
+       AND ea."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+       AND eb."normalizedName" <> ALL({GRAPH_EXCLUDED_NAMES_SQL})
+  )
+  SELECT ga."surfaceName" AS "theme", COUNT(DISTINCT ga."articleId")::int AS "articleCount"
+    FROM own
+    JOIN "gkg_annotations" ga ON ga."articleId" = own."articleId" AND ga."kind" = 'theme'
+   GROUP BY 1
+   ORDER BY "articleCount" DESC, "theme" ASC
+   LIMIT :theme_cap"""
+
+# `LEAST`/`GREATEST` rather than two predicates: a pair is stored ordered by id (`CHK_entity_edges_ordered`), and a reader
+# arrives from whichever end of the line they clicked. A name paired with itself finds nothing, which is right.
+CITATIONS_SQL = f"""
+  WITH {CITED_SQL},
+  evidence AS (
+    SELECT "articleId" FROM cited
+     WHERE "entityAId" = LEAST(CAST(:a AS uuid), CAST(:b AS uuid))
+       AND "entityBId" = GREATEST(CAST(:a AS uuid), CAST(:b AS uuid))
+  )
+  SELECT a."id", a."title", a."url", a."publishedAt", a."analysisTextMode",
+         p."id" AS "publisherId", p."name" AS "publisherName", p."domain" AS "publisherDomain",
+         s."id" AS "storyId", s."slug" AS "storySlug", s."title" AS "storyTitle",
+         (COUNT(*) OVER ())::int AS "weight"
+    FROM evidence
+    JOIN "articles" a ON a."id" = evidence."articleId"
+    JOIN "publishers" p ON p."id" = a."publisherId"
+    LEFT JOIN "stories" s ON s."id" = a."storyId" AND {accepted_membership_sql("a")}
+   ORDER BY a."publishedAt" DESC, a."id" ASC
+   LIMIT :citation_cap"""
+
+
+def _snapshot(engine: Engine):
+    """One REPEATABLE READ snapshot for every statement of a read: the hourly pass rebuilds the whole graph in one
+    transaction, and under READ COMMITTED each statement would take its own snapshot and could pair nodes counted before
+    that commit with edges selected after it. Read-only, so it cannot fail with a serialization error."""
+    return engine.connect().execution_options(isolation_level="REPEATABLE READ")
+
+
+def _node(row: Any) -> dict[str, Any]:
+    return {"id": row.id, "kind": row.kind, "canonicalName": row.canonicalName, "articleCount": row.articleCount}
+
+
+def _edge(row: Any) -> dict[str, Any]:
+    return {"entityAId": row.entityAId, "entityBId": row.entityBId, "weight": row.weight}
+
+
+def load_graph_view(engine: Engine) -> dict[str, Any]:
+    # `None` for the facet throughout: the global view is every reader's one shared picture.
+    with _snapshot(engine) as conn:
+        nodes = [_node(row) for row in conn.execute(text(NODES_SQL), {"theme": None, "node_cap": VIEW_NODE_CAP})]
+        substrate = conn.execute(text(SUBSTRATE_SQL)).one()
+        edges = (
+            [_edge(row) for row in conn.execute(text(EDGES_SQL), {"theme": None, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY})]
+            if nodes
+            else []
+        )
+    return {
+        "retainedDays": GDELT_RETENTION_DAYS,
+        "promotionFloor": ENTITY_PROMOTION_FLOOR,
+        "entityCount": substrate.entityCount,
+        "articleCount": substrate.articleCount,
+        "from": substrate._mapping["from"],
+        "to": substrate.to,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def load_entity_neighbourhood(engine: Engine, entity_id: str, theme: str | None) -> dict[str, Any] | None:
+    """One Entity's neighbourhood, or None where the graph no longer holds that name (the route answers 404)."""
+    with _snapshot(engine) as conn:
+        focus = conn.execute(text(FOCUS_SQL), {"theme": theme, "focus": entity_id}).first()
+        if focus is None:
+            return None
+        neighbours = conn.execute(text(NEIGHBOURS_SQL), {"theme": theme, "focus": entity_id, "neighbour_cap": VIEW_NODE_CAP - 1}).all()
+        themes = conn.execute(text(THEMES_SQL), {"focus": entity_id, "theme_cap": VIEW_THEME_FACETS}).all()
+        # The focus is a node like any other, drawn from the profile so its size means what every other node's size means.
+        nodes = [_node(focus), *(_node(row) for row in neighbours)]
+        edges = (
+            [
+                _edge(row)
+                for row in conn.execute(
+                    text(NEIGHBOURHOOD_EDGES_SQL),
+                    {"theme": theme, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY, "focus": entity_id},
+                )
+            ]
+            if neighbours
+            else []
+        )
+    return {
+        "retainedDays": GDELT_RETENTION_DAYS,
+        "promotionFloor": ENTITY_PROMOTION_FLOOR,
+        "depth": NEIGHBOURHOOD_DEPTH,
+        "focus": {
+            "id": focus.id,
+            "kind": focus.kind,
+            "canonicalName": focus.canonicalName,
+            "articleCount": focus.articleCount,
+            "from": focus._mapping["from"],
+            "to": focus.to,
+            "aliases": list(focus.aliases),
+        },
+        "theme": theme,
+        "themes": [{"theme": row.theme, "articleCount": row.articleCount} for row in themes],
+        "neighbourCount": neighbours[0].neighbourCount if neighbours else 0,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def load_edge_citations(engine: Engine, entity_a_id: str, entity_b_id: str, theme: str | None) -> dict[str, Any] | None:
+    """The Articles one edge was observed in, newest first, metadata only (`to_public_article` leaves out the body, and so
+    does this projection). None where the graph holds no edge for the pair: an empty list would assert a co-mention that
+    was never reported. One statement, so no explicit transaction."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(CITATIONS_SQL), {"theme": theme, "a": entity_a_id, "b": entity_b_id, "citation_cap": VIEW_EDGE_CITATIONS}
+        ).all()
+    if not rows:
+        return None
+    return {
+        "weight": rows[0].weight,
+        "citations": [
+            {
+                "id": row.id,
+                "title": row.title,
+                "url": row.url,
+                "publishedAt": row.publishedAt,
+                "analysisTextMode": row.analysisTextMode,
+                "publisher": {"id": row.publisherId, "name": row.publisherName, "domain": row.publisherDomain},
+                # Null together or set together (one LEFT JOIN's row). Membership labels the citation, never filters it.
+                "story": {"id": row.storyId, "slug": row.storySlug, "title": row.storyTitle} if row.storyId and row.storySlug and row.storyTitle else None,
+            }
+            for row in rows
+        ],
+    }
