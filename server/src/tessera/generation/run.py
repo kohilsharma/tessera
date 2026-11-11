@@ -9,6 +9,7 @@ The order matters and the reference's is kept: dedupe in flight, select, check r
 persists the claims.
 """
 
+import json
 import threading
 import time
 import uuid
@@ -231,7 +232,7 @@ def generate_once(engine: Engine, deps: GenerationDeps, story_id: str, lens: str
 
         validated = validate_analysis(raw, lens, frozen_evidence, full_permitted_text=full_permitted_text, surfaced_claim_types=template.params["surfacedClaimTypes"])
         accumulated = _accumulate(accumulated, validated.result, repair_attempts)
-        with_answer = RunFields(**{**base.__dict__, "rawResponse": raw, "validationResult": accumulated})
+        with_answer = replace(base, rawResponse=raw, validationResult=accumulated)
 
         if not validated.ok:
             if repair_attempts < MAX_REPAIR_ATTEMPTS:
@@ -267,7 +268,7 @@ def run_generation(engine: Engine, deps: GenerationDeps, story_id: str, lens: st
     # leave one attempt asking under one prompt and its repair under another.
     with Session(engine) as session:
         template = load_current_template(session)
-    key = "|".join([story_id, lens, template.version, deps.provider, deps.model])
+    key = json.dumps([story_id, lens, template.version, deps.provider, deps.model])  # a delimiter join could alias on a "|" in an origin
     with _in_flight_lock:
         pending = _in_flight.get(key)
         mine: Future[GenerationOutcome] | None = None

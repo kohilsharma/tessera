@@ -5,7 +5,6 @@ The prompt text is the contract with the Mock too: `MockSynthesisProvider` reads
 bracketed tokens it finds, so `[A1]` must appear before any other bracket. No bracketed word appears below the evidence.
 """
 
-from dataclasses import replace
 
 from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS
 from tessera.generation.evidence import EVIDENCE_TEXT_MODE_RANK, SelectedEvidence, utf16_prefix, without_citation_brackets
@@ -123,4 +122,4 @@ def repair_request(
         "",
         "Answer again, correcting exactly those problems and keeping to the contract above.",
     ])
-    return replace(analysis_request(evidence, lens, data_mode, params, max_tokens), prompt=prompt)
+    return SynthesisRequest(task="synthesis", system=SYSTEM, prompt=prompt, json=True, max_tokens=max_tokens)

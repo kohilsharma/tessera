@@ -88,7 +88,9 @@ class Settings(BaseSettings):
             number = float(value.strip() or "0") if isinstance(value, str) else float(value)
         except (TypeError, ValueError):
             return default
-        return int(number) if math.isfinite(number) and number > 0 and number.is_integer() else (number if math.isfinite(number) and number > 0 else default)
+        if not (math.isfinite(number) and number > 0):
+            return default
+        return int(number) if number.is_integer() else number
 
     @field_validator("auth_rate_limit_window_ms", "auth_rate_limit_max",
                      "generation_rate_limit_window_ms", "generation_rate_limit_max", mode="before")

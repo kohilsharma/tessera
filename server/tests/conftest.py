@@ -5,6 +5,7 @@ from a template that is migrated once per session. `typeorm_database` is the bas
 shaped like a database TypeORM built (a `migrations` ledger, no `alembic_version`).
 """
 
+import os
 import uuid
 from collections.abc import Iterator
 
@@ -115,3 +116,12 @@ def redis_url() -> Iterator[str]:
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def no_provider_keys(monkeypatch) -> None:
+    """A key exported in the shell must not turn a test into a paid call (ADR-0033): the reference pins these empty too.
+    Only the opt-in live smoke reaches a provider, and it reads `server/.env` itself."""
+    for name in [n for n in os.environ if n.startswith(("SYNTHESIS_", "EMBEDDING_", "MARKET_", "GEMINI_"))]:
+        monkeypatch.delenv(name)
+
