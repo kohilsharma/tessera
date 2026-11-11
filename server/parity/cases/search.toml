@@ -102,6 +102,22 @@ expect_status = 422
 # --- /search: lexical ---------------------------------------------------------------------------
 
 [[case]]
+id = "search-python-whitespace"
+method = "GET"
+path = "/api/v1/search"
+query = { q = "\u0085" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "search-number-prefix-pagination"
+method = "GET"
+path = "/api/v1/search"
+query = { q = "said", pageSize = "0x10", page = "0b10" }
+session = "student"
+expect_status = 200
+
+[[case]]
 id = "search-said-student"
 method = "GET"
 path = "/api/v1/search"
@@ -305,6 +321,14 @@ id = "search-timeline-said"
 method = "GET"
 path = "/api/v1/search/timeline"
 query = { q = "said" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "search-timeline-python-whitespace"
+method = "GET"
+path = "/api/v1/search/timeline"
+query = { q = "\u0085" }
 session = "student"
 expect_status = 200
 

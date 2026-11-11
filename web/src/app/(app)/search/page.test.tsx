@@ -1,25 +1,10 @@
 // Ported from frontend/src/pages/Search.test.tsx (S01-11).
-import { nav } from "@/test/navigation";
+import { renderWithNavigation as renderWithProviders, useLocationSearch } from "@/test/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Search from "./page";
-import { jsonResponse, listEnvelope, renderWithProviders as renderBase } from "@/test/renderWithProviders";
-import { useSearchParams } from "next/navigation";
-import type { ReactElement } from "react";
-
-// The reference's MemoryRouter route, on the mocked next/navigation: the address is set before the render.
-function renderWithProviders(ui: ReactElement, { route = "/" }: { route?: string; path?: string } = {}) {
-  const url = new URL(route, "https://tessera.test");
-  nav.pathname = url.pathname;
-  nav.search = url.search.slice(1);
-  return renderBase(ui);
-}
-
-function useLocationSearch(): string {
-  const search = useSearchParams().toString();
-  return search ? `?${search}` : "";
-}
+import { jsonResponse, listEnvelope } from "@/test/renderWithProviders";
 
 const result = {
   id: "a1",

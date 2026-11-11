@@ -5,7 +5,7 @@ resolved-Ticker join. The Story market panel itself is S01-16's.
 import re
 
 from tessera.lib.list_query import JS_WHITESPACE
-from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT
+from tessera.lib.story_membership import accepted_membership_sql
 
 TICKER = re.compile(r"[A-Z][A-Z0-9]{0,6}(?:[.\-][A-Z]{1,3})?")
 
@@ -33,7 +33,7 @@ RESOLVED_TICKER_JOIN = f"""
        AND ts_e."normalizedName" = COALESCE(ts_al."targetNormalizedName", {_normalized('ts_ga."surfaceName"')})
        AND ts_e."ticker" IS NOT NULL
  WHERE ts_ga."kind" = 'organization'
-   AND ts_a."storyAssignmentStatus" = '{ACCEPTED_ASSIGNMENT}'
+   AND {accepted_membership_sql("ts_a")}
 """
 
 

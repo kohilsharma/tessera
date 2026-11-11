@@ -135,6 +135,15 @@ def test_search_matches_story_text_and_serves_no_body_text(world):
     assert "must never leave the API" not in str(body) and "error correction" not in str(body)
 
 
+@pytest.mark.parametrize("query", ["\u0085", "\x1c"])
+def test_python_only_whitespace_does_not_turn_a_query_into_all_reporting(world, query):
+    world.h.client.app.state.embedder = Counting(fail=True)
+    for path, key in (("/search", "items"), ("/search/timeline", "points")):
+        response = get(world.h, path, q=query)
+        assert response.status_code == 200
+        assert response.json()["total"] == 0 and response.json()[key] == []
+
+
 def test_search_filters_sorts_and_pages_the_fused_set(world):
     h = world.h
     assert world.quantum not in ids(get(h, "/search", q=SEMANTIC_QUERY, category="business").json())
@@ -236,6 +245,14 @@ def test_cache_keys_are_prefixed_away_from_the_references(world):
     get(world.h, "/search", q=SEMANTIC_QUERY)
     keys = [k.decode() for k in app.state.cache.client.keys("*query-embedding*")]
     assert keys and all(k.startswith("tessera-server:query-embedding:v1:") for k in keys)
+
+
+def test_a_hexadecimal_cache_ttl_expires_the_query_embedding_after_sixteen_seconds(world):
+    app = world.h.client.app
+    app.state.settings.search_embedding_cache_ttl_seconds = "0x10"
+    get(world.h, "/search", q=SEMANTIC_QUERY)
+    [key] = app.state.cache.client.keys("*query-embedding*")
+    assert 0 < app.state.cache.client.ttl(key) <= 16
 
 
 # --- /search/timeline ---------------------------------------------------------------------------

@@ -1,26 +1,11 @@
 // Ported from frontend/src/pages/SearchTimeline.test.tsx (S01-11).
-import { nav } from "@/test/navigation";
+import { renderWithNavigation as renderWithProviders, useLocationSearch } from "@/test/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SearchTimeline from "./page";
 import type { SearchTimelineResult } from "@/api/client";
-import { jsonResponse, renderWithProviders as renderBase } from "@/test/renderWithProviders";
-import { useSearchParams } from "next/navigation";
-import type { ReactElement } from "react";
-
-// The reference's MemoryRouter route, on the mocked next/navigation: the address is set before the render.
-function renderWithProviders(ui: ReactElement, { route = "/" }: { route?: string; path?: string } = {}) {
-  const url = new URL(route, "https://tessera.test");
-  nav.pathname = url.pathname;
-  nav.search = url.search.slice(1);
-  return renderBase(ui);
-}
-
-function useLocationSearch(): string {
-  const search = useSearchParams().toString();
-  return search ? `?${search}` : "";
-}
+import { jsonResponse } from "@/test/renderWithProviders";
 
 // #65. What this page owes the reader is the grouping and the axis: matching reporting
 // laid on one shared axis, in a lane per Story, each lane a way into the Story it belongs

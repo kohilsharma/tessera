@@ -84,6 +84,7 @@ class GeminiEmbeddingProvider:
             return []
         res = self.client.post(
             f"{self.api_base.removesuffix('/')}/{self.model}:batchEmbedContents",
+            follow_redirects=True,
             headers={"x-goog-api-key": self.api_key},
             json={
                 "requests": [

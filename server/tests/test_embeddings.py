@@ -126,6 +126,17 @@ def test_gemini_marks_a_query_and_refuses_the_wrong_width_or_a_failed_response()
         GeminiEmbeddingProvider("k", "m", client=client).embed("hello")
 
 
+def test_gemini_follows_a_same_origin_redirect_without_changing_the_request():
+    calls, client = recording([
+        httpx.Response(307, headers={"location": "/redirected"}),
+        httpx.Response(200, json={"embeddings": [{"values": VALUES}]}),
+    ])
+    assert GeminiEmbeddingProvider("test-key", "m", client=client).embed("hello", "query") == VALUES
+    assert len(calls) == 2 and calls[1].url.path == "/redirected"
+    assert calls[1].method == "POST" and calls[1].content == calls[0].content
+    assert calls[1].headers["x-goog-api-key"] == "test-key"
+
+
 def test_openai_prefixes_the_kind_truncates_and_renormalizes_in_index_order():
     long = [3.0, 4.0] + [0.0] * EMBEDDING_DIMENSIONS
     calls, client = recording([
@@ -158,8 +169,29 @@ def test_openai_retries_a_retryable_status_then_refuses_a_short_vector(monkeypat
         OpenAIEmbeddingProvider("k", "m", "https://h", client=client).embed("t")
 
 
-@pytest.mark.parametrize(("raw", "expected"), [("", 7), ("  90 ", 90), ("2.9", 2), ("1_000", 7), ("0", 7), ("-5", 7), ("inf", 7), ("nan", 7), ("x", 7)])
+# Expected values come from running Node's Number(), followed by the reference's TTL/retry rules.
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("", 7), ("  90 ", 90), ("2.9", 2), ("1_000", 7), ("0", 7), ("-5", 7), ("inf", 7), ("nan", 7), ("x", 7),
+    ("0x10", 16), ("0X10", 16), ("0o10", 8), ("0b10", 2), ("+0x10", 7), ("-0x10", 7),
+    ("\u0661\u0662", 7), ("\uff11\uff12", 7), ("\u008512\u0085", 7), ("\x1c12\x1c", 7), ("\ufeff12\ufeff", 12), ("1e2", 100),
+])
 def test_ttl_reads_like_number(raw, expected):
     from tessera.lib.cache import ttl_from_env
 
     assert ttl_from_env(raw, 7) == expected
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("0x10", 16), ("0o10", 8), ("0b10", 2), ("+0x10", 0.5), ("1_000", 0.5),
+    ("2.9", 2.9), ("1e2", 100), ("Infinity", 0.5), (None, 0.5),
+])
+def test_openai_honours_retry_after_with_number_semantics(monkeypatch, raw, expected):
+    delays = []
+    monkeypatch.setattr("tessera.lib.openai_compatible.time.sleep", delays.append)
+    monkeypatch.setattr("tessera.lib.openai_compatible.random.random", lambda: 0)
+    _, client = recording([
+        httpx.Response(429, headers={"retry-after": raw} if raw is not None else {}),
+        httpx.Response(200, json={"data": [{"embedding": VALUES}]}),
+    ])
+    OpenAIEmbeddingProvider("k", "m", "https://h", client=client).embed("t")
+    assert delays == [expected]

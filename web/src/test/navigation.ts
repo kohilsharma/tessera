@@ -1,4 +1,7 @@
 import { vi } from "vitest";
+import type { ReactElement } from "react";
+import { useSearchParams } from "next/navigation";
+import { renderWithProviders } from "./renderWithProviders";
 
 // A push changes the address bar and notifies the hooks subscribed to it.
 const nav = vi.hoisted(() => ({ pathname: "", search: "", listeners: new Set<() => void>() }));
@@ -26,3 +29,16 @@ vi.mock("next/navigation", async () => {
     },
   };
 });
+
+// Set the reference's MemoryRouter address before rendering the ported page.
+export function renderWithNavigation(ui: ReactElement, { route = "/" }: { route?: string } = {}) {
+  const url = new URL(route, "https://tessera.test");
+  nav.pathname = url.pathname;
+  nav.search = url.search.slice(1);
+  return renderWithProviders(ui);
+}
+
+export function useLocationSearch(): string {
+  const search = useSearchParams().toString();
+  return search ? `?${search}` : "";
+}

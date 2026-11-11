@@ -1,26 +1,10 @@
 // Ported from frontend/src/components/timelineRegister.test.tsx (S01-11).
-import { nav } from "@/test/navigation";
+import { renderWithNavigation as renderWithProviders, useLocationSearch } from "@/test/navigation";
 import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TimelineRegister, TimelineTooltip } from "@/components/timelineRegister";
 import type { Timeline } from "@/api/client";
-import { renderWithProviders as renderBase } from "@/test/renderWithProviders";
-import { useSearchParams } from "next/navigation";
-import type { ReactElement } from "react";
-
-// The reference's MemoryRouter route, on the mocked next/navigation: the address is set before the render.
-function renderWithProviders(ui: ReactElement, { route = "/" }: { route?: string; path?: string } = {}) {
-  const url = new URL(route, "https://tessera.test");
-  nav.pathname = url.pathname;
-  nav.search = url.search.slice(1);
-  return renderBase(ui);
-}
-
-function useLocationSearch(): string {
-  const search = useSearchParams().toString();
-  return search ? `?${search}` : "";
-}
 
 // Chapter 05 item 1's own checks, on the component both views draw. jsdom cannot
 // measure a Recharts bar (no canvas, no ResizeObserver — the chart draws nothing),
@@ -67,7 +51,7 @@ function render(t: Timeline = timeline) {
       <TimelineRegister timeline={t} />
       <Location />
     </>,
-    { route: "/stories/s1", path: "/stories/:id" },
+    { route: "/stories/s1" },
   );
 }
 
@@ -133,7 +117,7 @@ describe("the shared timeline chart — picking a period", () => {
         <TimelineRegister timeline={timeline} />
         <Location />
       </>,
-      { route: "/stories/s1?period=2020-06-01T00:00:00.000Z", path: "/stories/:id" },
+      { route: "/stories/s1?period=2020-06-01T00:00:00.000Z" },
     );
 
     expect(periods().every((bar) => !(bar as HTMLInputElement).checked)).toBe(true);

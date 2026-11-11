@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from tessera.embeddings import EmbeddingProvider, to_vector_literal
 from tessera.lib.cache import Cache, ttl_from_env
+from tessera.lib.list_query import JS_WHITESPACE
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.market.story_market import ticker_story_ids_filter
 
@@ -102,7 +103,7 @@ def hybrid_search_article_ids(session: Session, query_text: str, filters: Search
         {
             "q": query_text,
             "vec": query_vector,
-            "no_term": not query_text.strip(),
+            "no_term": not query_text.strip(JS_WHITESPACE),
             "category": filters.category,
             "date_from": filters.date_from,
             "date_to": filters.date_to,
