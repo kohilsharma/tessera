@@ -5,6 +5,7 @@ import math
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tessera.clustering.config import recency_window_hours
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
     VIEW_EDGE_CITATIONS,
@@ -43,6 +44,9 @@ class Settings(BaseSettings):
     embedding_input_style: str = ""
     # Read like the reference's `ttlFromEnv`: a finite positive number, floored, else the caller's fallback.
     search_embedding_cache_ttl_seconds: str = ""
+    # Read like the reference's `ttlFromEnv` and `envNumber`: validated here so a bad value stops the app at startup.
+    corpus_counts_cache_ttl_seconds: str = ""
+    clustering_recency_window_hours: int | float = 168
     graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
     graph_view_nodes: int = VIEW_NODE_CAP
     graph_view_edges_per_entity: int = VIEW_EDGES_PER_ENTITY
@@ -58,6 +62,11 @@ class Settings(BaseSettings):
             "graph_view_theme_facets": 100, "graph_view_edge_citations": 200,
         }[info.field_name]
         return env_number(info.field_name.upper(), value, cls.model_fields[info.field_name].default, low=1, high=high)
+
+    @field_validator("clustering_recency_window_hours", mode="before")
+    @classmethod
+    def recency_window(cls, value):
+        return recency_window_hours(str(value))
 
     @field_validator("auth_rate_limit_window_ms", "auth_rate_limit_max",
                      "generation_rate_limit_window_ms", "generation_rate_limit_max", mode="before")

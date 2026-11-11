@@ -22,6 +22,11 @@ export type ParityRoute = {
    * heights differ by design until then.
    */
   region?: string;
+  /**
+   * Move `region` to the page origin before the shot (visual.spec.ts, `isolateRegion`). For a region below content the
+   * two apps draw differently by design, whose fractional offset would otherwise shift its text by a sub-pixel.
+   */
+  isolate?: boolean;
   /** Exercise the Analysis read's empty/error states on both stacks, without generating anything. */
   analysisState?: "empty" | "error";
   /**
@@ -310,3 +315,23 @@ for (const [suffix, session, palettes] of ROLE_PALETTES) {
     { name: `story-timeline${suffix}`, path: STORY_WITH_MOST_MEMBERS, palettes, ready: "#timeline .entry", region: "#timeline", session },
   );
 }
+
+// S01-13: the Student dashboard whole, and the Admin dashboard by region. The Admin page's other registers are
+// placeholders until S01-15, S01-19, S01-21 and S01-22 (the parity map names each), so its full-page height differs by
+// design: the head and the three registers this ticket ports are compared, each by its heading.
+const adminRegister = (heading: string) => `section.dash-register:has(> .dash-register-head > h2:text-is("${heading}"))`;
+ROUTES.push(
+  { name: "dashboard-student", path: "/dashboard/student", palettes: ROLE_PALETTES[0][2], ready: ".dash-register", session: "student" },
+  { name: "dashboard-admin-head", path: "/dashboard/admin", palettes: ROLE_PALETTES[2][2], ready: ".dash-head", region: ".dash-head", session: "admin" },
+  { name: "dashboard-admin-accounts", path: "/dashboard/admin", palettes: ROLE_PALETTES[2][2], ready: ".dash-counts", region: adminRegister("Accounts"), session: "admin" },
+  { name: "dashboard-admin-counts", path: "/dashboard/admin", palettes: ROLE_PALETTES[2][2], ready: ".dash-counts", region: adminRegister("Corpus counts"), session: "admin" },
+  {
+    name: "dashboard-admin-publishers",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Publishers")} .entry`,
+    region: adminRegister("Publishers"),
+    isolate: true,
+    session: "admin",
+  },
+);

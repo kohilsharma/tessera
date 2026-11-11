@@ -200,4 +200,68 @@ class IntelligenceBrief(Base):
     __tablename__ = "intelligence_briefs"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    title: Mapped[str] = mapped_column(String)
+    category: Mapped[str] = mapped_column(String)
     ownerId: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    updatedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class IngestionConnector(Base):
+    __tablename__ = "ingestion_connectors"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    name: Mapped[str] = mapped_column(String, unique=True)
+    kind: Mapped[str] = mapped_column(String)
+    endpoint: Mapped[str] = mapped_column(String)
+    feedProvidesFullText: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class IngestionRun(Base):
+    __tablename__ = "ingestion_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    connectorId: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    connectorName: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String)
+    startedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completedAt: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    discovered: Mapped[int] = mapped_column(Integer, server_default="0")
+    inserted: Mapped[int] = mapped_column(Integer, server_default="0")
+    enriched: Mapped[int] = mapped_column(Integer, server_default="0")
+    duplicate: Mapped[int] = mapped_column(Integer, server_default="0")
+    rejectedByPolicy: Mapped[int] = mapped_column(Integer, server_default="0")
+    failed: Mapped[int] = mapped_column(Integer, server_default="0")
+    errorSummary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cursor: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class EntityResolutionRun(Base):
+    __tablename__ = "entity_resolution_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    status: Mapped[str] = mapped_column(String)
+    startedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completedAt: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    annotationsRead: Mapped[int] = mapped_column(Integer, server_default="0")
+    articlesRead: Mapped[int] = mapped_column(Integer, server_default="0")
+    considered: Mapped[int] = mapped_column(Integer, server_default="0")
+    promoted: Mapped[int] = mapped_column(Integer, server_default="0")
+    belowFloor: Mapped[int] = mapped_column(Integer, server_default="0")
+    demoted: Mapped[int] = mapped_column(Integer, server_default="0")
+    edgesBuilt: Mapped[int] = mapped_column(Integer, server_default="0")
+    merged: Mapped[int] = mapped_column(Integer, server_default="0")
+    proposed: Mapped[int] = mapped_column(Integer, server_default="0")
+    errorSummary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class PromptTemplate(Base):
+    __tablename__ = "prompt_templates"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    version: Mapped[str] = mapped_column(String)
+    params: Mapped[Any] = mapped_column(JSONB)
+    isCurrent: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    createdByUserId: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))

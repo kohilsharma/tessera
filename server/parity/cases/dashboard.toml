@@ -1,0 +1,245 @@
+# GET /dashboard/student, /dashboard/admin and /admin/publishers under each role and signed out (S01-13, #132).
+#
+# The three handlers run on the template's real corpus under all four sessions, bodies compared exactly and in key order.
+# The signed-out and wrong-role answers (401 and 403) are the ones dashboard.test.ts pins. The template student owns no
+# Briefs or Flashcards, so `dashboard-student-planted` plants three Flashcards (one due, one upcoming, one whose citation
+# names an evidence id the set does not hold) and two Briefs; `dashboard-admin-planted` plants the run-history and prompt
+# rows the template may lack (an unattributable run, a run linked only by enrichment, a run whose connector is gone, a
+# prompt version with generation runs). Both are write cases, so each costs a fresh clone pair; every id the payload
+# serves is fixed in the SQL, because gen_random_uuid() would differ between the clones.
+
+# --- /api/v1/dashboard/student: access ---
+
+[[case]]
+id = "dashboard-student-signed-out"
+method = "GET"
+path = '''/api/v1/dashboard/student'''
+expect_status = 401
+
+[[case]]
+id = "dashboard-student-student"
+method = "GET"
+path = '''/api/v1/dashboard/student'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "dashboard-student-investor"
+method = "GET"
+path = '''/api/v1/dashboard/student'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "dashboard-student-admin"
+method = "GET"
+path = '''/api/v1/dashboard/student'''
+session = "admin"
+expect_status = 403
+
+# --- /api/v1/dashboard/admin: access ---
+
+[[case]]
+id = "dashboard-admin-signed-out"
+method = "GET"
+path = '''/api/v1/dashboard/admin'''
+expect_status = 401
+
+[[case]]
+id = "dashboard-admin-student"
+method = "GET"
+path = '''/api/v1/dashboard/admin'''
+session = "student"
+expect_status = 403
+
+[[case]]
+id = "dashboard-admin-investor"
+method = "GET"
+path = '''/api/v1/dashboard/admin'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "dashboard-admin-admin"
+method = "GET"
+path = '''/api/v1/dashboard/admin'''
+session = "admin"
+expect_status = 200
+
+# --- /api/v1/admin/publishers: access ---
+
+[[case]]
+id = "dashboard-publishers-signed-out"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+expect_status = 401
+
+[[case]]
+id = "dashboard-publishers-student"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+session = "student"
+expect_status = 403
+
+[[case]]
+id = "dashboard-publishers-investor"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "dashboard-publishers-admin"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+session = "admin"
+expect_status = 200
+
+# --- /admin/publishers: query semantics ---
+
+[[case]]
+id = "publishers-page-2"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "2" }
+session = "admin"
+expect_status = 200
+
+# past the last page: empty items, page echoed, totalPages unchanged
+[[case]]
+id = "publishers-page-beyond-the-end"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "100000" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "publishers-page-0-422"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "0" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-page-neg1-422"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "-1" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-page-1p5-422"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "1.5" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-page-wrong-422"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { page = "wrong" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "publishers-q-narrows"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { q = "news" }
+session = "admin"
+expect_status = 200
+
+# trimmed and case-insensitive; the trimmed value is echoed
+[[case]]
+id = "publishers-q-is-trimmed"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { q = "  NEWS  " }
+session = "admin"
+expect_status = 200
+
+# ILIKE wildcards are not escaped in the reference
+[[case]]
+id = "publishers-q-percent-is-a-wildcard"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { q = "%" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "publishers-q-matches-nothing"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { q = "zz-no-such-publisher-zz" }
+session = "admin"
+expect_status = 200
+
+# an array in Express is not a string, so q is ""
+[[case]]
+id = "publishers-q-repeated-reads-as-no-search"
+method = "GET"
+path = '''/api/v1/admin/publishers?q=news&q=times'''
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "publishers-page-size-is-not-a-parameter"
+method = "GET"
+path = '''/api/v1/admin/publishers'''
+query = { pageSize = "5" }
+session = "admin"
+expect_status = 200
+
+# --- planted rows (write cases) ---
+
+# Briefs newest first; the summary counts the due and the upcoming card and not the one with the broken citation
+[[case]]
+id = "dashboard-student-planted"
+method = "GET"
+path = '''/api/v1/dashboard/student'''
+session = "student"
+expect_status = 200
+writes = true
+setup = [
+  '''WITH s AS (SELECT id FROM users WHERE role = $$student$$ AND active ORDER BY "createdAt", id LIMIT 1),
+     ev AS (SELECT "evidenceSetId", "evidenceId", "articleId" FROM evidence_set_articles ORDER BY "evidenceSetId", "evidenceId" LIMIT 1),
+     c AS (
+       INSERT INTO flashcards ("ownerId", "evidenceSetId", question, answer, "dueAt")
+       SELECT s.id, ev."evidenceSetId", q.question, $$a$$, q.due
+         FROM s, ev, (VALUES ($$due$$, TIMESTAMPTZ $$2000-01-01T00:00:00Z$$), ($$upcoming$$, TIMESTAMPTZ $$2999-01-01T00:00:00.123Z$$), ($$broken$$, TIMESTAMPTZ $$2000-01-01T00:00:00Z$$)) AS q(question, due)
+       RETURNING id, question
+     )
+INSERT INTO flashcard_citations ("flashcardId", "evidenceId", "articleId")
+SELECT c.id, CASE c.question WHEN $$broken$$ THEN $$A99$$ ELSE ev."evidenceId" END, ev."articleId" FROM c, ev''',
+  '''INSERT INTO intelligence_briefs (id, title, category, "storyId", "ownerId", "updatedAt")
+SELECT v.id::uuid, v.title, $$technology$$, (SELECT id FROM stories ORDER BY id LIMIT 1), (SELECT id FROM users WHERE role = $$student$$ AND active ORDER BY "createdAt", id LIMIT 1), v.updated::timestamptz
+  FROM (VALUES ($$00000000-0000-4000-8000-0000000000b1$$, $$Older Brief$$, $$2026-01-01T00:00:00Z$$), ($$00000000-0000-4000-8000-0000000000b2$$, $$Newer Brief$$, $$2026-02-01T00:00:00Z$$)) AS v(id, title, updated)''',
+]
+
+# a run with no linked rows, a run linked only by enrichment, a run with no connector name, a run linked by article, and a prompt version with two generation runs
+[[case]]
+id = "dashboard-admin-planted"
+method = "GET"
+path = '''/api/v1/dashboard/admin'''
+session = "admin"
+expect_status = 200
+writes = true
+setup = [
+  '''INSERT INTO ingestion_runs (id, status, "startedAt", "connectorName", inserted, cursor) VALUES
+  ($$00000000-0000-4000-8000-0000000000a1$$, $$succeeded$$, TIMESTAMPTZ $$2090-03-01T00:00:00Z$$, $$Unattributable feed$$, 5, $$secret-cursor$$),
+  ($$00000000-0000-4000-8000-0000000000a2$$, $$succeeded$$, TIMESTAMPTZ $$2090-02-01T00:00:00Z$$, NULL, 0, NULL),
+  ($$00000000-0000-4000-8000-0000000000a3$$, $$failed$$, TIMESTAMPTZ $$2090-01-01T00:00:00Z$$, $$Linked by article$$, 1, NULL)''',
+  '''UPDATE articles SET "ingestionRunId" = $$00000000-0000-4000-8000-0000000000a3$$ WHERE id = (SELECT id FROM articles ORDER BY id LIMIT 1)''',
+  '''INSERT INTO ingestion_run_enrichments ("runId", "articleId") SELECT $$00000000-0000-4000-8000-0000000000a2$$, id FROM articles ORDER BY id LIMIT 1''',
+  '''INSERT INTO prompt_templates (id, version, params, "isCurrent", "createdAt") VALUES
+  ($$00000000-0000-4000-8000-0000000000c1$$, $$parity-v1$$, $${"tone": "plain", "claimCount": {"min": 2, "max": 4}}$$::jsonb, false, TIMESTAMPTZ $$2090-01-01T00:00:00Z$$)''',
+  '''INSERT INTO generation_runs ("storyId", "evidenceSetId", lens, "promptVersion", status, provider, model, "startedAt", "completedAt")
+SELECT e."storyId", e.id, l.lens, $$parity-v1$$, $$completed$$, $$mock$$, $$mock$$, now(), now()
+  FROM (SELECT id, "storyId" FROM evidence_sets WHERE "storyId" IS NOT NULL ORDER BY id LIMIT 1) e, (VALUES ($$student_context$$), ($$investor_implication$$)) AS l(lens)''',
+]
