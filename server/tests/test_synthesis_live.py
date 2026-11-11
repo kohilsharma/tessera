@@ -17,7 +17,7 @@ from tessera.generation.config import DEFAULT_PROMPT_PARAMS, DEFAULT_SYNTHESIS_T
 from tessera.generation.evidence import SelectedEvidence
 from tessera.generation.prompt import analysis_request
 from tessera.generation.validate import validate_analysis
-from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider, url_origin
+from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider
 
 pytestmark = pytest.mark.skipif(os.environ.get("SYNTHESIS_LIVE_SMOKE") != "1", reason="set SYNTHESIS_LIVE_SMOKE=1 to reach a provider")
 
@@ -44,12 +44,13 @@ EVIDENCE = [
 
 def test_real_provider_answers_the_real_prompt_with_claims_that_pass_the_contract():
     env = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
-    api_base, api_key, model = ((env.get(k) or "").strip() for k in ("SYNTHESIS_API_BASE", "SYNTHESIS_API_KEY", "SYNTHESIS_MODEL"))
-    if not (api_base and api_key and model):
-        raise RuntimeError("SYNTHESIS_LIVE_SMOKE needs SYNTHESIS_API_BASE, SYNTHESIS_API_KEY and SYNTHESIS_MODEL in server/.env")
+    names = ("SYNTHESIS_API_BASE", "SYNTHESIS_API_KEY", "SYNTHESIS_MODEL", "SYNTHESIS_ALLOWED_ORIGIN")
+    api_base, api_key, model, allowed_origin = ((env.get(k) or "").strip() for k in names)
+    if not (api_base and api_key and model and allowed_origin):
+        raise RuntimeError(f"SYNTHESIS_LIVE_SMOKE needs {', '.join(names)} in server/.env")
     # The same constructor arguments create_synthesis_provider passes, so the smoke tests the provider as generation builds it.
     provider = OpenAICompatibleSynthesisProvider(
-        api_key, model, api_base, url_origin(api_base), (env.get("SYNTHESIS_THINKING") or "").strip() == "disabled"
+        api_key, model, api_base, allowed_origin, (env.get("SYNTHESIS_THINKING") or "").strip() == "disabled"
     )
     frozen = {row.evidence_id: row.publisher_id for row in EVIDENCE}
     request = replace(analysis_request(EVIDENCE, "student_context", "feed_excerpt", DEFAULT_PROMPT_PARAMS), timeout_ms=DEFAULT_SYNTHESIS_TIMEOUT_MS)

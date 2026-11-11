@@ -5,16 +5,11 @@ The token and time budgets are env-tunable in the reference (`SYNTHESIS_MAX_TOKE
 
 GENERATION_LENSES = ("student_context", "investor_implication")
 CORE_CLAIM_TYPES = ("consensus", "source_specific", "contradiction")
-CLAIM_TYPES = (*CORE_CLAIM_TYPES, *GENERATION_LENSES)
 
 
 def claim_types_for(lens: str) -> list[str]:
     """What a run under one Lens may return: the three core types and that Lens only (ADR-0010)."""
     return [*CORE_CLAIM_TYPES, lens]
-
-
-def is_generation_lens(value: object) -> bool:
-    return isinstance(value, str) and value in GENERATION_LENSES
 
 
 def lens_for_role(role: str) -> str | None:
@@ -33,7 +28,7 @@ EXCERPT_CHARS = 1500  # UTF-16 code units, as JavaScript counts them
 MIN_SURVIVING_CLAIMS = 2
 # Repair, not escalation (ADR-0027): two more attempts, each re-prompting with the specific validation error.
 MAX_REPAIR_ATTEMPTS = 2
-# The shipped PromptTemplate's version label; recorded on every run and part of the reuse key. The migration seeds a row with it.
+# The shipped PromptTemplate's version label; recorded on every run and part of the reuse key. Express's migration seeds a row with it; an Alembic-only database has none until an Admin activates one (D56).
 PROMPT_VERSION = "2026-09-03"
 MAX_REQUESTED_CLAIMS = 8  # the ceiling on a tuned claim count
 TUNED_TEXT_MAX_LENGTH = 240  # UTF-16 code units per tuned free-text field

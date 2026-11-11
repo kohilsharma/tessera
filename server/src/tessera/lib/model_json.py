@@ -11,12 +11,11 @@ import json
 import re
 from typing import Any
 
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.lib.list_query import JS_WHITESPACE, JS_WS
 
-_WS = f"[{re.escape(JS_WHITESPACE)}]"
 _CLOSED_THINKING = re.compile(r"<(thought|think)>[\s\S]*?</\1>")
 _OPEN_THINKING = re.compile(r"<(?:thought|think)>[\s\S]*\Z")
-_FENCE = re.compile(f"```(?:json)?{_WS}*([\\s\\S]*?)```")
+_FENCE = re.compile(f"```(?:json)?{JS_WS}*([\\s\\S]*?)```")
 _BRACES = re.compile(r"\{[\s\S]*\}")
 
 

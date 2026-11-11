@@ -17,15 +17,14 @@ from typing import Any
 
 from tessera.generation.config import MIN_SURVIVING_CLAIMS, claim_types_for
 from tessera.lib.encoding import js_number
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.lib.list_query import JS_WHITESPACE, JS_WS
 from tessera.lib.model_json import parse_model_object
 
-_WS = f"[{re.escape(JS_WHITESPACE)}]"
 _FLAGS = re.ASCII | re.IGNORECASE
 
 
 def _phrase(pattern: str, flags: int = _FLAGS) -> re.Pattern[str]:
-    return re.compile(pattern.replace(r"\s", _WS), flags)
+    return re.compile(pattern.replace(r"\s", JS_WS), flags)
 
 
 # v3 section 16.6, enforced rather than requested: an excerpt is not the report, so "publisher X omitted Y" is a claim the

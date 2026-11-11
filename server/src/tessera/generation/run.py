@@ -119,13 +119,25 @@ class RunFields:
     validationResult: dict[str, Any] | None = None
 
 
+def _scrubbed(value: Any) -> Any:
+    """Provider text can carry a lone surrogate (a `\\ud800` escape). Postgres refuses it in text and jsonb, so every string
+    that reaches a run row is cleaned, as Node's driver does for text (U+FFFD). Node would fail the jsonb column; this does not."""
+    if isinstance(value, str):
+        return without_lone_surrogates(value)
+    if isinstance(value, dict):
+        return {key: _scrubbed(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scrubbed(item) for item in value]
+    return value
+
+
 def insert_run(session: Session, fields: RunFields, *, failure_code: str | None = None, failure_message: str | None = None) -> GenerationRun:
     run = GenerationRun(
         storyId=fields.storyId, evidenceSetId=fields.evidenceSetId, lens=fields.lens, promptVersion=fields.promptVersion,
         provider=fields.provider, model=fields.model, triggeredByUserId=fields.triggeredByUserId, startedAt=fields.startedAt,
-        rawResponse=fields.rawResponse, validationResult=fields.validationResult,
+        rawResponse=_scrubbed(fields.rawResponse), validationResult=_scrubbed(fields.validationResult),
         completedAt=truncate_ms(datetime.now(UTC)),
-        status="failed" if failure_code else "completed", failureCode=failure_code, failureMessage=failure_message,
+        status="failed" if failure_code else "completed", failureCode=failure_code, failureMessage=_scrubbed(failure_message),
     )
     session.add(run)
     session.flush()

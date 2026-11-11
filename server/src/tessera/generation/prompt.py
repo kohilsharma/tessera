@@ -7,8 +7,8 @@ bracketed tokens it finds, so `[A1]` must appear before any other bracket. No br
 
 
 from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS
-from tessera.generation.evidence import EVIDENCE_TEXT_MODE_RANK, SelectedEvidence, utf16_prefix, without_citation_brackets
-from tessera.lib.encoding import iso_ms
+from tessera.generation.evidence import EVIDENCE_TEXT_MODE_RANK, SelectedEvidence, without_citation_brackets
+from tessera.lib.encoding import iso_ms, utf16_prefix
 from tessera.synthesis.base import SynthesisRequest
 
 SYSTEM = (

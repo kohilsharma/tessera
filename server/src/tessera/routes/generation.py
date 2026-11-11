@@ -34,7 +34,7 @@ AWAITING_REVIEW = "This Story's reporting is still awaiting review, so there is 
 NO_TEXT = "This Story's admitted reporting carries no text Tessera can analyse"
 
 
-def resolve_lens(requested: str | None | list[str], role: str) -> str:
+def resolve_lens(requested: object, role: str) -> str:
     """The Lens comes from the role; only an Admin names it. `requested` is None when no Lens was sent at all."""
     derived = lens_for_role(role)
     if requested is not None and derived:

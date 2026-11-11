@@ -7,6 +7,7 @@ become "disable the check that makes cheap models safe". `validate.py` does not 
 
 import math
 import re
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,8 +24,9 @@ from tessera.generation.config import (
     PROMPT_VERSION,
     TUNED_TEXT_MAX_LENGTH,
 )
-from tessera.generation.evidence import utf16_len, without_citation_brackets
-from tessera.lib.list_query import JS_WHITESPACE
+from tessera.generation.evidence import without_citation_brackets
+from tessera.lib.encoding import utf16_len
+from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 
 PG_UNIQUE_VIOLATION = "23505"
 
@@ -52,13 +54,10 @@ def is_version_label(value: object) -> bool:
     return isinstance(value, str) and _VERSION_LABEL.fullmatch(value) is not None  # fullmatch: `$` would accept "v1\n"
 
 
-_JS_WS_RUN = re.compile(f"[{re.escape(JS_WHITESPACE)}]+")
-
-
 def _prompt_safe_clause(value: str) -> str:
     """One line with brackets neutralised: newlines would let a tuned clause pose as further instructions, and a `[A9]` in it
     would be read back as an evidence id by the Mock."""
-    return without_citation_brackets(_JS_WS_RUN.sub(" ", value).strip(JS_WHITESPACE))
+    return without_citation_brackets(JS_WS_RUN.sub(" ", value).strip(JS_WHITESPACE))
 
 
 def _is_integer(value: object) -> bool:
@@ -137,7 +136,7 @@ def create_prompt_template(session: Session, version: str, params: dict[str, Any
     return template
 
 
-def set_prompt_template_current(session: Session, template_id: str) -> PromptTemplate | None:
+def set_prompt_template_current(session: Session, template_id: uuid.UUID) -> PromptTemplate | None:
     """The one mutation on this table: activation. There is deliberately no deactivation; superseding a version means
     activating another. The advisory lock is the reference's own key, so a Node and a Python writer interlock."""
     session.execute(text("SELECT pg_advisory_xact_lock(hashtext('prompt_templates.isCurrent'))"))

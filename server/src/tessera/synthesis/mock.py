@@ -8,8 +8,7 @@ JavaScript differences kept: `/m` anchors and `.` know four line terminators (Py
 import re
 
 from tessera.clustering.config import STORY_NAME_MAX_LENGTH
-from tessera.generation.evidence import utf16_prefix
-from tessera.lib.encoding import dumps
+from tessera.lib.encoding import dumps, utf16_prefix
 from tessera.synthesis.base import SynthesisRequest
 
 _EOL = "\n\r  "

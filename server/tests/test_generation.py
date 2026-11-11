@@ -62,8 +62,6 @@ class Gen:
     def __init__(self, h, corpus) -> None:  # noqa: F811
         self.h, self.corpus = h, corpus
         h.sql('INSERT INTO prompt_templates (version, params, "isCurrent") VALUES (:v, CAST(:p AS jsonb), true)', v=PROMPT_VERSION, p=json.dumps(SHIPPED_PARAMS))
-        for sub, role in (("user_s", "student"), ("user_i", "investor"), ("user_a", "admin")):
-            pass  # the corpus fixture made the three users
         self.n = 0
 
     def use(self, provider, provider_name="mock", model="mock") -> None:
@@ -298,6 +296,16 @@ def test_a_provider_that_throws_on_a_repair_keeps_the_answer_that_provoked_it(ge
     assert body["failureCode"] == "provider_error"
     row = gen.h.sql('SELECT "rawResponse", "validationResult" FROM generation_runs')[0]
     assert row[0] == first and row[1]["claimsReturned"] == 1
+
+
+def test_a_lone_surrogate_in_provider_text_is_recorded_as_a_replacement_character(gen):
+    story, _ = gen.story()
+    gen.use(Scripted("not json \ud800", "not json \ud800", "not json \ud800"))
+    assert gen.post(story).json()["failureCode"] == "unparseable_output"
+    assert gen.h.sql('SELECT "rawResponse" FROM generation_runs')[0][0] == "not json \ufffd"
+    gen.use(Scripted(RuntimeError("down \ud800")))
+    assert gen.post(story).json()["failureCode"] == "provider_error"
+    assert gen.h.sql('SELECT "failureMessage" FROM generation_runs ORDER BY "startedAt" DESC LIMIT 1')[0][0] == "down \ufffd"
 
 
 def test_the_whole_request_shares_one_deadline_across_attempts(gen):
