@@ -614,6 +614,7 @@ dependencies = [
     { name = "alembic" },
     { name = "clerk-backend-api" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -624,7 +625,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
     { name = "testcontainers" },
 ]
@@ -634,6 +634,7 @@ requires-dist = [
     { name = "alembic", specifier = "==1.18.4" },
     { name = "clerk-backend-api", specifier = "==7.1.0" },
     { name = "fastapi", specifier = "==0.162.0" },
+    { name = "httpx", specifier = "==0.28.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.3" },
     { name = "pydantic-settings", specifier = "==2.16.2" },
     { name = "pyjwt", extras = ["crypto"], specifier = "==2.15.1" },
@@ -644,7 +645,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = "==0.28.1" },
     { name = "pytest", specifier = "==9.0.2" },
     { name = "testcontainers", extras = ["postgres"], specifier = "==4.14.1" },
 ]

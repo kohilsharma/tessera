@@ -10,10 +10,12 @@ import {
   LENS_LABELS,
   getMe,
   getStory,
+  getStoryTimeline,
   getStoryAnalysis,
   type GenerationLens,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
+import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
 import { ArticleEntry } from "@/components/indexArchetype";
 import { SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
@@ -22,10 +24,9 @@ import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, Retryabl
 import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
 
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
-// here. Three things the reference page also carries stay out until the ticket that ports their API:
+// here. Two things the reference page also carries stay out until the ticket that ports their API:
 //   - the Analysis section's Request analysis command and its failed-run state (S01-15, #134), and its Save
 //     control (the Brief tickets). The section reads an existing analysis (S01-10, #129).
-//   - the Timeline section and the rail's "Timeline summary" (S01-11, #130)
 //   - the role panels: the Student desk (S01-17/S01-18), the Operator panel (S01-21) and the Investor
 //     market section (S01-16). `GET /stories/:id` already answers their fields.
 // Each goes where its comment sits, so the page order stays the reference's.
@@ -35,6 +36,9 @@ export default function StoryDetailPage() {
   // Read from the cache the shell's identity menu fills. An Admin is the one caller who must say which Lens they
   // read through, because they are neither audience (ADR-0027).
   const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  // A fetch on render: a timeline is computed from rows that already exist (ADR-0020), and its own request,
+  // so this register owns its own four states.
+  const timeline = useQuery({ queryKey: ["story-timeline", id], queryFn: () => getStoryTimeline(id), enabled: !!id });
   const isAdmin = me.data?.role === "admin";
   const [adminLens, setAdminLens] = useState<GenerationLens>("student_context");
   const existingAnalysis = useQuery({
@@ -146,7 +150,26 @@ export default function StoryDetailPage() {
                 </div>
               </dl>
             </RecordSection>
-            {/* Slot (S01-11): the "Timeline summary" section, linking to #timeline. */}
+            {/* The timeline in one line, linking to the section that carries it —
+                stated only where there is a timeline to state; a Story with none
+                says so in its own section, not from the rail. */}
+            {timeline.data && (timeline.data.points.length > 0 || timeline.data.events.length > 0) && (
+              <RecordSection heading="Timeline summary">
+                <p className="record-prose">
+                  <a href="#timeline">
+                    {timeline.data.from && timeline.data.to ? (
+                      <>
+                        Reporting {PERIOD_LABELS[timeline.data.granularity]},{" "}
+                        {new Date(timeline.data.from).toLocaleDateString()} to{" "}
+                        {new Date(timeline.data.to).toLocaleDateString()}.
+                      </>
+                    ) : (
+                      <>No datable reporting yet.</>
+                    )}
+                  </a>
+                </p>
+              </RecordSection>
+            )}
           </>
         }
       >
@@ -219,7 +242,23 @@ export default function StoryDetailPage() {
 
         {/* Slot (S01-16): the Investor "Market intelligence" section. */}
 
-        {/* Slot (S01-11): the "Timeline" section (id="timeline"). */}
+        {/* #64: the reporting ordered over time against the analytical events that happened to it. */}
+        <RecordSection id="timeline" heading="Timeline">
+          {timeline.isPending && <PendingState>Assembling this Story's timeline…</PendingState>}
+          {timeline.isError && (
+            <RetryableError
+              message={`Could not load this Story's timeline: ${(timeline.error as Error).message}`}
+              onRetry={() => timeline.refetch()}
+              retrying={timeline.isFetching}
+            />
+          )}
+          {timeline.data &&
+            (timeline.data.points.length === 0 && timeline.data.events.length === 0 ? (
+              <EmptyState>This Story has no datable reporting yet.</EmptyState>
+            ) : (
+              <TimelineRegister timeline={timeline.data} />
+            ))}
+        </RecordSection>
       </Rail>
     </main>
   );

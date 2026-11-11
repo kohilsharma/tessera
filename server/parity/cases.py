@@ -14,6 +14,7 @@ headers = ["content-type", "x-request-id"]   # extra headers to compare (these t
 request_headers = { "If-None-Match" = "*" }  # sent to both stacks
 raw_body = "{bad"       # a literal body; omit `body` when this is set
 setup = ["UPDATE users SET ..."]  # SQL run on both clones before the request (use with writes = true)
+setup = ["UPDATE articles SET embedding = '{mock_vector:some text}' ..."]   # the Mock's vector for that text
 path = "/api/v1/admin/users/{user:student}"   # {user:<session kind>} is that session's user id, the same on both clones
 path = "/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}"   # first column of the first row, read after `setup`
 pending = "S01-06: ..." # optional: not runnable yet, reported as pending

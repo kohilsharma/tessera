@@ -458,3 +458,90 @@ export function getArticle(id: string): Promise<ArticleDetail | null> {
 }
 
 // #22: mirrors backend/src/routes/search.ts's hybrid (FTS + vector, RRF) search.
+
+// CONTEXT.md "Timeline" — mirrors backend/src/timeline/buildTimeline.ts. A *computed*
+// read view: nothing here is generated, so it is a plain fetch on render, unlike the
+// analysis on the same record.
+export type TimelineGranularity = "hour" | "day" | "week";
+
+// `storyId` is on every point because the seam is shared: a Story's timeline knows
+// whose points these are, and the search timeline (#65) groups by it into lanes.
+export type TimelinePoint = ArticleSummary & { storyId: string | null };
+
+export type TimelineEvent =
+  | { kind: "evidence_frozen"; id: string; at: string; articleCount: number }
+  | { kind: "analysis_completed"; id: string; at: string; lens: GenerationLens };
+
+export type Timeline = {
+  from: string | null;
+  to: string | null;
+  granularity: TimelineGranularity;
+  points: TimelinePoint[];
+  events: TimelineEvent[];
+  volume: { periodStart: string; count: number }[];
+};
+
+export function getStoryTimeline(id: string): Promise<Timeline> {
+  return getJson(`/api/v1/stories/${id}/timeline`, "Could not load this Story's timeline");
+}
+
+// #22: mirrors backend/src/routes/search.ts's hybrid (FTS + vector, RRF) search.
+export type SearchSortField = "relevance" | "publishedAt";
+
+// No analysisText: body text is served only by the Article detail endpoint, so a
+// result links through to it rather than carrying it. That is one read path per
+// body, which is what keeps the Terms Class check in one place (ADR-0032).
+export type SearchResult = ArticleSummary & {
+  story: { id: string; slug: string; title: string };
+  score: number;
+};
+
+export type SearchParams = {
+  q: string;
+  page?: number;
+  pageSize?: number;
+  category?: StoryCategory;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: `${SearchSortField}:asc` | `${SearchSortField}:desc`;
+  // Chapter 06 item 4: narrows to Stories whose accepted members resolve to this
+  // Ticker, and stands in for `q` — a watchlist row links here with no term typed.
+  ticker?: string;
+};
+
+export function search(params: SearchParams): Promise<ListEnvelope<SearchResult>> {
+  return getJson(`/api/v1/search${toQueryString(params)}`, "Could not run this search");
+}
+
+// #65: the same query's matches on one time axis, grouped into a lane per Story. Mirrors
+// backend/src/routes/search.ts — the axis is the timeline seam's, and relevance is the
+// search endpoint's, so both surfaces agree about what matched.
+export type SearchTimelineLane = {
+  // The same Story projection a result row carries, so both readings of a search name a
+  // Story the one way.
+  story: { id: string; slug: string; title: string };
+  // Index-aligned with `volume` on the timeline itself: a lane is bucketed against the
+  // shared axis, never its own span, which is what makes parallel coverage read as
+  // parallel rather than as two charts.
+  volume: number[];
+};
+
+export type SearchTimelineResult = Timeline & {
+  lanes: SearchTimelineLane[];
+  // Every match the query has, which can be more than one axis carries — the endpoint
+  // takes the most relevant up to its cap, and this is how the reader is told so.
+  total: number;
+};
+
+// No page, no pageSize, no sort: a timeline is a set, and its order is time. The endpoint
+// accepts all three so a URL switched over from /search never dead-ends, and pins the axis
+// to relevance itself, so leaving them off here cannot read differently from carrying them.
+// `ticker` rides along for the same reason (chapter 06 item 4).
+export type SearchTimelineParams = Pick<SearchParams, "q" | "category" | "dateFrom" | "dateTo" | "ticker">;
+
+export function searchTimeline(params: SearchTimelineParams): Promise<SearchTimelineResult> {
+  return getJson(
+    `/api/v1/search/timeline${toQueryString(params)}`,
+    "Could not lay this search out on a timeline",
+  );
+}

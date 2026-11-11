@@ -5,7 +5,12 @@ import StoryDetailPage from "./page";
 import { jsonResponse, renderWithProviders } from "@/test/renderWithProviders";
 import type { StoryAnalysis, UserRole } from "@/api/client";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "s1" }) }));
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ id: "s1" }),
+  useRouter: () => ({ push: () => {}, replace: () => {} }),
+  usePathname: () => "/stories/s1",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -77,6 +82,7 @@ function render(role: UserRole, answer: unknown | (() => Promise<Response>)) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const url = String(input);
     if (url.includes("/auth/me")) return jsonResponse({ id: "u1", email: "u@b.c", role, colorMode: "light", active: true });
+    if (url.includes("/timeline")) return jsonResponse({ from: null, to: null, granularity: "day", points: [], events: [], volume: [] });
     if (url.includes("/analysis")) {
       asked.push(url);
       return typeof answer === "function" ? (answer as () => Promise<Response>)() : jsonResponse(answer);

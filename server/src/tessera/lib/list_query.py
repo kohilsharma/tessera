@@ -37,19 +37,27 @@ def is_uuid(value: str) -> bool:
     return UUID_RE.fullmatch(value) is not None
 
 
+def parse_number(raw: str) -> float:
+    """JavaScript's `Number(string)`: its whitespace, ASCII decimal grammar and unsigned base prefixes."""
+    value = raw.strip(JS_WHITESPACE)
+    if not value:
+        return 0.0
+    if re.fullmatch(r"0(?:[xX][0-9a-fA-F]+|[oO][0-7]+|[bB][01]+)", value):
+        try:
+            return float(int(value, 0))
+        except OverflowError:
+            return math.inf
+    if not re.fullmatch(r"[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity)", value):
+        return math.nan
+    return float(value)
+
+
 def positive_int(raw: list[str], fallback: int, errors: list[str], field: str) -> int:
     """`parsePositiveInt`: JavaScript's `Number(value)` must be a whole number of at least 1. A repeated param is NaN."""
     if not raw:
         return fallback
-    # Python float() accepts non-ASCII digits that JavaScript Number() refuses, so trim JavaScript's whitespace set, then require ASCII.
-    text = raw[0].strip(JS_WHITESPACE) if len(raw) == 1 else "x"
-    if not text.isascii() or any(c.isspace() for c in text):  # float() also trims \x1c-\x1f, which JavaScript does not
-        text = "x"
-    try:
-        n = 0.0 if text == "" else float(text) if "_" not in text else math.nan
-    except ValueError:
-        n = math.nan
-    if math.isnan(n) or math.isinf(n) or n != int(n) or n < 1:  # shortcut: no 0x/0o/0b literals, which JS Number() accepts
+    n = parse_number(raw[0]) if len(raw) == 1 else math.nan
+    if not math.isfinite(n) or n != int(n) or n < 1:
         errors.append(f"{field} must be a positive integer")
         return fallback
     return int(n)
@@ -212,13 +220,15 @@ def parse_list_query(
     allowed_sort_by: Sequence[str],
     default_sort_by: str,
     allowed_categories: Sequence[str] | None = None,
+    max_page_size: int | None = None,
 ) -> ListQuery:
     """Raises 422 with every problem joined by "; ", in the reference's order."""
     errors: list[str] = []
     page = positive_int(params.getlist("page"), 1, errors, "page")
     page_size = positive_int(params.getlist("pageSize"), DEFAULT_PAGE_SIZE, errors, "pageSize")
-    if page_size > MAX_PAGE_SIZE:
-        errors.append(f"pageSize must be at most {MAX_PAGE_SIZE}")
+    max_page_size = max_page_size or MAX_PAGE_SIZE
+    if page_size > max_page_size:
+        errors.append(f"pageSize must be at most {max_page_size}")
 
     raw_sort = joined(params, "sort")
     parts = (default_sort_by if raw_sort is None else raw_sort).split(":")

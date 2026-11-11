@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     clerk_issuer: str = ""
     # Test sessions: a local public key stands in for Clerk's. Never set it beside a real Clerk key.
     test_session_public_key: str = ""
+    # Embeddings (S01-11): the reference's EMBEDDING_* names and selection (`createEmbeddingProvider`).
+    embedding_provider: str = ""
+    gemini_api_key: str = ""
+    embedding_api_key: str = ""
+    embedding_model: str = ""
+    embedding_api_base: str = ""
+    embedding_input_style: str = ""
+    # Read like the reference's `ttlFromEnv`: a finite positive number, floored, else the caller's fallback.
+    search_embedding_cache_ttl_seconds: str = ""
 
     @field_validator("auth_rate_limit_window_ms", "auth_rate_limit_max",
                      "generation_rate_limit_window_ms", "generation_rate_limit_max", mode="before")
