@@ -18,17 +18,13 @@ from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
 from tessera.graph.config import (
-    ENTITY_PROMOTION_FLOOR,
     GDELT_RETENTION_DAYS,
     GRAPH_EXCLUDED_NAMES_SQL,
     NEIGHBOURHOOD_DEPTH,
-    VIEW_EDGE_CITATIONS,
-    VIEW_EDGES_PER_ENTITY,
-    VIEW_NODE_CAP,
-    VIEW_THEME_FACETS,
 )
 from tessera.graph.edge_bound import both_ends_bound_sql
 from tessera.lib.story_membership import accepted_membership_sql
+from tessera.settings import Settings
 
 # The citations every statement reads, and the only place the Theme facet is applied: `:theme` is a Theme or NULL, and NULL
 # is the whole graph. Applied to the citations rather than to the picture afterwards, so a facet narrows what an edge
@@ -211,19 +207,19 @@ def _edge(row: Any) -> dict[str, Any]:
     return {"entityAId": row.entityAId, "entityBId": row.entityBId, "weight": row.weight}
 
 
-def load_graph_view(session: Session) -> dict[str, Any]:
+def load_graph_view(session: Session, settings: Settings) -> dict[str, Any]:
     # `None` for the facet throughout: the global view is every reader's one shared picture.
     conn = _snapshot(session)
-    nodes = [_node(row) for row in conn.execute(text(NODES_SQL), {"theme": None, "node_cap": VIEW_NODE_CAP})]
+    nodes = [_node(row) for row in conn.execute(text(NODES_SQL), {"theme": None, "node_cap": settings.graph_view_nodes})]
     substrate = conn.execute(text(SUBSTRATE_SQL)).one()
     edges = (
-        [_edge(row) for row in conn.execute(text(EDGES_SQL), {"theme": None, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY})]
+        [_edge(row) for row in conn.execute(text(EDGES_SQL), {"theme": None, "ids": [str(n["id"]) for n in nodes], "edge_bound": settings.graph_view_edges_per_entity})]
         if nodes
         else []
     )
     return {
         "retainedDays": GDELT_RETENTION_DAYS,
-        "promotionFloor": ENTITY_PROMOTION_FLOOR,
+        "promotionFloor": settings.graph_entity_promotion_floor,
         "entityCount": substrate.entityCount,
         "articleCount": substrate.articleCount,
         "from": substrate._mapping["from"],
@@ -233,14 +229,14 @@ def load_graph_view(session: Session) -> dict[str, Any]:
     }
 
 
-def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | None) -> dict[str, Any] | None:
+def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | None, settings: Settings) -> dict[str, Any] | None:
     """One Entity's neighbourhood, or None where the graph no longer holds that name (the route answers 404)."""
     conn = _snapshot(session)
     focus = conn.execute(text(FOCUS_SQL), {"theme": theme, "focus": entity_id}).first()
     if focus is None:
         return None
-    neighbours = conn.execute(text(NEIGHBOURS_SQL), {"theme": theme, "focus": entity_id, "neighbour_cap": VIEW_NODE_CAP - 1}).all()
-    themes = conn.execute(text(THEMES_SQL), {"focus": entity_id, "theme_cap": VIEW_THEME_FACETS}).all()
+    neighbours = conn.execute(text(NEIGHBOURS_SQL), {"theme": theme, "focus": entity_id, "neighbour_cap": settings.graph_view_nodes - 1}).all()
+    themes = conn.execute(text(THEMES_SQL), {"focus": entity_id, "theme_cap": settings.graph_view_theme_facets}).all()
     # The focus is a node like any other, drawn from the profile so its size means what every other node's size means.
     nodes = [_node(focus), *(_node(row) for row in neighbours)]
     edges = (
@@ -248,7 +244,7 @@ def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | Non
             _edge(row)
             for row in conn.execute(
                 text(NEIGHBOURHOOD_EDGES_SQL),
-                {"theme": theme, "ids": [str(n["id"]) for n in nodes], "edge_bound": VIEW_EDGES_PER_ENTITY, "focus": entity_id},
+                {"theme": theme, "ids": [str(n["id"]) for n in nodes], "edge_bound": settings.graph_view_edges_per_entity, "focus": entity_id},
             )
         ]
         if neighbours
@@ -256,7 +252,7 @@ def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | Non
     )
     return {
         "retainedDays": GDELT_RETENTION_DAYS,
-        "promotionFloor": ENTITY_PROMOTION_FLOOR,
+        "promotionFloor": settings.graph_entity_promotion_floor,
         "depth": NEIGHBOURHOOD_DEPTH,
         "focus": {
             "id": focus.id,
@@ -275,12 +271,12 @@ def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | Non
     }
 
 
-def load_edge_citations(session: Session, entity_a_id: str, entity_b_id: str, theme: str | None) -> dict[str, Any] | None:
+def load_edge_citations(session: Session, entity_a_id: str, entity_b_id: str, theme: str | None, settings: Settings) -> dict[str, Any] | None:
     """The Articles one edge was observed in, newest first, metadata only (`to_public_article` leaves out the body, and so
     does this projection). None where the graph holds no edge for the pair: an empty list would assert a co-mention that
     was never reported. One statement, so its snapshot is its own and the session's default level will do."""
     rows = session.execute(
-        text(CITATIONS_SQL), {"theme": theme, "a": entity_a_id, "b": entity_b_id, "citation_cap": VIEW_EDGE_CITATIONS}
+        text(CITATIONS_SQL), {"theme": theme, "a": entity_a_id, "b": entity_b_id, "citation_cap": settings.graph_view_edge_citations}
     ).all()
     if not rows:
         return None

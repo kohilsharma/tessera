@@ -31,14 +31,14 @@ def theme_of(request: Request) -> str | None:
 
 
 @router.get("/graph")
-def graph(_user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
-    return JSONResponse(load_graph_view(session))
+def graph(request: Request, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
+    return JSONResponse(load_graph_view(session, request.app.state.settings))
 
 
 @router.get("/graph/entities/{entity_id}")
 def entity_neighbourhood(entity_id: str, request: Request, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     # 404 for an id that is not a uuid as well as for one the graph does not hold: both are a link that no longer resolves.
-    view = load_entity_neighbourhood(session, entity_id, theme_of(request)) if is_uuid(entity_id) else None
+    view = load_entity_neighbourhood(session, entity_id, theme_of(request), request.app.state.settings) if is_uuid(entity_id) else None
     if view is None:
         raise ApiError(404, "Entity not found")
     return JSONResponse(view)
@@ -49,7 +49,7 @@ def edge_evidence(
     entity_id: str, other_entity_id: str, request: Request, _user: User = Depends(current_user), session: Session = Depends(get_session)
 ) -> JSONResponse:
     evidence = (
-        load_edge_citations(session, entity_id, other_entity_id, theme_of(request))
+        load_edge_citations(session, entity_id, other_entity_id, theme_of(request), request.app.state.settings)
         if is_uuid(entity_id) and is_uuid(other_entity_id)
         else None
     )

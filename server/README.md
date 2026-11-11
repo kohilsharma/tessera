@@ -36,6 +36,11 @@ the reference defaults. Auth and generation share the reference's Redis bucket p
 uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, so behind the Next rewrite the limiter keys on
 the browser address, where Express keys on the socket address (Next itself). Keep that default.
 
+Graph settings use the same environment/dotenv source: `GRAPH_ENTITY_PROMOTION_FLOOR` (5, range 1-1000),
+`GRAPH_VIEW_NODES` (50, 1-200), `GRAPH_VIEW_EDGES_PER_ENTITY` (6, 1-100),
+`GRAPH_VIEW_THEME_FACETS` (12, 1-100), and `GRAPH_VIEW_EDGE_CITATIONS` (20, 1-200).
+Blank values use the defaults; invalid values refuse app startup, as in the reference.
+
 Conventions every route follows (they are what the Express reference does):
 
 - Return `tessera.lib.encoding.JSONResponse`, not a bare dict. FastAPI's own encoder prints a datetime

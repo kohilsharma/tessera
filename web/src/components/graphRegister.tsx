@@ -11,6 +11,7 @@ import type { Css, ElementDefinition, StylesheetJson } from "cytoscape";
 import { ArrowsOut, MagnifyingGlassMinus, MagnifyingGlassPlus } from "@phosphor-icons/react";
 import { ENTITY_KINDS, ENTITY_KIND_LABELS, type EntityKind, type GraphEdge, type GraphNode } from "@/api/client";
 import { peakOf } from "./scale";
+import { RetryableError } from "./uiStates";
 
 // The plugin registration is once per page load, as the reference's module-level one is: fcose is the layout both
 // graph surfaces draw (chapter 05 item 3), and registering it per plot would be the same registration made twice.
@@ -410,6 +411,7 @@ export function GraphPlot({
   // Bumped each time a canvas has been drawn: Cytoscape arrives after the first render, and the search and reveal
   // effects below act on a canvas that exists, so they re-run when one does.
   const [drawn, setDrawn] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
   // The latest handlers, read at tap time: in the dependency list they would tear down and
   // re-run the force layout on every render that redefines a callback, and a graph that
@@ -426,6 +428,7 @@ export function GraphPlot({
     const container = plot.current;
     let cancelled = false;
     let cy: cytoscape.Core | null = null;
+    setFailed(false);
     void loadCytoscape().then((cytoscape) => {
       if (cancelled) return;
       cy = cytoscape({
@@ -500,8 +503,11 @@ export function GraphPlot({
       cy.on("mouseout", "node, edge", clearHover);
       setDrawn((count) => count + 1);
     }).catch((error: unknown) => {
-      // A chunk that fails to load leaves the frame, the legend and the register in words, which are the reading a
-      // keyboard and a screen reader get anyway; say so in the console rather than as an unhandled rejection.
+      if (cancelled) return;
+      cy?.destroy();
+      cy = null;
+      graph.current = null;
+      setFailed(true);
       console.error("The graph canvas could not be loaded", error);
     });
 
@@ -551,25 +557,29 @@ export function GraphPlot({
   }, [revealId, view, focusId, drawn]);
 
   return (
-    <div className="graph-plot-frame">
-      <div className="graph-plot" ref={plot} role="img" aria-label={label} />
-      <div className="graph-controls" role="group" aria-label="Graph controls">
-        <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => graph.current?.zoom(graph.current.zoom() + 0.2)}>
-          <MagnifyingGlassPlus aria-hidden="true" size={20} />
-        </button>
-        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => graph.current?.zoom(graph.current.zoom() - 0.2)}>
-          <MagnifyingGlassMinus aria-hidden="true" size={20} />
-        </button>
-        <button type="button" aria-label="Fit graph" title="Fit graph" onClick={() => graph.current?.fit(undefined, 28)}>
-          <ArrowsOut aria-hidden="true" size={20} />
-        </button>
-      </div>
-      {tooltip && (
-        <div className="graph-tooltip" role="tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
-          {tooltip.text}
+    <>
+      {/* A failed module import is cached by the browser until a new document loads. */}
+      {failed && <RetryableError message="Could not load the graph canvas." onRetry={() => window.location.reload()} retrying={false} />}
+      <div className="graph-plot-frame">
+        <div className="graph-plot" ref={plot} role="img" aria-label={label} />
+        <div className="graph-controls" role="group" aria-label="Graph controls">
+          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={failed || drawn === 0} onClick={() => graph.current?.zoom(graph.current.zoom() + 0.2)}>
+            <MagnifyingGlassPlus aria-hidden="true" size={20} />
+          </button>
+          <button type="button" aria-label="Zoom out" title="Zoom out" disabled={failed || drawn === 0} onClick={() => graph.current?.zoom(graph.current.zoom() - 0.2)}>
+            <MagnifyingGlassMinus aria-hidden="true" size={20} />
+          </button>
+          <button type="button" aria-label="Fit graph" title="Fit graph" disabled={failed || drawn === 0} onClick={() => graph.current?.fit(undefined, 28)}>
+            <ArrowsOut aria-hidden="true" size={20} />
+          </button>
         </div>
-      )}
-    </div>
+        {tooltip && (
+          <div className="graph-tooltip" role="tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
+            {tooltip.text}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

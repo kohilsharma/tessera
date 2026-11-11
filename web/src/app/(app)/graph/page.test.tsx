@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import Graph from "./page";
 import type { GraphView } from "@/api/client";
 import { jsonResponse } from "@/test/renderWithProviders";
+import cytoscape from "cytoscape";
 
 // #68. jsdom has no canvas, so Cytoscape is stubbed and what is asserted is everything
 // the page owes a reader *besides* the picture: which corpus this is and over what
@@ -78,6 +79,23 @@ async function canvasDrawn() {
 }
 
 describe("Knowledge graph — UI states", () => {
+  it("offers a page reload when the canvas fails and keeps the reporting readable", async () => {
+    vi.mocked(cytoscape).mockImplementationOnce(() => { throw new Error("canvas unavailable"); });
+    const reload = vi.fn();
+    vi.stubGlobal("location", { pathname: "/graph", reload });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the graph canvas");
+      expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("says it is reading the graph while the request is in flight", () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
 

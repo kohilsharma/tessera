@@ -24,6 +24,7 @@ from tessera.graph.config import (
     env_number,
 )
 from tessera.graph.view import _snapshot
+from tessera.settings import Settings
 from tests.test_auth import h  # noqa: F401  (the app, database and in-memory Clerk fixture)
 from tests.test_readers import Corpus, get
 
@@ -475,14 +476,45 @@ def test_the_facet_carries_into_the_drawer_so_the_weight_stated_is_the_list_serv
 
 # --- config -------------------------------------------------------------------------------------
 
-def test_a_bad_bound_refuses_to_load_like_the_reference(monkeypatch):
-    from tessera.graph import config
-
-    monkeypatch.setitem(config._ENV, "GRAPH_VIEW_NODES", "201")
+def test_a_bad_bound_refuses_to_load_like_the_reference():
     with pytest.raises(ValueError, match='GRAPH_VIEW_NODES must be an integer between 1 and 200, got "201"'):
-        env_number("GRAPH_VIEW_NODES", 50, low=1, high=200)
-    monkeypatch.setitem(config._ENV, "GRAPH_VIEW_NODES", "  ")
-    assert env_number("GRAPH_VIEW_NODES", 50, low=1, high=200) == 50
-    monkeypatch.setitem(config._ENV, "GRAPH_VIEW_NODES", "2.5")
+        env_number("GRAPH_VIEW_NODES", "201", 50, low=1, high=200)
+    assert env_number("GRAPH_VIEW_NODES", "  ", 50, low=1, high=200) == 50
     with pytest.raises(ValueError):
-        env_number("GRAPH_VIEW_NODES", 50, low=1, high=200)
+        env_number("GRAPH_VIEW_NODES", "2.5", 50, low=1, high=200)
+
+
+def test_dotenv_graph_settings_reach_all_three_read_handlers(g, tmp_path, monkeypatch):
+    values = {
+        "graph_entity_promotion_floor": 7, "graph_view_nodes": 3, "graph_view_edges_per_entity": 1,
+        "graph_view_theme_facets": 1, "graph_view_edge_citations": 2,
+    }
+    for field in values:
+        monkeypatch.delenv(field.upper(), raising=False)
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("\n".join(f"{field.upper()}={value}" for field, value in values.items()))
+    original = g.h.client.app.state.settings
+    configured = Settings(**original.model_dump(exclude=set(values)), _env_file=dotenv)
+    assert {field: getattr(configured, field) for field in values} == values
+    g.h.client.app.state.settings = configured
+
+    for article_id, *_ in g.co_mention(["Ada", "Babbage", "Grace", "Hopper"], 4):
+        g.theme(article_id, "A")
+        g.theme(article_id, "B")
+    body = graph(g)
+    assert body["promotionFloor"] == 7 and len(body["nodes"]) == 3
+    assert len(body["edges"]) < 3  # one strongest tie per end, rather than the default six
+    body = neighbourhood(g, "Ada")
+    assert body["promotionFloor"] == 7 and len(body["nodes"]) == 3 and len(body["themes"]) == 1
+    evidence = citations(g, "Ada", "Babbage")
+    assert evidence["weight"] == 4 and len(evidence["citations"]) == 2
+
+
+@pytest.mark.parametrize("raw, expected", [("\ufeff", 50), ("\u001c", None), ("201", None), ("2.5", None), ("0x10", 16)])
+def test_graph_settings_keep_javascript_number_and_whitespace_rules(raw, expected):
+    kwargs = {"database_url": "postgresql://unused/isolated", "redis_url": "redis://localhost/0", "_env_file": None}
+    if expected is None:
+        with pytest.raises(ValueError, match="GRAPH_VIEW_NODES must be an integer between 1 and 200"):
+            Settings(**kwargs, graph_view_nodes=raw)
+    else:
+        assert Settings(**kwargs, graph_view_nodes=raw).graph_view_nodes == expected
