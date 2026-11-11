@@ -34,7 +34,6 @@ class HashReport:
     rows_matched: int = 0
     rows_text_changed: int = 0  # the Article's text or mode moved since the freeze (ADR-0024); expected after enrichment
     rows_not_recomputable: int = 0  # the Article has no text now
-    excerpts_checked: int = 0
     problems: list[str] = field(default_factory=list)  # every mismatch that is not explained
 
 
@@ -90,7 +89,6 @@ def _verify_rows(session: Session, report: HashReport) -> None:
             report.rows_not_recomputable += 1
         elif content_hash_of(current_text) == stored_hash:
             report.rows_matched += 1
-            report.excerpts_checked += 1
             if excerpt_of(current_text) != stored_excerpt:
                 report.problems.append(f"{where}: text unchanged but excerpt differs")
         elif snapshot_mode is not None and current_mode != snapshot_mode:
@@ -100,13 +98,17 @@ def _verify_rows(session: Session, report: HashReport) -> None:
             report.problems.append(f"{where}: articleContentHash differs and the mode did not move ({current_mode})")
 
 
-def _row_json(row: SelectedEvidence) -> dict[str, Any]:
+def row_json(row: SelectedEvidence) -> dict[str, Any]:
     return {
         "evidenceId": row.evidence_id, "articleId": row.article_id, "articleContentHash": row.article_content_hash,
         "title": row.title, "url": row.url, "publishedAt": iso_ms(row.published_at), "analysisTextMode": row.analysis_text_mode,
         "publisherId": row.publisher_id, "publisherName": row.publisher_name, "publisherDomain": row.publisher_domain,
         "termsClass": row.terms_class, "sourceRank": row.source_rank, "selectionReason": row.selection_reason, "excerpt": row.excerpt,
     }
+
+
+def selection_json(rows: list[SelectedEvidence]) -> dict[str, Any]:
+    return {"rows": [row_json(r) for r in rows], "contentHash": evidence_content_hash(rows)}
 
 
 def compare_selection(session: Session, ts_selection: dict[str, Any]) -> tuple[int, list[str]]:
@@ -116,7 +118,7 @@ def compare_selection(session: Session, ts_selection: dict[str, Any]) -> tuple[i
     try:
         for story_id, expected in ts_selection.items():
             mine = select_evidence(session, story_id)
-            got = {"rows": [_row_json(r) for r in mine], "contentHash": evidence_content_hash(mine)}
+            got = selection_json(mine)
             if got != expected:
                 problems.append(f"story {story_id}: TS {[r['articleId'][:8] + r['evidenceId'] for r in expected['rows']]} "
                                 f"hash {expected['contentHash'][:12]}, Python {[r['articleId'][:8] + r['evidenceId'] for r in got['rows']]} "

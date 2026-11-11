@@ -7,9 +7,10 @@ Every expected hash, excerpt and selection comes from running the TS code, never
 The first class of test needs no database. The selection tests need Docker, like the rest of the suite.
 """
 
+import hashlib
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
@@ -31,7 +32,7 @@ from tessera.generation.evidence import (
     utf16_len,
     without_citation_brackets,
 )
-from tessera.generation.verify_hashes import compare_selection, verify_hashes
+from tessera.generation.verify_hashes import compare_selection, selection_json, verify_hashes
 from tessera.lib.list_query import JS_WHITESPACE
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -117,14 +118,8 @@ def test_a_float_source_rank_hashes_as_the_integer_node_prints():
 def test_an_offset_timestamp_hashes_as_its_utc_instant():
     case = TS["evidenceHash"]["three"]
     rows = [row_from(r) for r in case["rows"]]
-    rows[0].published_at = rows[0].published_at.astimezone(timezone_plus_two())
+    rows[0].published_at = rows[0].published_at.astimezone(timezone(timedelta(hours=2)))
     assert evidence_content_hash(rows) == case["hash"]
-
-
-def timezone_plus_two():
-    from datetime import timezone
-
-    return timezone(timedelta(hours=2))
 
 
 def test_the_row_order_is_part_of_the_hash():
@@ -156,21 +151,18 @@ def corpus(migrated_database):
     engine.dispose()
 
 
+def fixture_id(kind: str, key: str) -> str:
+    """The md5-derived ids of selection_corpus.sql: kind is s (story) or a (article)."""
+    return str(uuid.UUID(hashlib.md5(f"{kind}:{key}".encode()).hexdigest()))
+
+
 def story_id(slug: str) -> str:
-    import hashlib
-
-    return str(uuid.UUID(hashlib.md5(f"s:{slug}".encode()).hexdigest()))
-
-
-def as_json(rows: list[SelectedEvidence]) -> dict:
-    from tessera.generation.verify_hashes import _row_json
-
-    return {"rows": [_row_json(r) for r in rows], "contentHash": evidence_content_hash(rows)}
+    return fixture_id("s", slug)
 
 
 @pytest.mark.parametrize("slug", CORPUS)
 def test_selection_equals_the_reference(corpus, slug):
-    assert as_json(select_evidence(corpus, story_id(slug))) == CORPUS[slug]
+    assert selection_json(select_evidence(corpus, story_id(slug))) == CORPUS[slug]
 
 
 def test_the_comparison_helper_reports_a_difference(corpus):
@@ -224,7 +216,6 @@ def test_a_frozen_set_recomputes_to_its_stored_hash_and_the_audit_is_clean(corpu
     assert frozen.contentHash == evidence_content_hash(selected)
     report = verify_hashes(corpus)
     assert (report.sets, report.sets_matched, report.rows, report.rows_matched, report.problems) == (1, 1, 4, 4, [])
-    assert report.excerpts_checked == 4
 
 
 def test_freezing_refuses_an_excerpt_cut_through_an_emoji_and_writes_nothing(corpus):
@@ -238,7 +229,7 @@ def test_freezing_refuses_an_excerpt_cut_through_an_emoji_and_writes_nothing(cor
 def test_the_audit_flags_a_tampered_hash_and_a_changed_text(corpus):
     freeze_evidence_with(corpus, story_id("wire"), select_evidence(corpus, story_id("wire")))
     corpus.execute(text("UPDATE evidence_sets SET \"contentHash\" = repeat('0', 64)"))
-    corpus.execute(text("UPDATE articles SET \"analysisText\" = 'rewritten' WHERE id = :id"), {"id": str(uuid.UUID(__import__("hashlib").md5(b"a:w1").hexdigest()))})
+    corpus.execute(text("UPDATE articles SET \"analysisText\" = 'rewritten' WHERE id = :id"), {"id": fixture_id("a", "w1")})
     corpus.commit()
     report = verify_hashes(corpus)
     assert report.sets_matched == 0 and len(report.problems) == 2  # the set, and the row whose mode did not move
@@ -273,7 +264,7 @@ def test_frozen_evidence_changed_sees_text_membership_and_absence(corpus):
 def test_evidence_from_articles_falls_back_to_the_title_and_ranks_in_the_order_given(corpus):
     articles = []
     for key, body in (("e5", None), ("e1", "Body one.")):
-        a = corpus.get(Article, uuid.UUID(__import__("hashlib").md5(f"a:{key}".encode()).hexdigest()))
+        a = corpus.get(Article, uuid.UUID(fixture_id("a", key)))
         articles.append((a, corpus.get(Publisher, a.publisherId)))
     rows = evidence_from_articles(articles, "centroid_rank")
     assert [(r.evidence_id, r.source_rank, r.excerpt) for r in rows] == [("A1", 1, "Title e5"), ("A2", 2, "Eligible one.")]
