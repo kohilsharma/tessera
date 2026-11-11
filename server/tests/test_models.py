@@ -5,8 +5,8 @@ from sqlalchemy.engine import URL
 
 from tessera.db.mapping_check import assert_mapping_matches_schema
 from tessera.db.models import (
-    AnalysisClaim, Article, ClaimEvidence, ClerkPendingDeletion, ClusteringRun, EvidenceSet, EvidenceSetArticle, GenerationRun,
-    IntelligenceBrief, Publisher, Story, StoryMergeRecord, User,
+    AnalysisClaim, Article, ClaimEvidence, ClerkPendingDeletion, ClusteringRun, EvidenceSet, EntityResolutionRun, EvidenceSetArticle, GenerationRun,
+    IngestionConnector, IngestionRun, IntelligenceBrief, PromptTemplate, Publisher, Story, StoryMergeRecord, User,
 )
 
 
@@ -23,8 +23,8 @@ def test_reader_tables_match_the_migrated_schema(migrated_database: URL):
     engine = create_engine(migrated_database)
     with engine.connect() as conn:
         for model in (
-            AnalysisClaim, Article, ClaimEvidence, ClusteringRun, EvidenceSet, EvidenceSetArticle, GenerationRun, IntelligenceBrief, Publisher, Story,
-            StoryMergeRecord,
+            AnalysisClaim, Article, ClaimEvidence, ClusteringRun, EntityResolutionRun, EvidenceSet, EvidenceSetArticle, GenerationRun, IngestionConnector, IngestionRun,
+            IntelligenceBrief, PromptTemplate, Publisher, Story, StoryMergeRecord,
         ):
             assert_mapping_matches_schema(conn, model.__table__, exhaustive=False)
     engine.dispose()

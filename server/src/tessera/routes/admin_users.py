@@ -17,7 +17,7 @@ from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.last_admin_guard import LAST_ADMIN_REFUSAL, NextUserState, would_strand_the_install
-from tessera.lib.list_query import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, UUID_RE, positive_int, to_envelope
+from tessera.lib.list_query import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, UUID_RE, positive_int, single, to_envelope
 from tessera.lib.routing import ExpressRoute
 from tessera.routes.auth import REGISTRABLE_ROLES, remove_user, to_public_user
 
@@ -44,22 +44,17 @@ def target_user(session: Session, raw_id: str) -> User:
 def list_users(request: Request, _admin: User = Depends(admin_only), session: Session = Depends(get_session)) -> JSONResponse:
     params = request.query_params
     errors: list[str] = []
-    page = positive_int(params.getlist("page"), 1, errors, "page")
-    page_size = positive_int(params.getlist("pageSize"), DEFAULT_PAGE_SIZE, errors, "pageSize")
+    page = positive_int(params, 1, errors, "page")
+    page_size = positive_int(params, DEFAULT_PAGE_SIZE, errors, "pageSize")
     if page_size > MAX_PAGE_SIZE:
         errors.append(f"pageSize must be at most {MAX_PAGE_SIZE}")
     if errors:
         raise ApiError(422, "; ".join(errors))
 
-    # Express hands a repeated param over as an array; a non-string role or q is then ignored, an active array is invalid.
-    def single(name: str) -> str | None:
-        values = params.getlist(name)
-        return values[0] if len(values) == 1 else None
-
-    role = single("role") or None
+    role = single(params, "role") or None
     raw_active = params.getlist("active")
     active = None if raw_active in ([], [""]) else True if raw_active == ["true"] else False if raw_active == ["false"] else "invalid"
-    q = (single("q") or "").strip()
+    q = (single(params, "q") or "").strip()
     if role and role not in USER_ROLES:
         raise ApiError(422, f"Role must be one of: {', '.join(USER_ROLES)}")
     if active == "invalid":

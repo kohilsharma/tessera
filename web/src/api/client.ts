@@ -657,3 +657,167 @@ export function getEdgeCitations(
     "Could not load the reporting behind this connection",
   );
 }
+
+// --- Dashboards (S01-13). Ported unchanged from frontend/src/api/client.ts; the Investor dashboard is S01-16's. ---
+
+// The study session's counts: a Student with no cards has a deck to make, and a Student with nothing due is finished for
+// today. `nextDueAt` is what lets the second of those say when. Study itself arrives with S01-18.
+export type StudySummary = {
+  dueCount: number;
+  totalCount: number;
+  nextDueAt: string | null;
+};
+
+// ADR-0004: distinct shapes per role, not one endpoint with a lens flag — mirrors backend/src/routes/dashboard.ts.
+// Named *DashboardData, not *Dashboard: the components of that name live beside the route, and a file importing both a
+// type and its component would collide.
+export type StudentDashboardData = {
+  role: "student";
+  studyCollections: { id: string; title: string; category: StoryCategory }[];
+  flashcards: StudySummary;
+};
+
+export type ConnectorKind = "gdelt_gkg" | "gdelt_doc" | "rss" | "readability";
+export type ConnectorSummary = {
+  id: string;
+  name: string;
+  kind: ConnectorKind;
+  endpoint: string;
+  feedProvidesFullText: boolean | null;
+  enabled: boolean;
+};
+
+export type PublisherSummary = {
+  id: string;
+  name: string;
+  domain: string;
+  termsClass: TermsClass;
+  leaning: LeaningRating | null;
+  articleCount: number;
+};
+
+// #39: mirrors backend/src/entities/IngestionRun.ts. CONTEXT.md "IngestionRun" — one invocation of one connector, read
+// from Postgres rather than the queue, so the register renders with the worker down (ADR-0024).
+export type IngestionRunStatus = "running" | "succeeded" | "failed";
+export type IngestionRunSummary = {
+  id: string;
+  connectorId: string;
+  connectorName: string;
+  status: IngestionRunStatus;
+  startedAt: string;
+  completedAt: string | null;
+  discovered: number;
+  inserted: number;
+  enriched: number;
+  duplicate: number;
+  rejectedByPolicy: number;
+  failed: number;
+  errorSummary: string | null;
+  // False where this run's counts have no rows to land on — every run before the linkage migration, or one whose
+  // articles are all still unclustered. The console states that rather than linking.
+  articlesLinked?: boolean;
+};
+
+// #49: mirrors backend/src/entities/ClusteringRun.ts (ADR-0026).
+export type ClusteringRunSummary = {
+  id: string;
+  status: IngestionRunStatus;
+  startedAt: string;
+  completedAt: string | null;
+  embedded: number;
+  considered: number;
+  assigned: number;
+  // #50: ADR-0026's review band, its own counter because a proposal is neither assigned nor unclustered.
+  heldForReview: number;
+  seeded: number;
+  unclustered: number;
+  storiesCreated: number;
+  errorSummary: string | null;
+};
+
+// #66: mirrors backend/src/entities/EntityResolutionRun.ts.
+export type EntityResolutionRunSummary = {
+  id: string;
+  status: IngestionRunStatus;
+  startedAt: string;
+  completedAt: string | null;
+  annotationsRead: number;
+  articlesRead: number;
+  considered: number;
+  promoted: number;
+  belowFloor: number;
+  demoted: number;
+  edgesBuilt: number;
+  // #67: pairs the pass merged itself above the automatic bar and pairs it held for review beneath it.
+  merged: number;
+  proposed: number;
+  errorSummary: string | null;
+};
+
+// #57: mirrors backend/src/entities/PromptTemplate.ts. Four knobs, and deliberately no fifth: the citation validation
+// layer lives below the prompt in backend code and is not addressable from this surface (ADR-0021).
+export type PromptParams = {
+  tone: string;
+  claimCount: { min: number; max: number };
+  lensEmphasis: string;
+  surfacedClaimTypes: CoreClaimType[];
+};
+
+export type PromptTemplateSummary = {
+  id: string;
+  version: string;
+  params: PromptParams;
+  isCurrent: boolean;
+  createdAt: string;
+  // How many GenerationRuns reference this version — the number that says what tuning reaches.
+  generationRunCount?: number;
+};
+
+export type PublisherPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  // The corpus-wide article-count max the measure bars are sized against, so a bar's length means the same thing on
+  // every page (chapter 07 item 5).
+  corpusWidestArticleCount: number;
+  q: string;
+  items: PublisherSummary[];
+};
+
+// Chapter 07 item 8: what is actually in the corpus, as counts. Mirrors backend/src/lib/corpusCounts.ts.
+export type CorpusCounts = {
+  analysisModes: { mode: AnalysisTextMode; articleCount: number; clusteredCount: number }[];
+  stories: { total: number; curated: number; insideRecencyWindow: number };
+  assignments: { autoAccepted: number; pendingReview: number; unassigned: number };
+  publishers: number;
+  entities: number;
+  entityEdges: number;
+  mergeProposalsOutstanding: number;
+  users: { role: UserRole; active: number; inactive: number }[];
+  recencyWindowHours: number;
+};
+
+export type AdminDashboardData = {
+  role: "admin";
+  userCounts: Record<UserRole, number>;
+  corpusCounts: CorpusCounts;
+  connectors: ConnectorSummary[];
+  ingestionRuns: IngestionRunSummary[];
+  clusteringRuns: ClusteringRunSummary[];
+  entityResolutionRuns: EntityResolutionRunSummary[];
+  promptClaimCountRange: { min: number; max: number };
+  promptTemplates: PromptTemplateSummary[];
+};
+
+export function getStudentDashboard(): Promise<StudentDashboardData> {
+  return getJson("/api/v1/dashboard/student", "Could not load this dashboard");
+}
+
+export function getAdminDashboard(): Promise<AdminDashboardData> {
+  return getJson("/api/v1/dashboard/admin", "Could not load this dashboard");
+}
+
+export function getAdminPublishers(params: { q?: string; page?: number } = {}): Promise<PublisherPage> {
+  return getJson(`/api/v1/admin/publishers${toQueryString(params)}`, "Could not load Publishers");
+}

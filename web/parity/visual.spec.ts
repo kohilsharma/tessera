@@ -47,6 +47,20 @@ async function signIn(context: BrowserContext, base: string, role: UserRole): Pr
   await page.close();
 }
 
+// Capture a region at its original width at the page origin, outside the sticky header and whatever the reference and the
+// new app draw above it differently. Self-contained: Playwright serialises it into the page.
+function isolateRegion(element: Element): void {
+  const { width, height } = element.getBoundingClientRect();
+  Object.assign((element as HTMLElement).style, {
+    position: "absolute", top: "0", left: "0", marginTop: "0", width: `${width}px`,
+    zIndex: "10000", background: "var(--paper)",
+  });
+  document.body.append(element);
+  window.scrollTo(0, 0);
+  const isolated = element.getBoundingClientRect();
+  if (isolated.width !== width || isolated.height !== height) throw new Error("Region fixture changed the region size");
+}
+
 async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], width: number): Promise<Buffer> {
   await page.setViewportSize({ width, height: 900 });
   // Next's Clerk sign-in warms fonts before the route; Vite's JWT setup does not. Native selects retain
@@ -91,18 +105,10 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
           else actions?.remove();
         }
       }
-      // Capture the read-only panel at its original width, outside the unported sections and sticky header.
-      const { width, height } = element.getBoundingClientRect();
-      Object.assign((element as HTMLElement).style, {
-        position: "absolute", top: "0", left: "0", marginTop: "0", width: `${width}px`,
-        zIndex: "10000", background: "var(--paper)",
-      });
-      document.body.append(element);
-      window.scrollTo(0, 0);
-      const isolated = element.getBoundingClientRect();
-      if (isolated.width !== width || isolated.height !== height) throw new Error("Analysis fixture changed the panel size");
     });
+    await panel.evaluate(isolateRegion);
   }
+  if (route.isolate && route.region) await page.locator(route.region).first().evaluate(isolateRegion);
   return target.screenshot({
     ...(route.region ? {} : { fullPage: true }),
     animations: "disabled",

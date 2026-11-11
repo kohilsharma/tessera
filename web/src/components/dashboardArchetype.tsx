@@ -1,11 +1,42 @@
 "use client";
 
-// Ported from frontend/src/components/dashboardArchetype.tsx (S01-12). Only the register and its row came across: the
-// graph pages are the first to use them. `DashboardPage`, `CountPlates` and `DashboardOnward` arrive with the
-// dashboards (S01-14 onward). The router `Link` is `next/link`; nothing else changes.
+// Ported from frontend/src/components/dashboardArchetype.tsx (S01-12, S01-13). The router `Link` is `next/link`; nothing
+// else changes.
 import { useId, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import type { UserRole } from "@/api/client";
 import { EntryLedger } from "./indexArchetype";
+
+// The Dashboard archetype: a role-titled surface over one or more registers (#28). Shared here so the three roles speak
+// one vocabulary — but only the vocabulary: ADR-0004 requires three genuinely distinct surfaces, so what each role puts
+// in its registers, and which shape it puts it in, stays the page's own.
+//
+// `role` is the surface's own class hook, and picks its edge ink where the design gives that role one (styles.css) —
+// never the only statement of whose surface this is: `folio` says it in words directly above the title.
+export function DashboardPage({
+  role,
+  folio,
+  title,
+  dek,
+  children,
+}: {
+  role: UserRole;
+  folio: string;
+  title: string;
+  dek?: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className={`dashboard dashboard--${role}`}>
+      <div className="dash-head">
+        <p className="dash-folio">{folio}</p>
+        <h1>{title}</h1>
+        {dek && <p className="dash-dek">{dek}</p>}
+      </div>
+      {children}
+    </main>
+  );
+}
 
 // One register on the surface: a heading and, opposite it, the folio that states
 // what the register holds and how much of it — which is what lets an operator
@@ -107,5 +138,36 @@ export function RegisterRow({
       <EntryLedger meta={meta} />
       {action && <div className="entry-action">{action}</div>}
     </li>
+  );
+}
+
+// A register of bare counts, in plates rather than rows: the Admin surface's user tally is four numbers and no records,
+// and four numbers in a ruled list of one-line rows reads as an inventory of nothing. Same ledger register as everywhere
+// else — term in the measurement face — at the display scale a standing total earns.
+export function CountPlates({ counts }: { counts: { term: string; value: number }[] }) {
+  return (
+    <dl className="dash-counts">
+      {counts.map(({ term, value }) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// The way off the dashboard, as a ruled band of destinations rather than a line of links separated by interpuncts. A
+// dashboard is a landing page: where it sends you is part of what it is for. Each role gets its own set — an Admin has no
+// Briefs of their own to keep.
+export function DashboardOnward({ links }: { links: { to: string; label: string }[] }) {
+  return (
+    <nav className="dash-onward" aria-label="Elsewhere in Tessera">
+      {links.map(({ to, label }) => (
+        <Link key={to} href={to}>
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }

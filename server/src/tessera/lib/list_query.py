@@ -52,11 +52,25 @@ def parse_number(raw: str) -> float:
     return float(value)
 
 
-def positive_int(raw: list[str], fallback: int, errors: list[str], field: str) -> int:
-    """`parsePositiveInt`: JavaScript's `Number(value)` must be a whole number of at least 1. A repeated param is NaN."""
+def _query_entries(params: QueryParams, name: str) -> list[tuple[str, str]]:
+    """The named qs subtree, including bracketed keys; Express reads at most 1000 query entries."""
+    return [(key[len(name):], value) for key, value in params.multi_items()[:1000] if key.partition("[")[0] == name]
+
+
+def positive_int(params: QueryParams, fallback: int, errors: list[str], field: str) -> int:
+    """`Number(req.query[field])`: a scalar or one-leaf array is numeric; objects and multiple leaves are NaN."""
+    raw = _query_entries(params, field)
     if not raw:
         return fallback
-    n = parse_number(raw[0]) if len(raw) == 1 else math.nan
+    suffix, value = raw[0]
+    # Express's qs parser: depth 5, canonical array indices below 1000; other bracket keys construct objects.
+    parts = re.findall(r"\[[^\]]*\]", suffix)
+    is_array = (
+        0 < len(parts) <= 5
+        and suffix.count("[") == len(parts)
+        and all(re.fullmatch(r"\[(?:|0|[1-9][0-9]{0,2})\]", part) for part in parts)
+    )
+    n = parse_number(value) if len(raw) == 1 and (not suffix or is_array) else math.nan
     if not math.isfinite(n) or n != int(n) or n < 1:
         errors.append(f"{field} must be a positive integer")
         return fallback
@@ -70,9 +84,9 @@ def joined(params: QueryParams, name: str) -> str | None:
 
 
 def single(params: QueryParams, name: str) -> str | None:
-    """The value when the param was sent once; Express's `typeof x === "string"` is false for a repeated one."""
-    values = params.getlist(name)
-    return values[0] if len(values) == 1 else None
+    """`typeof req.query[name] === "string"`: repeated or bracketed values are arrays/objects, not strings."""
+    entries = _query_entries(params, name)
+    return entries[0][1] if len(entries) == 1 and entries[0][0] == "" else None
 
 
 def _legacy_date(raw: str) -> tuple[int, int, int, int, int, int, int, int | None] | None:
@@ -224,8 +238,8 @@ def parse_list_query(
 ) -> ListQuery:
     """Raises 422 with every problem joined by "; ", in the reference's order."""
     errors: list[str] = []
-    page = positive_int(params.getlist("page"), 1, errors, "page")
-    page_size = positive_int(params.getlist("pageSize"), DEFAULT_PAGE_SIZE, errors, "pageSize")
+    page = positive_int(params, 1, errors, "page")
+    page_size = positive_int(params, DEFAULT_PAGE_SIZE, errors, "pageSize")
     max_page_size = max_page_size or MAX_PAGE_SIZE
     if page_size > max_page_size:
         errors.append(f"pageSize must be at most {max_page_size}")
