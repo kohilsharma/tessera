@@ -5,6 +5,15 @@ import math
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tessera.graph.config import (
+    ENTITY_PROMOTION_FLOOR,
+    VIEW_EDGE_CITATIONS,
+    VIEW_EDGES_PER_ENTITY,
+    VIEW_NODE_CAP,
+    VIEW_THEME_FACETS,
+    env_number,
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -34,6 +43,21 @@ class Settings(BaseSettings):
     embedding_input_style: str = ""
     # Read like the reference's `ttlFromEnv`: a finite positive number, floored, else the caller's fallback.
     search_embedding_cache_ttl_seconds: str = ""
+    graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
+    graph_view_nodes: int = VIEW_NODE_CAP
+    graph_view_edges_per_entity: int = VIEW_EDGES_PER_ENTITY
+    graph_view_theme_facets: int = VIEW_THEME_FACETS
+    graph_view_edge_citations: int = VIEW_EDGE_CITATIONS
+
+    @field_validator("graph_entity_promotion_floor", "graph_view_nodes", "graph_view_edges_per_entity",
+                     "graph_view_theme_facets", "graph_view_edge_citations", mode="before")
+    @classmethod
+    def graph_bound(cls, value, info: ValidationInfo):
+        high = {
+            "graph_entity_promotion_floor": 1000, "graph_view_nodes": 200, "graph_view_edges_per_entity": 100,
+            "graph_view_theme_facets": 100, "graph_view_edge_citations": 200,
+        }[info.field_name]
+        return env_number(info.field_name.upper(), value, cls.model_fields[info.field_name].default, low=1, high=high)
 
     @field_validator("auth_rate_limit_window_ms", "auth_rate_limit_max",
                      "generation_rate_limit_window_ms", "generation_rate_limit_max", mode="before")

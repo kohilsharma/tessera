@@ -545,3 +545,115 @@ export function searchTimeline(params: SearchTimelineParams): Promise<SearchTime
     "Could not lay this search out on a timeline",
   );
 }
+
+// #68, #69 (S01-12): the reader's graph, mirroring backend/src/graph/loadGraphView.ts. The endpoint takes no
+// parameters on the global view: every bound is the server's, so there is nothing to pass and nothing a caller
+// could widen. The merge-review queue's types (the Admin half) arrive with S01-22.
+//
+// The three kinds that promote (ADR-0028 — a Theme is never an Entity), mirroring PROMOTABLE_KINDS in
+// backend/src/graph/config.ts. A labelled vocabulary rather than a bare string, because it is displayed.
+export const ENTITY_KINDS = ["person", "organization", "location"] as const;
+export type EntityKind = (typeof ENTITY_KINDS)[number];
+
+// CONTEXT.md's own words for the three promotable kinds. Not "place" for `location`: the glossary fixes these terms
+// for code, docs and conversation alike, and a label that renames one of them on screen makes the reader's word and
+// the codebase's word differ.
+export const ENTITY_KIND_LABELS: Record<EntityKind, string> = {
+  person: "person",
+  organization: "organization",
+  location: "location",
+};
+
+export type GraphNode = { id: string; kind: EntityKind; canonicalName: string; articleCount: number };
+
+// The pair as stored — ordered by id, one row per pair — with the number of Articles that reported both names
+// together as its weight.
+export type GraphEdge = { entityAId: string; entityBId: string; weight: number };
+
+export type GraphView = {
+  // The two rules the page has to state in the reader's own language: the rolling window this corpus is kept for,
+  // and how much reporting a name needs before it is in the graph at all. Read from the backend rather than
+  // restated here, so the page cannot drift from the pass that built what it is drawing.
+  retainedDays: number;
+  promotionFloor: number;
+  // The whole working set, against `nodes.length` — what lets the page say it is showing part of the graph
+  // instead of implying it is showing all of it.
+  entityCount: number;
+  articleCount: number;
+  from: string | null;
+  to: string | null;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+};
+
+export function getGraphView(): Promise<GraphView> {
+  return getJson("/api/v1/graph", "Could not load the knowledge graph");
+}
+
+// One Entity's neighbourhood, reached by clicking a name in the global view. The same node and edge bounds as
+// above, applied by the same read path server-side, so the two pictures cannot disagree about what is in the graph.
+export type EntityProfile = {
+  id: string;
+  kind: EntityKind;
+  canonicalName: string;
+  articleCount: number;
+  from: string | null;
+  to: string | null;
+  // The other surface names a merge folded into this one, normalized — what an alias is remembered as
+  // (backend/src/entities/EntityAlias.ts), so the page says so rather than implying these were reported this way.
+  aliases: string[];
+};
+
+// A Theme this name is reported under, with how much of its reporting carries it. Never a node (ADR-0028) — the
+// head of the list, so the page states the count beside each.
+export type ThemeFacet = { theme: string; articleCount: number };
+
+export type Neighbourhood = {
+  retainedDays: number;
+  promotionFloor: number;
+  // How far out the picture reaches, stated because a reader cannot see a hop count in a layout. Fixed
+  // server-side: one hop is what "neighbourhood" means.
+  depth: number;
+  focus: EntityProfile;
+  // The facet in force, echoed back, and the vocabulary to choose from — computed over the focus's whole
+  // reporting rather than the filtered slice, so switching facets is never a dead end.
+  theme: string | null;
+  themes: ThemeFacet[];
+  // Neighbours the focus has, against `nodes.length - 1` drawn: the same "part of, not all of" the global view
+  // states with `entityCount`.
+  neighbourCount: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+};
+
+// The reporting one edge was observed in — the citation invariant made openable. Metadata only, whatever a
+// Publisher's Terms Class allows: a body is served from the Article record alone, which is the one place that
+// class is consulted (ADR-0032). `story` is null while an Article's Story membership is not accepted, so the link
+// is offered only where it resolves.
+export type EdgeCitation = ArticleSummary & { story: { id: string; slug: string; title: string } | null };
+
+// `weight` is the edge's whole weight, which may exceed the citations returned — the page states both rather than
+// implying the list is all of it.
+export type EdgeCitations = { weight: number; citations: EdgeCitation[] };
+
+export function getEntityNeighbourhood(entityId: string, theme?: string | null): Promise<Neighbourhood> {
+  return getJson(
+    `/api/v1/graph/entities/${entityId}${toQueryString({ theme: theme ?? undefined })}`,
+    "Could not load this Entity's neighbourhood",
+  );
+}
+
+// `null` where the graph holds no edge for the pair. The endpoint 404s that rather than answering an empty list,
+// because an empty list would assert a co-mention that was never reported — but a drawer is only ever opened on a
+// line the page just drew, so the reader's case is an edge the hourly pass rolled away between the two requests.
+// That is an absence, not a failed request, and the page states it as one.
+export function getEdgeCitations(
+  entityId: string,
+  otherEntityId: string,
+  theme?: string | null,
+): Promise<EdgeCitations | null> {
+  return getJsonOrNull(
+    `/api/v1/graph/entities/${entityId}/edges/${otherEntityId}${toQueryString({ theme: theme ?? undefined })}`,
+    "Could not load the reporting behind this connection",
+  );
+}

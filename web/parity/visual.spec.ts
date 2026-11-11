@@ -63,8 +63,16 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
       body: route.analysisState === "error" ? JSON.stringify({ error: "Analysis is down" }) : "null",
     }));
   }
+  const problems: string[] = [];
+  if (route.cleanConsole && base !== REFERENCE) {
+    page.on("console", (message) => {
+      if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) problems.push(message.text());
+    });
+    page.on("pageerror", (error) => problems.push(String(error)));
+  }
   await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
   await page.waitForSelector(route.ready);
+  expect(problems, `${route.name}: console errors on load`).toEqual([]);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and some
   // are not ported yet, so the network is never quiet. The ready selector is what says
