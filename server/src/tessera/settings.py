@@ -5,7 +5,7 @@ import math
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from tessera.clustering.config import recency_window_hours
+from tessera.clustering.config import embed_batch_size, recency_window_hours, similarity_threshold
 from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS, DEFAULT_SYNTHESIS_TIMEOUT_MS
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     market_read_max_tokens: int | float = 2_000
     comparable_stories_cache_ttl_seconds: str = ""
     clustering_recency_window_hours: int | float = 168
+    clustering_similarity_threshold: int | float = 0.85
+    clustering_embed_batch_size: int | float = 32
     graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
     graph_view_nodes: int = VIEW_NODE_CAP
     graph_view_edges_per_entity: int = VIEW_EDGES_PER_ENTITY
@@ -89,6 +91,16 @@ class Settings(BaseSettings):
     @classmethod
     def recency_window(cls, value):
         return recency_window_hours(str(value))
+
+    @field_validator("clustering_similarity_threshold", mode="before")
+    @classmethod
+    def similarity(cls, value):
+        return similarity_threshold(str(value))
+
+    @field_validator("clustering_embed_batch_size", mode="before")
+    @classmethod
+    def embed_batch(cls, value):
+        return embed_batch_size(str(value))
 
     @field_validator("synthesis_max_tokens", "synthesis_timeout_ms", "market_read_max_tokens", mode="before")
     @classmethod

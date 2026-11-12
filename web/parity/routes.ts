@@ -364,6 +364,35 @@ ROUTES.push(
     region: adminRegister("Ingestion runs"),
     session: "admin",
   },
+  // S01-21: the three clustering registers by region. The pass has not run on a fresh clone, so the runs register reads whatever
+  // the template holds; the review and merge registers read the template's pending proposals and merge records.
+  {
+    name: "dashboard-admin-clustering-runs",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Clustering runs")} .entry, ${adminRegister("Clustering runs")} .state-empty`,
+    region: adminRegister("Clustering runs"),
+    session: "admin",
+  },
+  {
+    name: "dashboard-admin-clustering-review",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Clustering review")} .entry, ${adminRegister("Clustering review")} .state-empty`,
+    region: adminRegister("Clustering review"),
+    session: "admin",
+  },
+  {
+    name: "dashboard-admin-story-merge",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Story merge")} input[placeholder^="Type a Story title"]`,
+    region: adminRegister("Story merge"),
+    // The region is 109.61px tall on both apps, but the reference still has the Entity registers above it (S01-22 is a placeholder
+    // on web/), so its fractional top edge differs and the screenshot rounds to 111 px on one side and 110 on the other.
+    isolate: true,
+    session: "admin",
+  },
   {
     name: "admin-ingestion-run",
     path: `/admin/ingestion-runs/{sql:SELECT "ingestionRunId" FROM articles WHERE "ingestionRunId" IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,

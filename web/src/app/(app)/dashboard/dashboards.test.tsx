@@ -324,13 +324,14 @@ describe("Admin dashboard", () => {
   function mockConsole(publishers: (url: URL) => Response | Promise<Response> = () => jsonResponse(publisherPage)) {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = new URL(String(input), "https://console.test");
+      if (url.pathname === "/api/v1/clustering/pending") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [] });
       return url.pathname === "/api/v1/admin/publishers" ? publishers(url) : jsonResponse(payload);
     });
   }
   const dashboardRequests = () =>
     vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/v1/dashboard/admin")).length;
 
-  it("keeps the reference's register order, with a placeholder naming the ticket for each one a later ticket owns", async () => {
+  it("keeps the reference's register order, with a placeholder naming the ticket for each one a later ticket still owns", async () => {
     mockConsole();
 
     renderWithProviders(<AdminDashboard />);
@@ -341,11 +342,7 @@ describe("Admin dashboard", () => {
       "Accounts", "Corpus counts", "Ingestion connectors", "Ingestion runs", "Clustering runs", "Entity resolution runs",
       "Clustering review", "Entity merge review", "Story merge", "Prompt versions", "Publishers",
     ]);
-    const owners: Record<string, string> = {
-      "Clustering runs": "S01-21 (#140)",
-      "Entity resolution runs": "S01-22 (#141)", "Clustering review": "S01-21 (#140)", "Entity merge review": "S01-22 (#141)",
-      "Story merge": "S01-21 (#140)",
-    };
+    const owners: Record<string, string> = { "Entity resolution runs": "S01-22 (#141)", "Entity merge review": "S01-22 (#141)" };
     for (const [heading, ticket] of Object.entries(owners)) {
       expect(within(screen.getByRole("region", { name: heading })).getByRole("status")).toHaveTextContent(ticket);
     }
@@ -485,6 +482,7 @@ describe("Admin dashboard", () => {
       vi.mocked(fetch).mockImplementation(async (input, init) => {
         const url = new URL(String(input), "https://console.test");
         if (url.pathname === "/api/v1/admin/publishers") return jsonResponse(publisherPage);
+        if (url.pathname === "/api/v1/clustering/pending") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [] });
         if (url.pathname.startsWith("/api/v1/prompt-templates")) {
           return jsonResponse({ ...templates[1], ...(init?.method === "POST" ? { version: "2026-11-01", isCurrent: false } : {}) });
         }
