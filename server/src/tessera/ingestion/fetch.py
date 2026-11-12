@@ -25,6 +25,15 @@ from tessera.lib.list_query import JS_WS, parse_number
 USER_AGENT = "TesseraBot/0.1 (+https://github.com/kohilsharma/tessera)"
 FETCH_TIMEOUT_SECONDS = 15
 EXTRACTION_MIN_DOMAIN_INTERVAL_MS = 2_000
+# A GKG window is ~3 MB compressed, so it gets a download-shaped timeout rather than the feed-shaped one.
+ARCHIVE_FETCH_TIMEOUT_SECONDS = 60
+# ADR-0018: the DOC API blocks a caller that identifies itself as a bot or asks too often, so it gets a browser-like User-Agent
+# and a floor on the interval between requests. Its rate limit is real and stated outright: a rapid request is answered 200 with
+# GDELT's own plain-text "Please limit requests to one every 5 seconds" notice.
+DOC_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+DOC_MIN_INTERVAL_MS = 5_000
 MAX_PAGE_BYTES = 4 * 1024 * 1024
 MAX_PAGE_REDIRECTS = 5
 PAGE_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
@@ -55,6 +64,17 @@ def http_fetch_text(url: str) -> str:
     return _decode_utf8(response.content)
 
 
+def http_fetch_bytes(url: str) -> bytes:
+    """A GKG window's zip. GDELT names its files over plain http and redirects to https, so redirects are followed."""
+    response = httpx.get(
+        url, headers={"User-Agent": USER_AGENT, "Accept": "application/zip, */*"},
+        timeout=ARCHIVE_FETCH_TIMEOUT_SECONDS, follow_redirects=True,
+    )
+    if not response.is_success:
+        raise RuntimeError(f"{url} responded {response.status_code}")
+    return response.content
+
+
 # --- pacing ---------------------------------------------------------------------------------------------------------
 
 # shortcut: the spacing is held in this process only, which is right while the worker is one process at concurrency 1
@@ -72,6 +92,22 @@ def pace(key: str, interval_ms: float) -> None:
         _ready_at[key] = max(now, at) + interval_ms
     if wait_ms > 0:
         time.sleep(wait_ms / 1000)
+
+
+def space_doc_request() -> None:
+    pace("doc", DOC_MIN_INTERVAL_MS)
+
+
+def http_fetch_doc_text(url: str) -> str:
+    """The DOC API request: a browser identity, and a turn in the one-per-5-seconds queue first."""
+    space_doc_request()
+    response = httpx.get(
+        url, headers={"User-Agent": DOC_USER_AGENT, "Accept": "application/json, */*"},
+        timeout=FETCH_TIMEOUT_SECONDS, follow_redirects=True,
+    )
+    if not response.is_success:
+        raise RuntimeError(f"{url} responded {response.status_code}")
+    return _decode_utf8(response.content)
 
 
 def space_extraction_request(url: str) -> None:

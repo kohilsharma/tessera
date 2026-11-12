@@ -334,9 +334,9 @@ def test_a_disabled_connector_does_not_run_and_records_nothing(world):
     assert world.sql("SELECT count(*) FROM ingestion_runs")[0][0] == 0 and world.articles() == []
 
 
-def test_a_gdelt_connector_fails_its_run_with_the_reason_until_s01_20(world):
-    run = world.run(world.connector(kind="gdelt_gkg", endpoint="http://data.example/lastupdate.txt"), no_feed)
-    assert run.status == "failed" and "S01-20" in run.errorSummary
+def test_a_gdelt_connector_whose_lastupdate_cannot_be_fetched_is_a_failed_run_with_its_reason(world):
+    run = world.run(world.connector(kind="gdelt_gkg", endpoint="http://data.example/lastupdate.txt"), failing_fetch)
+    assert (run.status, run.discovered) == ("failed", 0) and "ENOTFOUND" in run.errorSummary
 
 
 def test_run_timestamps_have_millisecond_precision(world):

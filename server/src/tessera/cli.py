@@ -60,6 +60,25 @@ def run_worker() -> int:
     return 0
 
 
+def run_tick() -> int:
+    """Publishes one ingestion tick (fan-out to the enabled connectors, then the GDELT retention prune) for a running worker to
+    execute. Until S01-23 schedules it, this is how a tick is started. Needs REDIS_URL; refuses the reference database."""
+    from redis import Redis
+
+    from tessera.celery_app import make_celery_app
+    from tessera.ingestion.queue import IngestionQueue
+
+    try:
+        settings = Settings()  # type: ignore[call-arg]
+        refuse_reference_database(to_sqlalchemy_url(settings.database_url))
+    except Refused as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    task_id = IngestionQueue(make_celery_app(settings.redis_url), Redis.from_url(settings.redis_url)).enqueue_tick()
+    print(f"published ingestion.tick.v1 {task_id}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tessera")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -77,10 +96,13 @@ def main(argv: list[str] | None = None) -> int:
     ver = commands.add_parser("verify-evidence", help="read-only: recompute stored EvidenceSet and content hashes on a clone")
     ver.add_argument("--ts-selection", help="JSON from tests/ts/select_evidence_dump.ts for the same database; compare Python selection to it")
     commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
+    commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
     args = parser.parse_args(argv)
 
     if args.command == "worker":
         return run_worker()
+    if args.command == "tick":
+        return run_tick()
     if args.command == "verify-evidence":
         return verify_evidence(args.ts_selection)
     try:

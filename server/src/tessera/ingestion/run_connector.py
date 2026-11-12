@@ -1,8 +1,8 @@
 """Port of `runConnector` in `backend/src/ingestion/runConnector.ts`: one connector, one run, one IngestionRun row.
 
 Everything below `run_connector` (fetching, parsing, canonical URLs, duplicate matching, enrichment, counters) is internal and
-has no seam of its own; the injected fetchers are what let it be tested against committed feeds with no network. RSS and
-Readability extraction are ported here (S01-19); the GDELT connectors arrive with S01-20 and fail their run with that reason.
+has no seam of its own; the injected fetchers are what let it be tested against committed feeds with no network. RSS,
+Readability extraction (S01-19) and the GDELT GKG and DOC connectors (S01-20) are ported here.
 
 CONTEXT.md "Enrichment": a same-URL sighting that persists any new contribution (stronger text, GKG tone, GKG's authoritative
 source Publisher, annotations nobody held) is Enrichment; one that adds nothing is a Duplicate. An Article's text mode only
@@ -25,7 +25,11 @@ from tessera.db.models import IngestionRun
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.ingestion.canonical_url import canonicalize_url, normalize_title, parse_url, publisher_domain
-from tessera.ingestion.fetch import http_fetch_page, http_fetch_text
+from tessera.ingestion.doc import DOC_MAX_RECORDS, doc_request_url, parse_doc_art_list
+from tessera.ingestion.fetch import http_fetch_bytes, http_fetch_doc_text, http_fetch_page, http_fetch_text
+from tessera.ingestion.gkg import (
+    MAX_CATCH_UP_WINDOWS, gkg_window_url, is_gkg_window_stamp, parse_gkg_csv, plan_gkg_catch_up, read_gkg_archive, resolve_gkg_window_url,
+)
 from tessera.ingestion.readability import ensure_installed, extract_article_text
 from tessera.ingestion.rss import parse_rss_feed
 from tessera.lib.cache import Cache
@@ -54,7 +58,9 @@ EXTRACTION_FEED_RULE = {"kind": "rss", "feedProvidesFullText": False}
 ItemOutcome = Literal["inserted", "enriched", "duplicate", "rejectedByPolicy", "failed"]
 
 _GKG_ANNOTATIONS = table(
-    "gkg_annotations", column("articleId"), column("kind"), column("surfaceName"), column("charOffset"), column("locationDetail", JSONB),
+    "gkg_annotations", column("articleId"), column("kind"), column("surfaceName"), column("charOffset"),
+    # A non-location annotation has no detail: SQL NULL, as TypeORM writes it, not the JSON `null` SQLAlchemy writes by default.
+    column("locationDetail", JSONB(none_as_null=True)),
 )
 
 
@@ -76,6 +82,9 @@ class ConnectorRow:
 class RunConnectorDeps:
     fetch_text: Callable[[str], str] = http_fetch_text
     fetch_page: Callable[[str], str] = http_fetch_page
+    fetch_bytes: Callable[[str], bytes] = http_fetch_bytes
+    # Separate from `fetch_text` because the DOC API demands a different caller identity and its own pacing.
+    fetch_doc: Callable[[str], str] = http_fetch_doc_text
     # Returns a cache whose `comparable-stories` key a completed run invalidates; None skips it (a test without Redis).
     cache: Cache | None = None
 
@@ -360,6 +369,81 @@ def discover_rss(connector: ConnectorRow, deps: RunConnectorDeps) -> Discovery:
     )
 
 
+def last_processed_window(engine: Engine, connector_id: uuid.UUID) -> str | None:
+    """CONTEXT.md "Window Cursor": the last window this connector *finished*, read back from the runs it persisted. Ordered by
+    the cursor itself, because the stamps are fixed width (lexical order is chronological order), so it cannot go backwards
+    because a run completed out of order. Only succeeded runs count: re-reading a window is idempotent."""
+    before: str | None = None
+    with Session(engine) as session:
+        while True:
+            row = session.execute(
+                text("""SELECT "cursor" FROM "ingestion_runs"
+                         WHERE "connectorId" = :connector AND "status" = 'succeeded' AND "cursor" IS NOT NULL
+                           AND (CAST(:before AS varchar) IS NULL OR "cursor" < :before)
+                         ORDER BY "cursor" DESC LIMIT 1"""),
+                {"connector": connector_id, "before": before},
+            ).first()
+            if row is None:
+                return None
+            if is_gkg_window_stamp(row.cursor):
+                return row.cursor
+            before = row.cursor
+
+
+def discover_gkg(engine: Engine, connector: ConnectorRow, deps: RunConnectorDeps) -> Discovery:
+    """ADR-0018: poll `lastupdate.txt`, take the current 15-minute window, turn its rows into Articles. ADR-0024: GKG has no body
+    and no snippet, so every row is the weakest rung, `metadata_only`, with genuinely null text. `lastupdate.txt` names only the
+    *current* window, so windows missed since the cursor are healed first, bounded by the catch-up cap."""
+    current = resolve_gkg_window_url(deps.fetch_text(connector.endpoint), connector.endpoint)
+    held = last_processed_window(engine, connector.id)
+    plan = plan_gkg_catch_up(held, current.stamp)
+    notes = (
+        [f"skipped {plan.skippedWindows} missed window(s) before {current.stamp}: over the {MAX_CATCH_UP_WINDOWS}-window catch-up cap"]
+        if plan.skippedWindows > 0 else []
+    )
+    items: list[DiscoveredItem] = []
+    failures: list[str] = []
+    # The cursor advances only through the contiguous prefix that was read. Later windows still ingest after a failure but stay
+    # retryable with the gap on the next run; re-reading them is idempotent.
+    cursor, blocked = held, False
+    for stamp in plan.stamps:
+        try:
+            rows = parse_gkg_csv(read_gkg_archive(deps.fetch_bytes(gkg_window_url(current, stamp))))
+            items.extend(
+                DiscoveredItem(
+                    title=row.title, link=row.documentIdentifier, published_at=row.publishedAt, text=None, mode="metadata_only",
+                    tone=row.tone, source_domain=row.sourceDomain, expects_source_domain=True, annotations=row.annotations,
+                )
+                for row in rows
+            )
+            if not blocked:
+                cursor = stamp
+        except Exception as err:  # noqa: BLE001 - one window's fault is that window's failure, as in the reference
+            blocked = True
+            failures.append(f"window {stamp} failed: {err}")
+    # Nothing read at all is a failed run, not a successful run that happened to discover nothing.
+    if plan.stamps and len(failures) == len(plan.stamps):
+        raise RuntimeError("; ".join(failures))
+    return Discovery(items=items, cursor=cursor, notes=[*notes, *failures])
+
+
+def discover_doc(connector: ConnectorRow, deps: RunConnectorDeps) -> Discovery:
+    """ADR-0018's third surface: on-demand keyword and `theme:` search, one request per run. No cursor: the record cap truncates
+    one end of a result set that is re-ranked on every request, so a stamp taken from it names nothing a later request can resume."""
+    articles = parse_doc_art_list(deps.fetch_doc(doc_request_url(connector.endpoint)))
+    return Discovery(
+        cursor=None,
+        # The cap is GDELT's and there is no paging past it: a full response means matches were dropped, and a truncated result
+        # set reported as complete is a claim about coverage Tessera cannot support.
+        notes=(
+            [f"hit the {DOC_MAX_RECORDS}-record cap: this result set is truncated, not the full match set for the query \u2014 narrow the query or shorten its timespan"]
+            if len(articles) >= DOC_MAX_RECORDS else []
+        ),
+        # DOC names no publisher beyond the host, which the canonical URL already carries.
+        items=[DiscoveredItem(title=a.title, link=a.url, published_at=a.seenAt, text=None, mode="metadata_only") for a in articles],
+    )
+
+
 def discover_extraction(engine: Engine, deps: RunConnectorDeps) -> Discovery:
     """The only surface that discovers nothing new: it re-reads pages Tessera already holds an excerpt for and replaces the
     excerpt with the body. RSS-discovered, still on the excerpt rung, from a feed classified as lacking bodies, never yet
@@ -416,8 +500,10 @@ def discover(engine: Engine, connector: ConnectorRow, deps: RunConnectorDeps) ->
         return discover_rss(connector, deps)
     if connector.kind == "readability":
         return discover_extraction(engine, deps)
-    if connector.kind in ("gdelt_gkg", "gdelt_doc"):
-        raise RuntimeError(f'No connector implementation for kind "{connector.kind}" on the new stack yet: GDELT connectors arrive with S01-20 (#139)')
+    if connector.kind == "gdelt_gkg":
+        return discover_gkg(engine, connector, deps)
+    if connector.kind == "gdelt_doc":
+        return discover_doc(connector, deps)
     raise RuntimeError(f'No connector implementation for kind "{connector.kind}"')
 
 
