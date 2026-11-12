@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tessera.ingestion import fetch
+from tessera.lib.encoding import iso_ms
 from tessera.ingestion.run_connector import RunConnectorDeps, run_connector
 from tests.test_ingestion_run import World, world  # noqa: F401  (the Postgres fixture and its helpers)
 
@@ -55,7 +56,7 @@ def doc_deps(body: str) -> RunConnectorDeps:
 
 
 def iso(value) -> str | None:
-    return None if value is None else value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z"
+    return None if value is None else iso_ms(value)
 
 
 def test_the_same_windows_and_result_sets_leave_the_same_rows_as_the_reference(world):  # noqa: F811
