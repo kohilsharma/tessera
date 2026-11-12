@@ -357,3 +357,21 @@ ROUTES.push(
     session: "admin",
   },
 );
+
+// S01-17: the four Brief pages. The template Student owns one Brief, with a restored cover image; the Investor owns none, so
+// the Investor's index is the empty state (its call to action) and its form is the blank one. Light at 1440px is the smoke
+// shot a ticket owes; the other widths and palettes are S01-26's.
+// A form renders before the identity query settles; the role-specific nav entry says the shell is whole too.
+const SHELL_READY = `body:has(.site-nav a[href="/briefs"])`;
+const STUDENT_BRIEF = `{sql:SELECT id FROM intelligence_briefs WHERE "coverImageKey" IS NOT NULL ORDER BY id LIMIT 1}`;
+ROUTES.push(
+  { name: "briefs", path: "/briefs", palettes: ROLE_PALETTES[0][2], ready: ".entry-cover img", session: "student" },
+  { name: "briefs-investor", path: "/briefs", palettes: ROLE_PALETTES[1][2], ready: ".state-empty", session: "investor" },
+  // Two regions, not one page: the rail's hairlines land a device pixel apart on the full page although every measured box
+  // is identical (D71), so the rail is isolated at the origin and the mast is compared on its own.
+  { name: "brief-mast", path: `/briefs/${STUDENT_BRIEF}`, palettes: ROLE_PALETTES[0][2], ready: ".record-plate img", region: ".record-mast", session: "student" },
+  { name: "brief", path: `/briefs/${STUDENT_BRIEF}`, palettes: ROLE_PALETTES[0][2], ready: ".record-plate img", region: ".page-rail", isolate: true, session: "student" },
+  { name: "brief-new", path: "/briefs/new", palettes: ROLE_PALETTES[0][2], ready: SHELL_READY + " form", session: "student" },
+  { name: "brief-new-investor", path: "/briefs/new", palettes: ROLE_PALETTES[1][2], ready: SHELL_READY + " form", session: "investor" },
+  { name: "brief-edit", path: `/briefs/${STUDENT_BRIEF}/edit`, palettes: ROLE_PALETTES[0][2], ready: ".form-plate img", session: "student" },
+);

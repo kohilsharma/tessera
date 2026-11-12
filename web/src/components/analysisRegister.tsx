@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { Popover } from "@base-ui-components/react/popover";
 import Link from "next/link";
-import type { AnalysisClaim, ClaimType, EvidenceRow, StoryAnalysis } from "@/api/client";
+import type { Analysis, AnalysisClaim, ClaimType, EvidenceRow } from "@/api/client";
 import { citationLabel } from "./CitationChip";
 import styles from "./analysisRegister.module.css";
 
@@ -154,7 +154,7 @@ function Corroboration({
   );
 }
 
-export function AnalysisRegister({ analysis }: { analysis: StoryAnalysis }) {
+export function AnalysisRegister({ analysis }: { analysis: Analysis }) {
   const evidence = new Map(analysis.evidence.map((row) => [row.evidenceId, row]));
   const investor = analysis.lens === "investor_implication";
   const groups = (investor ? INVESTOR_CLAIM_ORDER : CLAIM_ORDER)

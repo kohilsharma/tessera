@@ -918,3 +918,107 @@ export function getAdminDashboard(): Promise<AdminDashboardData> {
 export function getAdminPublishers(params: { q?: string; page?: number } = {}): Promise<PublisherPage> {
   return getJson(`/api/v1/admin/publishers${toQueryString(params)}`, "Could not load Publishers");
 }
+
+// Ported from frontend/src/api/client.ts (S01-17). Mirrors server/src/tessera/routes/briefs.py.
+export const DEFAULT_ARTICLE_CAPACITY_LIMIT = 20;
+
+export type BriefSummary = {
+  id: string;
+  title: string;
+  note: string | null;
+  category: StoryCategory;
+  articleCapacityLimit: number;
+  coverImageKey: string | null;
+  coverImageUrl: string | null;
+  // Chapter 04 item 5: the Story this Brief is built on. A summary on the index;
+  // the record serves the full public Story shape /stories/:id does.
+  story: { id: string; slug: string; title: string };
+  // #55: the GenerationRun this Brief froze, or null for one kept without one. The
+  // claims themselves come with the record, not with a summary.
+  generationRunId: string | null;
+  ownerId: string;
+  // The frozen generation's evidence rows (0 without one) — what the mandated
+  // articleCapacityLimit now caps.
+  articleCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// The saved analysis arrives whole with the Brief: the same frozen claims, evidence
+// and citations Story detail renders, read back from the run the Brief pins (#55).
+export type BriefDetail = BriefSummary & { story: StorySummary; analysis: Analysis | null };
+
+export type BriefSortField = "createdAt" | "updatedAt" | "title";
+
+export type BriefListParams = {
+  page?: number;
+  pageSize?: number;
+  category?: StoryCategory;
+  dateFrom?: string;
+  dateTo?: string;
+  sort?: `${BriefSortField}:asc` | `${BriefSortField}:desc`;
+};
+
+export type BriefInput = {
+  title: string;
+  note?: string | null;
+  category: StoryCategory;
+  // The Story the Brief is built on. Required on create (or derived from
+  // generationRunId when saving an analysis); refused on update — the backend
+  // words the refusal "A Brief's Story is fixed when it is made".
+  storyId?: string;
+  articleCapacityLimit?: number;
+  generationRunId?: string | null;
+};
+
+export function getBriefs(params: BriefListParams = {}): Promise<ListEnvelope<BriefSummary>> {
+  return getJson(`/api/v1/briefs${toQueryString(params)}`, "Could not load Briefs");
+}
+
+export function getBrief(id: string): Promise<BriefDetail | null> {
+  return getJsonOrNull(`/api/v1/briefs/${id}`, "Could not load this Brief");
+}
+
+export function createBrief(input: BriefInput): Promise<BriefSummary> {
+  return sendJson("POST", "/api/v1/briefs", input, "Could not create this Brief");
+}
+
+// #55: the same endpoint, one field. What comes back is a Brief the caller owns, its
+// title and category pre-filled from the Story and the analysis' own evidence pinned
+// — so saving an analysis is creating a Brief, which is why an Admin cannot do it.
+export function saveAnalysisToBrief(generationRunId: string): Promise<BriefSummary> {
+  return sendJson("POST", "/api/v1/briefs", { generationRunId }, "Could not save this analysis");
+}
+
+export function updateBrief(id: string, input: Partial<BriefInput>): Promise<BriefSummary> {
+  return sendJson("PATCH", `/api/v1/briefs/${id}`, input, "Could not update this Brief");
+}
+
+export function deleteBrief(id: string): Promise<void> {
+  return sendJson("DELETE", `/api/v1/briefs/${id}`, undefined, "Could not delete this Brief");
+}
+
+// The set the upload endpoint accepts, spelled once for the two file inputs that
+// hint it (the Brief form and the Brief record page). The gate is the server's
+// byte-signature sniff (backend/src/lib/imageValidation.ts) — this is the file
+// picker's filter, not the rule.
+export const COVER_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+
+// #21: multipart, so this bypasses sendJson's JSON body/Content-Type entirely
+// (the browser sets the multipart boundary on its own when given a FormData).
+export async function uploadBriefCoverImage(briefId: string, file: File): Promise<BriefSummary> {
+  const body = new FormData();
+  body.set("coverImage", file);
+  const res = await authFetch(`/api/v1/briefs/${briefId}/cover-image`, { method: "POST", body });
+  if (!res.ok) throw new Error(await parseErrorMessage(res, "Could not upload this cover image"));
+  return res.json();
+}
+
+// The cover image is owner-only, so it comes back from a guarded endpoint that
+// needs the bearer token — which an <img src> can't send. Callers fetch the
+// bytes here and point the <img> at an object URL instead (see BriefDetail).
+export async function fetchBriefCoverImage(coverImageUrl: string): Promise<Blob> {
+  const res = await authFetch(coverImageUrl);
+  if (!res.ok) throw new Error(await parseErrorMessage(res, "Could not load this cover image"));
+  return res.blob();
+}

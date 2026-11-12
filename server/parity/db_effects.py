@@ -5,7 +5,9 @@ group, see stacks.py). It hashes rows, so it cannot say which row changed; for t
 names this snapshots the rows before and after and reports what was inserted, deleted or changed.
 """
 
+import hashlib
 import re
+from pathlib import Path
 from typing import NamedTuple
 
 import psycopg
@@ -71,3 +73,24 @@ def effects(before: dict[str, Table], after: dict[str, Table], ignore: list[str]
         outcome = Obj([("inserted", sorted(inserted, key=canon)), ("deleted", sorted(deleted, key=canon)), ("changed", sorted(changed, key=canon))])
         tree.append((table, outcome))
     return tree
+
+
+_KEY_SUFFIX = re.compile(r"-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\.[A-Za-z0-9]+$)")
+
+
+def uploads_snapshot(directory: Path) -> dict[str, str]:
+    """{file name: sha256} of an uploads directory (empty when it does not exist)."""
+    if not directory.is_dir():
+        return {}
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(directory.iterdir()) if p.is_file()}
+
+
+def uploads_effects(before: dict[str, str], after: dict[str, str]) -> Obj:
+    """Files added, removed or rewritten by a case. The random part of a server-made key (`<briefId>-<uuid>.png`) is
+    normalised, so two stacks that each made a fresh key compare equal when they stored the same bytes under the same Brief."""
+    norm = lambda name: _KEY_SUFFIX.sub("-<uuid>", name)
+    added = [Obj([("name", norm(n)), ("sha256", after[n])]) for n in after if n not in before]
+    removed = [Obj([("name", norm(n)), ("sha256", before[n])]) for n in before if n not in after]
+    changed = [Obj([("name", norm(n)), ("before", before[n]), ("after", after[n])]) for n in before if n in after and before[n] != after[n]]
+    key = lambda row: repr(list(row))
+    return Obj([("added", sorted(added, key=key)), ("removed", sorted(removed, key=key)), ("changed", sorted(changed, key=key))])

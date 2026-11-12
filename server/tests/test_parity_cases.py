@@ -36,3 +36,13 @@ def test_readers_file_loads_with_sql_placeholders_and_setup():
     assert "{sql:" in cases["article-detail-student"].path
     assert cases["story-detail-admin-merge-history"].writes and cases["story-detail-admin-merge-history"].setup
     assert cases["story-detail-investor"].pending.startswith("S01-16")
+
+
+def test_briefs_file_loads_uploads_and_four_write_cases():
+    cases = {c.id: c for c in load_all() if c.id.startswith("briefs-")}
+    assert sorted(c.id for c in cases.values() if c.writes) == [
+        "briefs-cover-upload-replaces", "briefs-create-from-analysis", "briefs-delete-with-cover", "briefs-update-freeze-analysis",
+    ]
+    assert cases["briefs-cover-upload-over-two-mib"].files[0]["pad_to"] == 2 * 1024 * 1024 + 1 and cases["briefs-cover-upload-over-two-mib"].uploads
+    assert cases["briefs-cover-upload-no-file"].form == {"coverImage": "just text"}
+    assert all(c.expect_status for c in cases.values())

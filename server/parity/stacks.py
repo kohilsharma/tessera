@@ -22,6 +22,7 @@ import psycopg
 import redis
 from alembic import command
 
+from parity.cases import file_parts
 from parity.compare import Response
 from tessera.auth.testing import TEST_PARTY, make_key_pair, sign_session
 from tessera.db.adopt import adopt
@@ -100,6 +101,11 @@ class Stack:
         return f"{PG_URL_BASE}/{self.database}"
 
     @property
+    def uploads_dir(self) -> Path:
+        """The clone's own copy of the restored uploads (`restore-verify.sh clone` copies it beside the database)."""
+        return SNAPSHOT_ROOT / "restores" / self.database / "uploads"
+
+    @property
     def base(self) -> str:
         return f"http://127.0.0.1:{self.port}"
 
@@ -107,10 +113,10 @@ class Stack:
         if not _port_free(self.port):
             raise RuntimeError(f"port {self.port} is in use; stop that server or set PARITY_{self.kind.upper()}_PORT")
         redis.from_url(self.redis_url).flushdb()
-        env = {**os.environ, **MOCK_ENV, "DATABASE_URL": self.database_url, "REDIS_URL": self.redis_url, "PORT": str(self.port)}
+        env = {**os.environ, **MOCK_ENV, "DATABASE_URL": self.database_url, "REDIS_URL": self.redis_url, "PORT": str(self.port),
+               "UPLOADS_DIR": str(self.uploads_dir)}
         env.pop("NODE_ENV", None)  # the reference uses its in-memory limiter under test; parity wants Redis
         if self.kind == "express":
-            env["UPLOADS_DIR"] = str(SNAPSHOT_ROOT / "restores" / self.database / "uploads")
             env["JWT_SECRET"] = EXPRESS_JWT_SECRET
             command, cwd = ["npx", "tsx", "src/index.ts"], REPO / "backend"
         else:
@@ -174,7 +180,7 @@ class Stack:
 
     def send(self, method: str, path: str, query: dict, body, request_id: str,
              request_headers: dict[str, str] | None = None, raw_body: str | None = None,
-             session: str = "none") -> Response:
+             session: str = "none", files: list[dict] | None = None, form: dict[str, str] | None = None) -> Response:
         path = re.sub(r"\{user:(\w+)\}", lambda m: self.user_ids[m[1]], path)  # a case names a user by session kind
         if session != "none":
             if session not in self.sessions:
@@ -183,6 +189,8 @@ class Stack:
         payload = {}
         if raw_body is not None:
             payload = {"content": raw_body.encode()}
+        elif files or form:
+            payload = {"files": file_parts(files or []) or None, "data": form or None}
         elif body is not None:
             payload = {"json": body}
         res = self.client.request(

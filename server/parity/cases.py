@@ -15,6 +15,11 @@ request_headers = { "If-None-Match" = "*" }  # sent to both stacks
 raw_body = "{bad"       # a literal body; omit `body` when this is set
 setup = ["UPDATE users SET ..."]  # SQL run on both clones before the request (use with writes = true)
 setup = ["UPDATE articles SET embedding = '{mock_vector:some text}' ..."]   # the Mock's vector for that text
+files = [{ field = "coverImage", name = "cover.png", mime = "image/png", base64 = "iVBOR...", pad_to = 3000000 }]   # a multipart upload;
+                        # `text = "..."` instead of `base64`; `pad_to` zero-pads to that many bytes (no 2 MB of base64 in a TOML)
+form = { note = "x" }   # text fields beside the files
+uploads = true          # compare the files each stack added to or removed from its uploads directory (names normalised, bytes hashed)
+body = { generationRunId = "{sql:SELECT id FROM generation_runs LIMIT 1}" }   # {user:..} and {sql:..} work inside any body string too
 path = "/api/v1/admin/users/{user:student}"   # {user:<session kind>} is that session's user id, the same on both clones
 path = "/api/v1/stories/{sql:SELECT id FROM stories ORDER BY id LIMIT 1}"   # first column of the first row, read after `setup`
 pending = "S01-06: ..." # optional: not runnable yet, reported as pending
@@ -26,6 +31,7 @@ pattern = '^\d{4}...Z$' # optional: both sides must still match it
 ```
 """
 
+import base64
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,10 +66,23 @@ class Case:
     ignore: list[Ignore] = field(default_factory=list)
     pending: str | None = None
     setup: list[str] = field(default_factory=list)
+    files: list[dict[str, Any]] = field(default_factory=list)
+    form: dict[str, str] = field(default_factory=dict)
+    uploads: bool = False
 
     @property
     def compared_headers(self) -> list[str]:
         return [*ALWAYS_COMPARED, *(h.lower() for h in self.headers if h.lower() not in ALWAYS_COMPARED)]
+
+
+def file_parts(specs: list[dict[str, Any]]) -> list[tuple[str, tuple[str, bytes, str]]]:
+    """httpx `files=` entries for a case's `files`: the same bytes go to both stacks."""
+    parts = []
+    for spec in specs:
+        content = base64.b64decode(spec["base64"]) if "base64" in spec else spec.get("text", "").encode()
+        content += b"\0" * max(0, spec.get("pad_to", 0) - len(content))
+        parts.append((spec.get("field", "coverImage"), (spec.get("name", "cover.png"), content, spec.get("mime", "image/png"))))
+    return parts
 
 
 def load_file(path: Path) -> list[Case]:

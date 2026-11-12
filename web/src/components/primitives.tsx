@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import React, { type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { Select } from "@base-ui-components/react";
 import { LockKey } from "@phosphor-icons/react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { PUBLISHER_LEANINGS, type CoverageSpectrum, type LeaningRating, type LeaningSource } from "@/api/client";
@@ -6,6 +7,16 @@ import styles from "./primitives.module.css";
 
 // Ported from frontend/src/components/primitives.tsx (S01-08). Only what a ported page reads is here;
 // each page ticket brings the rest of the file across unchanged (S01-09: Leaning and CoverageSpectrum).
+export function SelectField({ label, children, ...props }: ComponentPropsWithoutRef<"select"> & { label: string }) {
+  const { value, defaultValue, onChange, name, required, disabled, id } = props;
+  const items = React.Children.toArray(children).flatMap((child) => {
+    if (!React.isValidElement(child) || child.type !== "option") return [];
+    const option = child as React.ReactElement<{ value?: string; children?: ReactNode }>;
+    return [{ value: String(option.props.value), label: option.props.children }];
+  });
+  return <label className={styles.field}><span>{label}</span><Select.Root items={items} value={value as string | undefined} defaultValue={defaultValue as string | undefined} name={name} required={required} disabled={disabled} id={id} onValueChange={(next) => onChange?.({ target: { value: next ?? "" } } as React.ChangeEvent<HTMLSelectElement>)}><Select.Trigger className={styles.select}><Select.Value /></Select.Trigger><Select.Portal><Select.Positioner><Select.Popup className={styles.selectPopup}><Select.List>{items.map((item) => <Select.Item key={item.value} value={item.value} className={styles.selectItem}>{item.label}</Select.Item>)}</Select.List></Select.Popup></Select.Positioner></Select.Portal></Select.Root></label>;
+}
+
 export function RolePanel({ role, children }: { role: string; children: ReactNode }) {
   return <section className={styles.rolePanel} aria-label={`${role} panel`}><p className={styles.rolePanelLabel}><LockKey aria-hidden="true" size={16} /> {role}</p>{children}</section>;
 }
