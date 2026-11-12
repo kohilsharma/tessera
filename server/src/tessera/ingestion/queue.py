@@ -20,6 +20,9 @@ from redis import Redis
 from tessera.celery_app import INGESTION_QUEUE
 
 RUN_CONNECTOR_TASK = "ingestion.run_connector.v1"
+# The 15-minute heartbeat: fans out to the enabled connectors, then prunes the firehose. S01-23 schedules it; until then it is
+# published by hand (`uv run tessera tick`).
+TICK_TASK = "ingestion.tick.v1"
 # The reference's worker is stopped most of the time, so a job can wait for days; the key must outlive that wait.
 QUEUED_TTL_SECONDS = 7 * 24 * 3600
 # shortcut: a worker killed mid-run never deletes the key, so the connector cannot be triggered again until this expires. An hour
@@ -51,6 +54,12 @@ class IngestionQueue:
             self.release(connector_id, task_id)  # nothing was queued, so nothing may hold the id
             raise
         return True
+
+    def enqueue_tick(self) -> str:
+        """Publishes one tick. No lock, as in the reference: it only fans out, and each run job carries its own dedupe."""
+        task_id = str(uuid.uuid4())
+        self.celery.send_task(TICK_TASK, args=[], queue=INGESTION_QUEUE, task_id=task_id)
+        return task_id
 
     def mark_running(self, connector_id: object, task_id: str | None) -> None:
         """A worker has taken the job: from here a killed worker's key expires on its own."""

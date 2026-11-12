@@ -1,6 +1,7 @@
 """The worker side of the ingestion queue: `runIngestionJob`'s run branch (`backend/src/ingestion/jobs.ts`).
 
-The tick (fan-out to enabled connectors, GDELT retention) arrives with S01-20 and the schedule with S01-23.
+The tick (`runIngestionJob`'s tick branch: fan out to the enabled connectors, then GDELT retention) is S01-20. Its schedule is
+S01-23, so until then `uv run tessera tick` publishes it by hand.
 """
 
 import logging
@@ -15,7 +16,8 @@ from sqlalchemy.engine import Engine
 
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
-from tessera.ingestion.queue import RUN_CONNECTOR_TASK, IngestionQueue
+from tessera.ingestion.queue import RUN_CONNECTOR_TASK, TICK_TASK, IngestionQueue
+from tessera.ingestion.retention import prune_expired_gdelt_articles
 from tessera.ingestion.run_connector import ConnectorRow, RunConnectorDeps, run_connector
 from tessera.lib.cache import Cache
 from tessera.lib.list_query import is_uuid
@@ -54,12 +56,40 @@ def handle_run_connector(context: WorkerContext, payload: dict[str, Any], task_i
         context.queue.release(connector_id, task_id)
 
 
+def enqueue_enabled_connectors(context: WorkerContext) -> int:
+    """The scheduler's fan-out. Disabled connectors are filtered here *and* refused by `run_connector`: this one keeps the queue
+    from filling with jobs that would do nothing, that one is the rule, and a connector disabled between the tick and the dequeue
+    is why both exist."""
+    with context.engine.connect() as conn:
+        ids = [row.id for row in conn.execute(text('SELECT "id" FROM "ingestion_connectors" WHERE "enabled" = true'))]
+    for connector_id in ids:
+        context.queue.enqueue_connector_run(connector_id)
+    return len(ids)
+
+
+def handle_tick(context: WorkerContext) -> tuple[int, int]:
+    """One tick: (connectors enqueued, Articles pruned). It enqueues and never runs a connector itself, or the fleet would run
+    inside one job and the per-connector dedupe would stop deduplicating. Enqueued first, so a prune that raises cannot hold the
+    fleet up: it fails the tick job, which the worker logs."""
+    enqueued = enqueue_enabled_connectors(context)
+    pruned = prune_expired_gdelt_articles(context.engine)
+    log.info("ingestion tick", extra={"enqueued": enqueued, "pruned": pruned})
+    return enqueued, pruned
+
+
 def register_tasks(app: Celery, context: WorkerContext) -> None:
-    """The engine opens no connection until the first job, so building it before the worker forks is safe."""
+    """The engine opens no connection until the first job, so building it before the worker forks is safe. The tasks read the
+    context off their own app, not from a closure: Celery serves the callable first registered under a name, so a closure would
+    keep answering with a stale context when a second app is built in one process (the test suite builds several)."""
+    app.worker_context = context  # type: ignore[attr-defined]
 
     @app.task(name=RUN_CONNECTOR_TASK, bind=True)
     def run_connector_v1(task: Any, payload: dict[str, Any]) -> None:
-        handle_run_connector(context, payload, task.request.id)
+        handle_run_connector(task.app.worker_context, payload, task.request.id)
+
+    @app.task(name=TICK_TASK, bind=True)
+    def tick_v1(task: Any) -> None:
+        handle_tick(task.app.worker_context)
 
 
 def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> WorkerContext:

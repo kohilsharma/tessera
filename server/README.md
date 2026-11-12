@@ -170,6 +170,12 @@ Run history is read from Postgres, so the console renders with the worker stoppe
 queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (value: the Celery task id) plays the part of BullMQ's `jobId: connectorId`. It lives until the job ends (7 day backstop while queued; 1 hour once a worker has taken it), so delete it by hand if a purged queue or a killed worker left one. There is no Beat yet; the
 schedule arrives with S01-23.
 
+The same worker runs the GDELT GKG and DOC connectors (S01-20) and the tick, task `ingestion.tick.v1`: it enqueues every enabled
+connector, then deletes expired GDELT rows (`ingestion/retention.py`, the reference's rule: `metadata_only`, stored over 7 days ago,
+discovered by a GDELT connector or by none, in no Story and in no frozen EvidenceSet). Until S01-23 schedules it, publish one by hand
+with `cd server && uv run tessera tick` (needs `REDIS_URL`; a worker must be running to execute it). **The first tick on a restored
+corpus prunes every old firehose Article and the EntityEdges and annotations that cascade with them** (D87): run it on a clone first.
+
 An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
 
 ## Moving existing accounts to Clerk (S01-07, #126; ADR-0043)
