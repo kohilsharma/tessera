@@ -1,6 +1,7 @@
 // Writes server/tests/fixtures/ts_ingestion.json: inputs and the values the reference TS code returns for them.
 // Run (S01-19 recorded this command):
-//   cd backend && NODE_ENV=test npx tsx ../server/tests/ts/ingestion_fixtures.ts
+//   cd backend && TZ=UTC NODE_ENV=test npx tsx ../server/tests/ts/ingestion_fixtures.ts
+// TZ=UTC matters: a date with no zone is read in the local zone, so the file is only portable if it was recorded in a known one.
 // Nothing here is computed by the Python port; the pytest files only read the file.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

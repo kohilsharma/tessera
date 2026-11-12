@@ -340,7 +340,7 @@ export function IngestionConnectorsRegister({ connectors }: { connectors: Connec
 // a moment ago is simply not here yet.
 export function IngestionRunsRegister({ runs }: { runs: IngestionRunSummary[] }) {
   return (
-      <DashboardRegister
+    <DashboardRegister
       heading="Ingestion runs"
       folio={`${runs.length} most recent`}
     >

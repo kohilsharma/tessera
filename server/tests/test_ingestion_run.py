@@ -4,6 +4,7 @@ so nothing here touches the network."""
 
 import dataclasses
 import json
+import time
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -16,6 +17,16 @@ from sqlalchemy.engine import URL
 
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.ingestion.run_connector import MAX_EXTRACTION_ATTEMPTS, ConnectorRow, RunConnectorDeps, run_connector
+
+
+@pytest.fixture(autouse=True)
+def utc_zone(monkeypatch):
+    """A date with no zone is read in the local zone by `new Date()` and by `parse_date`; the TS fixtures were recorded under UTC."""
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
 
 FIXTURES = Path(__file__).parent / "fixtures" / "ingestion"
 NPR_URL = "https://www.npr.org/2026/08/30/nx-s1-5949254/lake-ontario-america-doug-ford-trump-sign-google"

@@ -55,7 +55,7 @@ def run_worker() -> int:
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
-    register_tasks(celery, lambda: context)
+    register_tasks(celery, context)
     celery.worker_main(["worker", "-Q", INGESTION_QUEUE, "-c", "1", "-l", "info", "-n", "ingestion@%h"])
     return 0
 

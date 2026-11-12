@@ -26,7 +26,7 @@ from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.ingestion.canonical_url import canonicalize_url, normalize_title, parse_url, publisher_domain
 from tessera.ingestion.fetch import http_fetch_page, http_fetch_text
-from tessera.ingestion.readability import ExtractionError, extract_article_text
+from tessera.ingestion.readability import extract_article_text
 from tessera.ingestion.rss import parse_rss_feed
 from tessera.lib.cache import Cache
 from tessera.lib.encoding import iso_ms, utf16_len, without_lone_surrogates
@@ -310,7 +310,7 @@ def ingest_item(engine: Engine, item: DiscoveredItem, connector: ConnectorRow, r
     if source_domain and document_domain != source_domain and not document_domain.endswith(f".{source_domain}"):
         raise ItemFailure(f"item source domain {source_domain} is unrelated to document host {document_domain}: {title}")
     domain = source_domain or document_domain
-    # ponytail (reference): one lock per normalized title and day across all Publishers, so apex/subdomain aliases share it.
+    # shortcut: one lock per normalized title and day across all Publishers (as in the reference), so apex/subdomain aliases share it; shard by Publisher if lock contention ever shows.
     dedupe_key = f"{iso_ms(published_at)[:10]}\n{normalize_title(title)}"
     title_db, body_db = _db(title), _db(body)
 
@@ -396,8 +396,6 @@ def discover_extraction(engine: Engine, deps: RunConnectorDeps) -> Discovery:
                 failure = f"body no longer than the excerpt held for {candidate.url}"
             else:
                 body = extracted
-        except ExtractionError as err:
-            failure = f"extraction failed for {candidate.url}: {err}"
         except Exception as err:  # noqa: BLE001 - any fetch or transport fault is this item's failure, as in the reference
             failure = f"extraction failed for {candidate.url}: {err}"
         items.append(DiscoveredItem(

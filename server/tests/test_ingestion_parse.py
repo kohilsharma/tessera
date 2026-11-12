@@ -5,6 +5,7 @@ Every expected value is what the reference TS returned for the same input, recor
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,16 @@ from tessera.lib.list_query import parse_date
 from tessera.lib.publisher_leaning import ALLSIDES_RATED_DOMAINS, leaning_for
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+@pytest.fixture(autouse=True)
+def utc_zone(monkeypatch):
+    """A date with no zone is read in the local zone by `new Date()` and by `parse_date`; the TS fixtures were recorded under UTC."""
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
 TS = json.loads((FIXTURES / "ts_ingestion.json").read_text())
 
 # Where the Python scanner deliberately differs (recorded in the stage 01 discrepancy list, D83): fast-xml-parser

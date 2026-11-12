@@ -10,7 +10,7 @@ from ada_url import URL, URLSearchParams
 
 from tessera.lib.list_query import js_trim
 
-# ponytail (reference): a hand-maintained denylist, so a new tracker splits one document into two Articles until it is added.
+# shortcut: a hand-maintained denylist (as in the reference), so a new tracker splits one document into two Articles until it is added; extend it when one shows up in a feed.
 TRACKING_PARAM_PREFIXES = ("utm_", "at_")
 TRACKING_PARAMS = frozenset({"fbclid", "gclid", "igshid", "mc_cid", "mc_eid", "cmpid", "ncid", "ito", "sh", "smid"})
 

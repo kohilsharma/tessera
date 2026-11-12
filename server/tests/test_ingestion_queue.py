@@ -145,7 +145,7 @@ def test_a_real_worker_runs_the_job_records_the_run_and_frees_the_connector(h, r
         engine=h._engine, queue=IngestionQueue(celery, r),
         deps=RunConnectorDeps(fetch_text=lambda _url: FEED.read_text(encoding="utf-8"), fetch_page=lambda _u: pytest.fail("no page fetch")),
     )
-    register_tasks(celery, lambda: context)
+    register_tasks(celery, context)
     done = threading.Event()
     assert post_run(h, connector).status_code == 202  # published by the API's own Celery app, as in production
     with start_worker(celery, queues=[INGESTION_QUEUE], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):

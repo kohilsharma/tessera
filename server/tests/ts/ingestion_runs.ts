@@ -1,7 +1,7 @@
 // Writes server/tests/fixtures/ts_ingestion_runs.json: a scenario of runs over the committed RSS captures, and the Article,
 // Publisher, run and enrichment rows the reference `runConnector` leaves behind. Needs Docker (Testcontainers Postgres).
 // Run (S01-19 recorded this command):
-//   cd backend && NODE_ENV=test npx tsx ../server/tests/ts/ingestion_runs.ts
+//   cd backend && TZ=UTC NODE_ENV=test npx tsx ../server/tests/ts/ingestion_runs.ts
 // Nothing here is computed by the Python port; tests/test_ingestion_run.py replays `steps` and compares with `rows`.
 import "../../../backend/node_modules/reflect-metadata";
 import { readFileSync, writeFileSync } from "node:fs";

@@ -5,11 +5,11 @@ The tick (fan-out to enabled connectors, GDELT retention) arrives with S01-20 an
 
 import logging
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from celery import Celery
+from redis import Redis
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
@@ -53,17 +53,15 @@ def handle_run_connector(context: WorkerContext, payload: dict[str, Any]) -> Non
         context.queue.release(connector_id)
 
 
-def register_tasks(app: Celery, context: Callable[[], WorkerContext]) -> None:
-    """`context` is called inside the task, so the engine is built in the worker process that runs it and not before the fork."""
+def register_tasks(app: Celery, context: WorkerContext) -> None:
+    """The engine opens no connection until the first job, so building it before the worker forks is safe."""
 
     @app.task(name=RUN_CONNECTOR_TASK)
     def run_connector_v1(payload: dict[str, Any]) -> None:
-        handle_run_connector(context(), payload)
+        handle_run_connector(context, payload)
 
 
 def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> WorkerContext:
-    from redis import Redis
-
     url = to_sqlalchemy_url(database_url)
     refuse_reference_database(url)
     redis = Redis.from_url(redis_url)
