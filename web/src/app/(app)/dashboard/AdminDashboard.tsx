@@ -1,9 +1,9 @@
 "use client";
 
-// Ported from frontend/src/pages/AdminDashboard.tsx (S01-13, S01-19). The Accounts and Corpus counts registers, the ingestion
-// connectors and runs, and the Publisher register are the reference's, unchanged. Every other register needs routes that are
-// not on FastAPI yet (the clustering and Entity review queues), so it keeps its place and heading and says
-// which ticket brings it. The payload still carries their data: GET /dashboard/admin is ported whole.
+// Ported from frontend/src/pages/AdminDashboard.tsx (S01-13, S01-19, S01-21). The Accounts and Corpus counts registers, the
+// ingestion connectors and runs, the clustering runs, review queue and Story merge, and the Publisher register are the
+// reference's, unchanged. Every other register needs routes that are not on FastAPI yet (the Entity resolution queues), so it
+// keeps its place and heading and says which ticket brings it. The payload still carries their data: GET /dashboard/admin is ported whole.
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ANALYSIS_TEXT_MODES, getAdminDashboard, USER_ROLES, type CorpusCounts } from "@/api/client";
@@ -16,6 +16,7 @@ import {
 } from "@/components/dashboardArchetype";
 import { EntryList, NoticeState } from "@/components/uiStates";
 import DashboardShell from "./DashboardShell";
+import { ClusteringReviewRegister, ClusteringRunsRegister, StoryMergeRegister } from "./ClusteringRegisters";
 import { IngestionConnectorsRegister, IngestionRunsRegister } from "./IngestionRegisters";
 import PromptVersionsRegister from "./PromptVersionsRegister";
 import PublisherRegister from "./PublisherRegister";
@@ -135,11 +136,11 @@ export default function AdminDashboard() {
 
           <IngestionConnectorsRegister connectors={data.connectors} />
           <IngestionRunsRegister runs={data.ingestionRuns} />
-          <PlaceholderRegister heading="Clustering runs" ticket="S01-21 (#140)" />
+          <ClusteringRunsRegister runs={data.clusteringRuns} />
           <PlaceholderRegister heading="Entity resolution runs" ticket="S01-22 (#141)" />
-          <PlaceholderRegister heading="Clustering review" ticket="S01-21 (#140)" />
+          <ClusteringReviewRegister />
           <PlaceholderRegister heading="Entity merge review" ticket="S01-22 (#141)" />
-          <PlaceholderRegister heading="Story merge" ticket="S01-21 (#140)" />
+          <StoryMergeRegister />
           <PromptVersionsRegister templates={data.promptTemplates} claimCountRange={data.promptClaimCountRange} />
 
           <PublisherRegister />

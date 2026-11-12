@@ -305,6 +305,26 @@ export type MarketRead = {
 // The slots S01-10 (analysis), S01-11 (timeline) and the role panels fill add their fields to this.
 export type StoryDetail = StorySummary & {
   articles: ArticleSummary[];
+  // Admin only (S01-21): the Operator panel's provenance and merge history. Absent for every other role.
+  adminPanel?: {
+    clusteringRun: {
+      id: string;
+      status: string;
+      startedAt: string;
+      completedAt: string | null;
+      embedded: number;
+      considered: number;
+      assigned: number;
+      heldForReview: number;
+      seeded: number;
+      unclustered: number;
+      storiesCreated: number;
+      errorSummary: string | null;
+    } | null;
+    latestAnalysis: { id: string; lens: GenerationLens; promptVersion: string; status: string; completedAt: string } | null;
+    mergeHistory: { id: string; mergedStoryId: string; mergedStory: { title: string }; createdAt: string; articles: unknown[] }[];
+    mergeHistoryTotal: number;
+  };
   studentPanel?: { collectionCount: number };
   market?: MarketPanel[] | null;
   marketStatus?: "ready" | "empty" | "unavailable";
@@ -1183,4 +1203,46 @@ export async function deleteFlashcard(id: string): Promise<void> {
 
 export function getFlashcardHistory(id: string): Promise<{ items: { grade: number; reviewedAt: string }[] }> {
   return getJson(`/api/v1/flashcards/${id}/history`, "Could not load study history");
+}
+
+// Ported from frontend/src/api/client.ts (S01-21). Mirrors server/src/tessera/routes/clustering.py. All Admin-only on the API.
+// The trigger is an enqueue, so what comes back is an acknowledgement and not a run: the ClusteringRun appears in the dashboard
+// payload once the worker has executed it (ADR-0026). No id in the path: clustering is one pass over the whole corpus.
+export type ClusteringRunAccepted = { status: "accepted" };
+
+export function runClustering(): Promise<ClusteringRunAccepted> {
+  return sendJson("POST", "/api/v1/clustering/runs", undefined, "Could not run clustering");
+}
+
+// #50: the review queue. CONTEXT.md "Story Assignment": a proposal in the band beneath the auto-accept threshold, invisible to every
+// reader until an Admin decides it. A row is the Article, the Story proposed for it, and the score behind the proposal.
+export type PendingAssignment = ArticleSummary & {
+  // Nullable because the column is: nothing in the schema ties a score to the decision beside it, so the console states an absent
+  // one rather than crashing on it.
+  score: number | null;
+  proposedStory: { id: string; slug: string; title: string; category: StoryCategory };
+};
+
+export type AssignmentDecision = "accept" | "reject";
+export type DecidedAssignment = { articleId: string; storyId: string; decision: AssignmentDecision };
+
+export function getPendingAssignments(params: { page?: number } = {}): Promise<ListEnvelope<PendingAssignment>> {
+  return getJson(`/api/v1/clustering/pending${toQueryString(params)}`, "Could not load the review queue");
+}
+
+export function decidePendingAssignment(articleId: string, decision: AssignmentDecision): Promise<DecidedAssignment> {
+  return sendJson("PATCH", `/api/v1/clustering/pending/${articleId}`, { decision }, "Could not record this decision");
+}
+
+// #52: the merge. Unlike the run trigger this is not an enqueue: the Stories are corrected in the request.
+export type StoryMerge = { survivorStoryId: string; mergedStoryId: string; movedArticles: number };
+
+export function mergeStories(survivorStoryId: string, mergedStoryId: string): Promise<StoryMerge> {
+  return sendJson("POST", "/api/v1/clustering/merges", { survivorStoryId, mergedStoryId }, "Could not merge these Stories");
+}
+
+export type StoryUnmerge = { status: "unmerged"; survivorStoryId: string; restoredStoryId: string; restoredArticles: number };
+
+export function unmergeStory(mergeId: string): Promise<StoryUnmerge> {
+  return sendJson("POST", `/api/v1/clustering/merges/${mergeId}/unmerge`, {}, "Could not unmerge this Story");
 }

@@ -11,30 +11,34 @@ import {
   addToWatchlist,
   getBriefs,
   getMe,
+  getStories,
   getStory,
   getStoryTimeline,
   getStoryAnalysis,
   makeFlashcards,
+  mergeStories,
   requestStoryAnalysis,
   requestStoryMarketRead,
   saveAnalysisToBrief,
+  unmergeStory,
   updateBrief,
   type BriefSummary,
   type GenerationFailureCode,
   type GenerationLens,
   type StoryAnalysis,
+  type StorySummary,
   type StoryDetail as StoryDetailData,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
 import { InvestorMarketPanel } from "@/components/marketPanel";
 import { ArticleEntry } from "@/components/indexArchetype";
-import { SearchTermFilter } from "@/components/listControls";
+import { SearchablePicker, SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "@/components/primitives";
-import { Cards, Plus } from "@phosphor-icons/react";
+import { Cards, GitMerge, Plus } from "@phosphor-icons/react";
 import styles from "./StoryDetail.module.css";
 
 function StudentStoryPanel({ story, analysis }: { story: StoryDetailData; analysis: StoryAnalysis | undefined }) {
@@ -49,6 +53,44 @@ function StudentStoryPanel({ story, analysis }: { story: StoryDetailData; analys
       ) : <p className="record-prose">Request an analysis below to make cited Flashcards or save this Story in a Brief.</p>}
       {cards.isError && <ErrorState>Could not make flashcards: {(cards.error as Error).message}</ErrorState>}
       {cards.isSuccess && <p role="status">Cards added to your deck.</p>}
+    </RolePanel>
+  );
+}
+
+function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<StoryDetailData["adminPanel"]>; storyId: string; onRefresh: () => void }) {
+  const [merged, setMerged] = useState<StorySummary | null>(null);
+  // The shared picker, not a select over the 50 newest Stories (chapter 07 item 6): an older Story was not offered at all here. The
+  // survivor is this record, so only the other half is chosen, and it is cleared on success because that Story is now gone.
+  const merge = useMutation({
+    mutationFn: () => mergeStories(storyId, merged!.id),
+    onSuccess: () => {
+      setMerged(null);
+      onRefresh();
+    },
+  });
+  const unmerge = useMutation({ mutationFn: (mergeId: string) => unmergeStory(mergeId), onSuccess: onRefresh });
+  return (
+    <RolePanel role="Admin">
+      <div className={styles.roleHeading}><div><h3>Record controls</h3><p>Pipeline provenance and Story corrections.</p></div><GitMerge aria-hidden size={24} weight="duotone" /></div>
+      <dl className={styles.adminLedger}>
+        <div><dt>Clustering run</dt><dd>{story.clusteringRun ? `${story.clusteringRun.status} · ${new Date(story.clusteringRun.startedAt).toLocaleString()}` : "Not assembled by a recorded run"}</dd></div>
+        <div><dt>Analysis prompt</dt><dd>{story.latestAnalysis ? `${story.latestAnalysis.promptVersion} · ${story.latestAnalysis.lens}` : "No analysis run yet"}</dd></div>
+      </dl>
+      <div className="record-actions">
+        <SearchablePicker<StorySummary>
+          lookupKey="merge-stories"
+          label="Merge another Story"
+          placeholder="Type a Story title…"
+          selected={merged}
+          onSelected={setMerged}
+          fetchPage={(q, page) => getStories({ q, page, sort: "lastUpdatedAt:desc" })}
+          describe={(candidate) => candidate.title}
+        />
+        <button type="button" className="record-command" onClick={() => merge.mutate()} disabled={!merged || merged.id === storyId || merge.isPending}><GitMerge aria-hidden size={18} /> {merge.isPending ? "Merging…" : "Merge"}</button>
+      </div>
+      {merge.isError && <ErrorState>Could not merge this Story: {(merge.error as Error).message}</ErrorState>}
+      {story.mergeHistory.length > 0 && <><p className="record-prose">Showing {story.mergeHistory.length} of {story.mergeHistoryTotal} previous merges.</p><ul className={styles.mergeHistory}>{story.mergeHistory.map((item) => <li key={item.id}><span>{item.mergedStory.title}</span><button type="button" onClick={() => unmerge.mutate(item.id)} disabled={unmerge.isPending}>Unmerge</button></li>)}</ul></>}
+      {unmerge.isError && <ErrorState>Could not unmerge this Story: {(unmerge.error as Error).message}</ErrorState>}
     </RolePanel>
   );
 }
@@ -133,8 +175,8 @@ function AnalysisSaveControl({
 
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
 // here, with the Analysis section: it reads an existing analysis (S01-10, #129), requests one (S01-15, #134) and
-// saves it into a Brief (S01-17). The Student desk is S01-18 and the Investor market section is S01-16;
-// the Operator panel stays out until S01-21 ports its API.
+// saves it into a Brief (S01-17). The Student desk is S01-18, the Investor market section is S01-16 and the Operator panel
+// (merge and unmerge) is S01-21.
 export default function StoryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: ["story", id], queryFn: () => getStory(id) });
@@ -291,7 +333,7 @@ export default function StoryDetailPage() {
         }
       >
         {me.data?.role === "student" && <RecordSection heading="Your desk"><StudentStoryPanel story={story} analysis={produced} /></RecordSection>}
-        {/* Slot (S01-21): the Admin "Operator panel" section. */}
+        {me.data?.role === "admin" && story.adminPanel && <RecordSection heading="Operator panel"><AdminStoryPanel story={story.adminPanel} storyId={story.id} onRefresh={() => query.refetch()} /></RecordSection>}
 
         {/* The record's coverage register, in its own section above the timeline
             (item 8): the reporting is what everything else on this page cites, so

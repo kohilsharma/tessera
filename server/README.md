@@ -178,6 +178,22 @@ corpus prunes every old firehose Article and the EntityEdges and annotations tha
 
 An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
 
+## Clustering worker (S01-21)
+
+The Admin trigger (`POST /api/v1/clustering/runs`) publishes `clustering.run.v1` on queue `clustering` and answers `202`; a worker
+runs the pass (`clustering/run.py`, the port of `runClustering`) and writes the run record. Run it in its own terminal:
+
+```
+cd server && uv run tessera clustering-worker   # needs DATABASE_URL and REDIS_URL; concurrency 1
+```
+
+One Redis key, `tessera:clustering:run:clustering-run`, is the constant dedupe job id (7 day backstop while queued, 1 hour once a worker has the
+job; the same `lib/run_lock.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
+tick task `clustering.tick.v1` publishes through the same lock, so S01-23's Beat cannot create a duplicate. There is no Beat yet.
+A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmerge does not restore a Story's span or clocks, on
+either stack.
+
+
 ## Moving existing accounts to Clerk (S01-07, #126; ADR-0043)
 
 Both commands read `DATABASE_URL`, `REDIS_URL` (required by `Settings` even here) and `CLERK_SECRET_KEY`, refuse

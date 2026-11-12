@@ -23,6 +23,7 @@ const adminPayload = (overrides: Record<string, unknown> = {}) => ({
   connectors: [connector], ingestionRuns: [], clusteringRuns: [], entityResolutionRuns: [], promptClaimCountRange: { min: 2, max: 8 }, promptTemplates: [],
   ...overrides,
 });
+const reviewQueue = { page: 1, pageSize: 20, total: 0, totalPages: 1, items: [] };
 const publisherPage = { page: 1, pageSize: 20, total: 0, totalPages: 1, corpusWidestArticleCount: 0, q: "", items: [] };
 
 // `command` answers every connector command; the console payload answers everything else.
@@ -30,6 +31,7 @@ function mockConsole({ payload = adminPayload(), command }: { payload?: unknown;
   vi.mocked(fetch).mockImplementation((input) => {
     const url = String(input);
     if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
+    if (url.startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse(reviewQueue));
     if (url.startsWith("/api/v1/ingestion/") && command) return Promise.resolve(command.clone());
     return Promise.resolve(jsonResponse(payload));
   });
@@ -56,6 +58,7 @@ describe("Ingestion connectors register", () => {
     let connectors: Record<string, unknown>[] = [paused];
     vi.mocked(fetch).mockImplementation((input, init) => {
       if (String(input).startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
+      if (String(input).startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse(reviewQueue));
       if ((init as RequestInit | undefined)?.method === "PATCH") {
         connectors = [{ ...paused, enabled: true }];
         return Promise.resolve(jsonResponse({ ...paused, enabled: true }));

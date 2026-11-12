@@ -7,6 +7,8 @@ The API only publishes (`send_task` by name, so it never imports a task body); t
 from celery import Celery
 
 INGESTION_QUEUE = "ingestion"
+# Its own queue and its own worker process, as in the reference: an hourly pass is not held behind a fleet of feeds.
+CLUSTERING_QUEUE = "clustering"
 
 
 def make_celery_app(redis_url: str) -> Celery:
@@ -21,7 +23,7 @@ def make_celery_app(redis_url: str) -> Celery:
         broker_transport_options={"socket_connect_timeout": 2, "socket_timeout": 5},
         task_publish_retry_policy={"max_retries": 1, "interval_start": 0, "interval_step": 0.2, "interval_max": 0.5},
         broker_connection_retry_on_startup=True,
-        worker_prefetch_multiplier=1,  # concurrency 1 on the ingestion queue: a run is never prefetched behind another
+        worker_prefetch_multiplier=1,  # concurrency 1 on each queue: a run is never prefetched behind another
         worker_hijack_root_logger=False,
     )
     return app
