@@ -201,9 +201,15 @@ class IntelligenceBrief(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     title: Mapped[str] = mapped_column(String)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(String)
+    articleCapacityLimit: Mapped[int] = mapped_column(Integer, server_default="20")
+    coverImageKey: Mapped[str | None] = mapped_column(String, nullable=True)
     ownerId: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     updatedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    generationRunId: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("generation_runs.id"), nullable=True)
+    storyId: Mapped[uuid.UUID] = mapped_column(ForeignKey("stories.id"))
 
 
 class IngestionConnector(Base):

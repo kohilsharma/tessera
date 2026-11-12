@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
     log_level: str = "info"
+    # Where Brief cover images live (ADR-0015). Unset means `uploads/` under the working directory, like the reference.
+    uploads_dir: str | None = None
     auth_rate_limit_window_ms: int | float = Field(60_000, gt=0)
     auth_rate_limit_max: int | float = Field(30, ge=0)
     generation_rate_limit_window_ms: int | float = Field(60_000, gt=0)

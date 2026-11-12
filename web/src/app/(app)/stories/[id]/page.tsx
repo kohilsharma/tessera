@@ -3,18 +3,22 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ApiError,
   GENERATION_LENSES,
   LENS_LABELS,
   addToWatchlist,
+  getBriefs,
   getMe,
   getStory,
   getStoryTimeline,
   getStoryAnalysis,
   requestStoryAnalysis,
   requestStoryMarketRead,
+  saveAnalysisToBrief,
+  updateBrief,
+  type BriefSummary,
   type GenerationFailureCode,
   type GenerationLens,
 } from "@/api/client";
@@ -26,7 +30,8 @@ import { SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
-import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
+import { CoverageAttribution, CoverageSpectrum, SelectField } from "@/components/primitives";
+import { Plus } from "@phosphor-icons/react";
 
 // Why a failed run has nothing to show, in words a reader can act on. The detail behind a code (a provider's own error text)
 // stays on the run and is never returned: "the provider is down" and "there is nothing to say" are different facts about the
@@ -42,13 +47,75 @@ const UNAVAILABLE: Record<GenerationFailureCode, string> = {
   content_changed: "The underlying reporting changed while this analysis was being written.",
 };
 
+// One page, newest first: a picker is not an index, and /briefs is where every Brief
+// is reachable. The count below the field says so when there are more.
+const BRIEF_PICKER_PAGE_SIZE = 50;
+
+// Ported from frontend/src/pages/StoryDetail.tsx (S01-17).
+function AnalysisSaveControl({
+  generationRunId,
+  label,
+  emptyLabel,
+}: {
+  generationRunId: string;
+  label: string;
+  emptyLabel: string;
+}) {
+  const router = useRouter();
+  const [targetBriefId, setTargetBriefId] = useState("");
+  const briefs = useQuery({
+    queryKey: ["briefs", "analysis-save-picker"],
+    queryFn: () => getBriefs({ page: 1, pageSize: BRIEF_PICKER_PAGE_SIZE, sort: "updatedAt:desc" }),
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      targetBriefId
+        ? updateBrief(targetBriefId, { generationRunId })
+        : saveAnalysisToBrief(generationRunId),
+    onSuccess: (brief) => router.push(`/briefs/${brief.id}`),
+  });
+  const options: BriefSummary[] = briefs.data?.items ?? [];
+  const total = briefs.data?.total ?? 0;
+
+  return (
+    <>
+      {briefs.isPending && <PendingState>Loading your Briefs…</PendingState>}
+      {briefs.isError && (
+        <RetryableError
+          message={`Could not load your Briefs: ${(briefs.error as Error).message}`}
+          onRetry={() => briefs.refetch()}
+          retrying={briefs.isFetching}
+        />
+      )}
+      <SelectField
+        label={label}
+        value={targetBriefId}
+        onChange={(event) => setTargetBriefId(event.target.value)}
+        disabled={briefs.isPending || briefs.isError || save.isPending}
+      >
+        <option value="">{emptyLabel}</option>
+        {options.map((brief) => (
+          <option key={brief.id} value={brief.id}>
+            {brief.title} ({brief.articleCount}/{brief.articleCapacityLimit})
+          </option>
+        ))}
+      </SelectField>
+      {total > options.length && (
+        <p className="record-prose">Showing your {options.length} most recently updated Briefs of {total}.</p>
+      )}
+      <button type="button" className="record-command" onClick={() => save.mutate()} disabled={save.isPending}>
+        <Plus aria-hidden size={18} /> {save.isPending ? "Saving…" : "Save analysis"}
+      </button>
+      {save.isError && <ErrorState>Could not save this analysis: {(save.error as Error).message}</ErrorState>}
+    </>
+  );
+}
+
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
-// here. Two things the reference page also carries stay out until the ticket that ports their API:
-//   - the Analysis section's Save control (the Brief tickets). The section reads an existing analysis (S01-10, #129)
-//     and requests one (S01-15, #134).
-//   - the role panels: the Student desk (S01-17/S01-18) and the Operator panel (S01-21); the Investor market section
-//     is S01-16's and is here.
-// Each goes where its comment sits, so the page order stays the reference's.
+// here, with the Analysis section: it reads an existing analysis (S01-10, #129), requests one (S01-15, #134) and
+// saves it into a Brief (S01-17). The role panels stay out until the tickets that port their API: the Student desk
+// (S01-18) and the Operator panel (S01-21); the Investor market section is S01-16's and is here. Each goes where
+// its comment sits, so the page order stays the reference's.
 export default function StoryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: ["story", id], queryFn: () => getStory(id) });
@@ -279,6 +346,14 @@ export default function StoryDetailPage() {
               <>
                 <AnalysisRegister analysis={produced} />
                 {produced.reused && <p role="status">This analysis was reused; it was not regenerated.</p>}
+                {/* Offered to the two roles that own Briefs, and to nobody else: an Admin owns no artefacts (ADR-0004), so the API
+                    refuses them this exactly as it refuses them a Brief. Waits for the identity to resolve rather than assuming a
+                    reader, so an Admin never sees a command that would 403. */}
+                {me.data && ["student", "investor"].includes(me.data.role) && (
+                  <div className="record-actions">
+                    <AnalysisSaveControl generationRunId={produced.id} label="Save analysis to" emptyLabel="A new Brief" />
+                  </div>
+                )}
               </>
             ))}
         </RecordSection>

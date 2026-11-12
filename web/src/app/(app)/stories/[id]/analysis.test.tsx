@@ -5,9 +5,10 @@ import StoryDetailPage from "./page";
 import { jsonResponse, renderWithProviders } from "@/test/renderWithProviders";
 import type { StoryAnalysis, UserRole } from "@/api/client";
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "s1" }),
-  useRouter: () => ({ push: () => {}, replace: () => {} }),
+  useRouter: () => ({ push, replace: push }),
   usePathname: () => "/stories/s1",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -15,7 +16,7 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => vi.clearAllMocks());
 
 // Ported from the analysis cases in frontend/src/pages/records.test.tsx (S01-10, #129). The panel here is
-// Request analysis is S01-15 (#134); Save to a Brief and Make flashcards come with their tickets.
+// Request analysis is S01-15 (#134), Save to a Brief S01-17 (#136); Make flashcards comes with its ticket.
 
 const publisher = { id: "p1", name: "Meridian Wire", domain: "meridianwire.example" };
 const ledger = { id: "p2", name: "Harbour Ledger", domain: "harbourledger.example" };
@@ -308,5 +309,60 @@ describe("Story detail: requesting an analysis", () => {
 
     expect(await screen.findByText(investorAnalysis.claims[3].text)).toBeInTheDocument();
     expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ lens: "investor_implication" });
+  });
+});
+
+describe("Story detail: saving the analysis into a Brief (S01-17)", () => {
+  const existing = {
+    id: "b9", title: "Supply chain watch", note: null, category: "technology", articleCapacityLimit: 20, coverImageKey: null, coverImageUrl: null,
+    story: { id: "s1", slug: "x", title: "x" }, generationRunId: null, ownerId: "u1", articleCount: 3, createdAt: "2026-01-02T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z",
+  };
+
+  /** Like `render`, plus the caller's Briefs and what a save answers. */
+  function renderSaving(role: UserRole, sent: { url: string; method?: string; body?: unknown }[]) {
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/auth/me")) return jsonResponse({ id: "u1", email: "u@b.c", role, colorMode: "light", active: true });
+      if (url.includes("/timeline")) return jsonResponse({ from: null, to: null, granularity: "day", points: [], events: [], volume: [] });
+      if (url.includes("/api/v1/briefs")) {
+        if (init?.method) {
+          sent.push({ url, method: init.method, body: JSON.parse(String(init.body)) });
+          return jsonResponse({ ...existing, id: "b-saved" }, init.method === "POST" ? 201 : 200);
+        }
+        return jsonResponse({ items: [existing], page: 1, pageSize: 50, total: 1, totalPages: 1 });
+      }
+      if (url.includes("/analysis")) return jsonResponse(analysis);
+      return jsonResponse(story);
+    });
+    renderWithProviders(<StoryDetailPage />);
+  }
+
+  it("saves the analysis as a new Brief and opens it", async () => {
+    const sent: { url: string; method?: string; body?: unknown }[] = [];
+    renderSaving("student", sent);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Save analysis" }));
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/briefs/b-saved"));
+    expect(sent).toEqual([{ url: "/api/v1/briefs", method: "POST", body: { generationRunId: "g1" } }]);
+  });
+
+  it("freezes the analysis into the Brief the reader picked, by PATCH", async () => {
+    const sent: { url: string; method?: string; body?: unknown }[] = [];
+    renderSaving("investor", sent);
+
+    await userEvent.click(await screen.findByRole("combobox", { name: "Save analysis to" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Supply chain watch (3/20)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save analysis" }));
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/briefs/b-saved"));
+    expect(sent).toEqual([{ url: "/api/v1/briefs/b9", method: "PATCH", body: { generationRunId: "g1" } }]);
+  });
+
+  it("offers an Admin no command that the API would refuse", async () => {
+    renderSaving("admin", []);
+
+    expect(await screen.findByText(analysis.claims[0].text)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save analysis" })).not.toBeInTheDocument();
   });
 });

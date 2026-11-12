@@ -154,6 +154,13 @@ class JSONResponse(Response):
             await super().__call__(scope, receive, send)
 
 
+class BytesResponse(JSONResponse):
+    """A binary body with Express's weak ETag and 304 freshness, as `res.type(ext).send(buffer)` gives it."""
+
+    def render(self, content: bytes) -> bytes:
+        return content
+
+
 def js_round(value: float) -> int:
     """`Math.round`: halves go up (Python's `round` goes to even)."""
     floor = math.floor(value)

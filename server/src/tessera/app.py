@@ -25,8 +25,9 @@ from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import admin_users, articles, auth, dashboard, generation, graph, health, market, prompts, publishers, search, stories, watchlist
+from tessera.routes import admin_users, articles, auth, briefs, dashboard, generation, graph, health, market, prompts, publishers, search, stories, watchlist
 from tessera.settings import Settings
+from tessera.storage import LocalDiskFileStorageProvider
 
 
 def build_identity(settings: Settings, throttle: Throttle | None = None) -> tuple[SessionVerifier | None, ClerkGateway | None]:
@@ -68,6 +69,7 @@ def create_app(
     app.state.embedder = embedder
     app.state.synthesis = None  # built on first use by `routes.generation.synthesis_for`; tests may set it
     app.state.cache = Cache(cache_redis)
+    app.state.storage = LocalDiskFileStorageProvider(settings.uploads_dir)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk
     install_error_handlers(app)
@@ -89,5 +91,6 @@ def create_app(
     app.include_router(graph.router)
     app.include_router(market.router)
     app.include_router(watchlist.router)
+    app.include_router(briefs.router)
     app.include_router(dashboard.router)
     return app
