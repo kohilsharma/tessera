@@ -7,6 +7,7 @@ import styles from "./primitives.module.css";
 
 // Ported from frontend/src/components/primitives.tsx (S01-08). Only what a ported page reads is here;
 // each page ticket brings the rest of the file across unchanged (S01-09: Leaning and CoverageSpectrum).
+// SelectField (S01-17, BriefForm) comes first in the file here; the rest follows it.
 export function SelectField({ label, children, ...props }: ComponentPropsWithoutRef<"select"> & { label: string }) {
   const { value, defaultValue, onChange, name, required, disabled, id } = props;
   const items = React.Children.toArray(children).flatMap((child) => {

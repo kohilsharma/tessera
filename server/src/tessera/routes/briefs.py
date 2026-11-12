@@ -49,7 +49,7 @@ MAX_FORM_BYTES = 10 * 1024 * 1024
 NOT_FOUND = "Brief not found"
 CONSTRAINT = "Brief violates a database constraint"
 PG_CHECK_VIOLATION = "23514"
-IMAGE_TYPE_BY_EXTENSION = {".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+IMAGE_TYPE_BY_EXTENSION = {".jpeg": "image/jpeg", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
 def brief_owner(brief_id: str, user: User = Depends(owner_roles), session: Session = Depends(get_session)) -> IntelligenceBrief:
