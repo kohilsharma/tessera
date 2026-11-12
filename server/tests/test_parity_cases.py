@@ -44,5 +44,8 @@ def test_briefs_file_loads_uploads_and_four_write_cases():
         "briefs-cover-upload-replaces", "briefs-create-from-analysis", "briefs-delete-with-cover", "briefs-update-freeze-analysis",
     ]
     assert cases["briefs-cover-upload-over-two-mib"].files[0]["pad_to"] == 2 * 1024 * 1024 + 1 and cases["briefs-cover-upload-over-two-mib"].uploads
+    boundary = cases["briefs-cover-upload-exactly-two-mib"]
+    assert boundary.files[0]["pad_to"] == 2 * 1024 * 1024 and boundary.expect_status == 422
+    assert boundary.uploads and boundary.tables == ["intelligence_briefs"] and not boundary.writes
     assert cases["briefs-cover-upload-no-file"].form == {"coverImage": "just text"}
     assert all(c.expect_status for c in cases.values())

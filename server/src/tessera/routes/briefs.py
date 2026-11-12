@@ -226,7 +226,11 @@ def create_brief(body: Any = Body(None), user: User = Depends(owner_roles), sess
     if run is not None and len(article_ids) > values["articleCapacityLimit"]:
         raise ApiError(422, f"articleCapacityLimit cannot be below the {len(article_ids)} evidence row(s) this analysis carries")
 
-    brief = IntelligenceBrief(**values, ownerId=user.id, storyId=story.id, generationRunId=run.id if run is not None else None)
+    stamp = func.date_trunc("milliseconds", func.now())
+    brief = IntelligenceBrief(
+        **values, ownerId=user.id, storyId=story.id, generationRunId=run.id if run is not None else None,
+        createdAt=stamp, updatedAt=stamp,
+    )
     session.add(brief)
     try:
         session.commit()
@@ -290,7 +294,9 @@ def update_brief(
     changes = {**values, **({"generationRunId": run.id if run is not None else None} if has_run else {})}
     if changes:  # an empty PATCH is a no-op, and leaves updatedAt alone
         try:
-            session.execute(update(IntelligenceBrief).where(IntelligenceBrief.id == brief.id).values(**changes, updatedAt=func.statement_timestamp()))
+            session.execute(update(IntelligenceBrief).where(IntelligenceBrief.id == brief.id).values(
+                **changes, updatedAt=func.date_trunc("milliseconds", func.statement_timestamp()),
+            ))
             session.commit()
         except IntegrityError as exc:
             session.rollback()
@@ -333,7 +339,7 @@ async def read_cover_upload(request: Request) -> tuple[bytes, str]:
         # busboy hands multer the part's type without parameters, and defaults a part with none to text/plain.
         if (part.content_type or "text/plain").split(";")[0].strip().lower() not in IMAGE_MIME_TYPES:
             raise ApiError(422, INVALID_COVER_IMAGE)
-        if (part.size or 0) > MAX_COVER_IMAGE_BYTES:
+        if (part.size or 0) >= MAX_COVER_IMAGE_BYTES:  # Multer 2.2.0 refuses at the limit, not only above it.
             raise ApiError(422, "File too large")
         chosen = part
     if chosen is None:
@@ -351,7 +357,9 @@ def replace_cover(session: Session, storage: FileStorageProvider, brief: Intelli
     key = f"{brief.id}-{uuid.uuid4()}.{kind}"
     storage.save(key, data, f"image/{kind}")
     try:
-        session.execute(update(IntelligenceBrief).where(IntelligenceBrief.id == brief.id).values(coverImageKey=key, updatedAt=func.statement_timestamp()))
+        session.execute(update(IntelligenceBrief).where(IntelligenceBrief.id == brief.id).values(
+            coverImageKey=key, updatedAt=func.date_trunc("milliseconds", func.statement_timestamp()),
+        ))
         session.commit()
     except Exception:
         session.rollback()

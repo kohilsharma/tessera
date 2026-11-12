@@ -263,19 +263,22 @@ def test_the_owner_reads_updates_and_deletes_their_brief_and_an_upper_case_id_is
 
 def test_updated_at_moves_on_every_change_and_stays_put_for_an_empty_patch(world):
     brief = make(world)
+    original_created = world.h.sql('SELECT "createdAt" FROM intelligence_briefs WHERE id = :i', i=brief["id"])[0][0]
 
     def stamp():
-        return world.h.sql('SELECT "updatedAt" FROM intelligence_briefs WHERE id = :i', i=brief["id"])[0][0]
+        created, updated = world.h.sql('SELECT "createdAt", "updatedAt" FROM intelligence_briefs WHERE id = :i', i=brief["id"])[0]
+        assert created == original_created
+        assert created.microsecond % 1000 == updated.microsecond % 1000 == 0
+        return updated
 
     first = stamp()
     assert call(world.h, "PATCH", f"/briefs/{brief['id']}", json={}).json()["title"] == "My Brief"
     assert stamp() == first
-    call(world.h, "PATCH", f"/briefs/{brief['id']}", json={"note": "x"})
+    assert call(world.h, "PATCH", f"/briefs/{brief['id']}", json={"note": "x"}).status_code == 200
     second = stamp()
     assert second > first
     assert upload(world.h, brief["id"]).status_code == 200
     assert stamp() > second
-    assert world.h.sql('SELECT "createdAt" FROM intelligence_briefs')[0][0] == world.h.sql('SELECT "createdAt" FROM intelligence_briefs')[0][0]
 
 
 @pytest.mark.parametrize(("body", "message"), [
@@ -424,13 +427,14 @@ def test_deleting_a_brief_deletes_its_cover_image_file(world, uploads):
     assert stored(uploads) == [other_key] and key not in stored(uploads)
 
 
-def test_exactly_two_mib_passes_and_one_byte_more_is_refused(world, uploads):
+def test_one_byte_below_two_mib_passes_and_the_limit_and_above_are_refused(world, uploads):
     brief = make(world)
-    assert upload(world.h, brief["id"], TINY_PNG + b"\0" * (2 * MiB - len(TINY_PNG))).status_code == 200
+    assert upload(world.h, brief["id"], TINY_PNG + b"\0" * (2 * MiB - len(TINY_PNG) - 1)).status_code == 200
     key = world.h.sql("SELECT \"coverImageKey\" FROM intelligence_briefs")[0][0]
-    res = upload(world.h, brief["id"], TINY_PNG + b"\0" * (2 * MiB - len(TINY_PNG) + 1))
-    assert (res.status_code, res.json()) == (422, {"error": "File too large"})
-    assert world.h.sql("SELECT \"coverImageKey\" FROM intelligence_briefs")[0][0] == key and stored(uploads) == [key]
+    for size in (2 * MiB, 2 * MiB + 1):
+        res = upload(world.h, brief["id"], TINY_PNG + b"\0" * (size - len(TINY_PNG)))
+        assert (res.status_code, res.json()) == (422, {"error": "File too large"})
+        assert world.h.sql("SELECT \"coverImageKey\" FROM intelligence_briefs")[0][0] == key and stored(uploads) == [key]
 
 
 def test_a_body_far_over_the_limit_is_refused_from_its_header(world, uploads):

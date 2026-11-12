@@ -334,6 +334,16 @@ expect_status = 422
 uploads = true
 
 [[case]]
+id = "briefs-cover-upload-exactly-two-mib"
+method = "POST"
+path = '''/api/v1/briefs/{sql:SELECT id FROM intelligence_briefs WHERE "coverImageKey" IS NOT NULL ORDER BY id LIMIT 1}/cover-image'''
+session = "student"
+files = [{ base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", pad_to = 2097152 }]
+expect_status = 422
+tables = ["intelligence_briefs"]
+uploads = true
+
+[[case]]
 id = "briefs-cover-upload-over-two-mib"
 method = "POST"
 path = '''/api/v1/briefs/{sql:SELECT id FROM intelligence_briefs WHERE "coverImageKey" IS NOT NULL ORDER BY id LIMIT 1}/cover-image'''
