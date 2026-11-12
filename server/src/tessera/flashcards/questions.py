@@ -10,6 +10,7 @@ import logging
 from typing import Any
 
 from tessera.lib.encoding import utf16_len
+from tessera.lib.js_coerce import is_js_integer
 from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
@@ -56,8 +57,7 @@ def parse_questions(answer: str) -> dict[int, str]:
             continue
         number, question = row.get("number"), row.get("question")
         text = JS_WS_RUN.sub(" ", question).strip(JS_WHITESPACE) if isinstance(question, str) else ""
-        whole = isinstance(number, (int, float)) and not isinstance(number, bool) and float(number).is_integer()
-        if not whole or text == "" or utf16_len(text) > QUESTION_MAX_LENGTH:
+        if not is_js_integer(number) or text == "" or utf16_len(text) > QUESTION_MAX_LENGTH:
             continue
         questions[int(number)] = text
     return questions

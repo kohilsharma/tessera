@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from tessera.lib.encoding import js_round
+from tessera.lib.js_coerce import is_js_integer
 
 MIN_REVIEW_GRADE = 0
 MAX_REVIEW_GRADE = 5
@@ -30,12 +31,7 @@ class ReviewSchedule:
 
 def is_review_grade(value: Any) -> bool:
     """`Number.isInteger(value) && 0 <= value <= 5` for a JSON value (a JSON `true` is no number)."""
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and float(value).is_integer()
-        and MIN_REVIEW_GRADE <= value <= MAX_REVIEW_GRADE
-    )
+    return is_js_integer(value) and MIN_REVIEW_GRADE <= value <= MAX_REVIEW_GRADE
 
 
 def reschedule(current: ReviewSchedule, grade: int) -> ReviewSchedule:

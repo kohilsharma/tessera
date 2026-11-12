@@ -6,7 +6,6 @@ study state, and its id is not shareable the way a Brief's is. `dueAt` is writab
 schedule is its consequence.
 """
 
-import math
 import uuid
 from typing import Any
 
@@ -19,34 +18,22 @@ from tessera.db.session import get_session
 from tessera.flashcards.deck import (
     CARD_NOT_FOUND, delete_card, edit_card, generate_deck, load_all_cards, load_card, load_card_history, load_study_deck, review_card,
 )
-from tessera.flashcards.search import ANSWER_LENGTHS, CARD_COUNTS, EmptyDeckError, generate_search_deck, js_string
+from tessera.flashcards.search import ANSWER_LENGTHS, CARD_COUNTS, EmptyDeckError, generate_search_deck
 from tessera.flashcards.sm2 import MAX_REVIEW_GRADE, MIN_REVIEW_GRADE, is_review_grade
 from tessera.generation.reader_run import load_reader_run
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.hybrid_search import embed_for_search
-from tessera.lib.list_query import is_uuid, js_trim, parse_list_query, parse_number, single
+from tessera.lib.js_coerce import js_to_number
+from tessera.lib.list_query import is_uuid, js_trim, parse_list_query, single
 from tessera.lib.routing import ExpressRoute
+from tessera.routes.briefs import fields_of
 from tessera.routes.generation import synthesis_for
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 student = require_role("student")
 
 STATUSES = ("all", "due", "upcoming")
-
-
-def fields_of(body: Any) -> dict[str, Any]:
-    """`req.body ?? {}`: anything that is not a JSON object reads as having no fields."""
-    return body if isinstance(body, dict) else {}
-
-
-def number_of(value: Any) -> float:
-    """JavaScript's `Number(value)` for a JSON value."""
-    if value is None or isinstance(value, bool):
-        return float(bool(value))
-    if isinstance(value, (int, float)):
-        return float(value)
-    return parse_number(js_string(value)) if isinstance(value, (str, list)) else math.nan
 
 
 def card_id(raw: str) -> uuid.UUID:
@@ -76,11 +63,11 @@ def make_search_deck(request: Request, body: Any = Body(None), user: User = Depe
     answer_length = fields.get("answerLength", "full")
     if not isinstance(q, str) or not js_trim(q):
         raise ApiError(422, "q is required")
-    if number_of(count) not in CARD_COUNTS:
+    if js_to_number(count) not in CARD_COUNTS:
         raise ApiError(422, "count must be 5, 10, or 20")
     if not isinstance(answer_length, str) or answer_length not in ANSWER_LENGTHS:
         raise ApiError(422, "answerLength must be one_word, one_line, or full")
-    query, wanted = js_trim(q), int(number_of(count))
+    query, wanted = js_trim(q), int(js_to_number(count))
     provider, _identity = synthesis_for(request)
     try:
         ids = generate_search_deck(session, provider, user.id, query, embed_for_search(request.app.state, query), wanted, answer_length)
@@ -103,7 +90,8 @@ def all_cards(request: Request, user: User = Depends(student), session: Session 
     parsed = parse_list_query(params, allowed_sort_by=("createdAt", "dueAt"), default_sort_by="createdAt", max_page_size=50)
 
     # `status` wins over `filter`, which wins over `due`; a present key counts even when its value is empty.
-    # shortcut: a bracketed `status[]=due` (an array or object in Express) reads as invalid here, as the object does there.
+    # shortcut: a bracketed key reads as invalid here. That matches the object form (`status[a]=b`) but not `status[]=due`, which
+    # Express turns into the array ["due"] and `String()` reads as "due" (D80); upgrade if a client ever sends brackets.
     if present(request, "status") or present(request, "filter"):
         status = single(params, "status" if present(request, "status") else "filter") or ""
     elif present(request, "due"):

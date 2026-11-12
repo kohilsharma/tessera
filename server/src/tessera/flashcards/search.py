@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from tessera.db.models import Article, Publisher
 from tessera.flashcards.deck import now_ms
 from tessera.generation.evidence import SelectedEvidence, evidence_from_articles, freeze_evidence_with
+from tessera.lib.js_coerce import js_to_string
 from tessera.lib.hybrid_search import SearchFilters, hybrid_search_article_ids
 from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.encoding import utf8, without_lone_surrogates
@@ -55,7 +56,7 @@ def parse_cards(raw: str, rows: list[SelectedEvidence], length: str) -> list[dic
     for index, row in enumerate(rows):
         card = model[index] if index < len(model) and isinstance(model[index], dict) else {}
         raw_citations = card.get("citations")
-        citations = list(dict.fromkeys(js_string(c) for c in raw_citations if js_string(c) in ids)) if isinstance(raw_citations, list) else []
+        citations = list(dict.fromkeys(text for text in map(js_to_string, raw_citations) if text in ids)) if isinstance(raw_citations, list) else []
         question = card["question"].strip(JS_WHITESPACE) if isinstance(card.get("question"), str) else ""
         answer = card["answer"].strip(JS_WHITESPACE) if isinstance(card.get("answer"), str) else ""
         # A card the model wrote but cited nothing for is dropped, not pinned to the row it sat beside: inventing the citation
@@ -71,21 +72,6 @@ def parse_cards(raw: str, rows: list[SelectedEvidence], length: str) -> list[dic
             "modelWritten": bool(question),
         })
     return cards
-
-
-def js_string(value: Any) -> str:
-    """`String(value)` for a JSON value. Objects print as Python's repr, which no evidence id can equal, as `[object Object]` cannot."""
-    if isinstance(value, str):
-        return value
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    if isinstance(value, list):
-        return ",".join("" if item is None else js_string(item) for item in value)
-    return str(value)
 
 
 def generate_search_deck(

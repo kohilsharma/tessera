@@ -288,6 +288,15 @@ def test_anything_but_an_sm2_grade_is_422_before_the_id_is_looked_at(world, grad
     assert (res.status_code, res.json()) == (422, {"error": "grade must be an integer from 0 to 5"})
 
 
+def test_an_integer_too_large_for_a_double_is_refused_as_javascript_reads_it_not_a_500(world):
+    huge = "9" * 400  # Infinity in JS; Python's float() would raise OverflowError
+    headers = {"Content-Type": "application/json"}
+    graded = world.call("POST", f"/flashcards/{MISSING}/reviews", content=f'{{"grade": {huge}}}', headers=headers)
+    assert (graded.status_code, graded.json()) == (422, {"error": "grade must be an integer from 0 to 5"})
+    counted = world.call("POST", "/flashcards/search", content=f'{{"q": "x", "count": {huge}}}', headers=headers)
+    assert (counted.status_code, counted.json()) == (422, {"error": "count must be 5, 10, or 20"})
+
+
 def test_a_whole_number_float_is_a_grade_as_it_is_in_javascript(world):
     _, run = world.analysis()
     card = world.deck(run)["cards"][0]["id"]
