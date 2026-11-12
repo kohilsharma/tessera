@@ -9,6 +9,7 @@ import json
 import subprocess
 from pathlib import Path
 
+# shortcut: found by walking up from this file, so it works from a source checkout only; read the path from Settings if the package is ever installed.
 CLI = Path(__file__).resolve().parents[3] / "extract" / "readability.mjs"
 CLI_TIMEOUT_SECONDS = 60  # a 4 MB page parses in well under a second; this only bounds a hung process
 
@@ -17,10 +18,15 @@ class ExtractionError(Exception):
     """Readability could not read the page at all (the reference's `extractArticleText` throws); the message is Node's."""
 
 
-def extract_article_text(html: str, url: str) -> str | None:
-    """The page's article text, or None where it is shorter than the floor (a consent wall, a paywall stub, a nav skeleton)."""
+def ensure_installed() -> None:
+    """The reference's worker will not start without its dependencies; here the run that needs them fails before it touches a page."""
     if not (CLI.parent / "node_modules").is_dir():
         raise RuntimeError(f"{CLI.parent}/node_modules is missing: run `npm ci` in server/extract")
+
+
+def extract_article_text(html: str, url: str) -> str | None:
+    """The page's article text, or None where it is shorter than the floor (a consent wall, a paywall stub, a nav skeleton)."""
+    ensure_installed()
     done = subprocess.run(
         ["node", str(CLI)], input=json.dumps({"html": html, "url": url}).encode(), capture_output=True,
         timeout=CLI_TIMEOUT_SECONDS, check=False,

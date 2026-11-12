@@ -439,6 +439,15 @@ def test_extraction_marks_the_attempt_even_when_the_page_cannot_be_fetched(world
     assert world.articles(id=id_)[0]["extractionAttemptedAt"] is not None
 
 
+def test_a_missing_extract_install_fails_the_run_without_using_up_the_candidates(world, monkeypatch, tmp_path):
+    monkeypatch.setattr("tessera.ingestion.readability.CLI", tmp_path / "readability.mjs")  # a folder with no node_modules
+    rss = world.connector(endpoint="https://plain.example/feed.xml")
+    id_ = world.article(world.publisher("plain.example", "Plain"), "T", "https://plain.example/t", connector=rss)
+    run = world.run(world.connector(kind="readability", endpoint="internal:readability"), no_feed, lambda _u: pytest.fail("no page fetch"))
+    assert run.status == "failed" and "node_modules is missing" in run.errorSummary
+    assert world.articles(id=id_)[0]["extractionAttemptedAt"] is None
+
+
 def test_an_unreadable_page_fails_the_item_with_readabilitys_message(world):
     rss = world.connector(endpoint="https://plain.example/feed.xml")
     world.article(world.publisher("plain.example", "Plain"), "T", "https://plain.example/t", connector=rss)

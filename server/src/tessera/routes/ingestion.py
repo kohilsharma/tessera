@@ -20,7 +20,7 @@ from tessera.db.session import get_session
 from tessera.generation.template import PG_UNIQUE_VIOLATION
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
-from tessera.lib.list_query import is_uuid, js_trim, paginate, positive_int, to_envelope
+from tessera.lib.list_query import is_uuid, js_trim, paginate, positive_int, single, to_envelope
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT
 from tessera.routes.dashboard import to_public_ingestion_run
@@ -98,8 +98,11 @@ def run_articles(run_id: str, request: Request, _admin: User = Depends(admin_onl
     if run is None:
         raise ApiError(404, "Ingestion run not found")
 
-    raw_kind = request.query_params.getlist("kind")
-    kind = "inserted" if not raw_kind else raw_kind[0] if len(raw_kind) == 1 and raw_kind[0] in ("inserted", "enriched") else None
+    # `req.query.kind === undefined` is the default; any other non-string (repeated or bracketed) is not a valid kind.
+    given = any(key.partition("[")[0] == "kind" for key in request.query_params.keys())
+    kind = single(request.query_params, "kind") if given else "inserted"
+    if kind not in ("inserted", "enriched"):
+        kind = None
     if kind is None:
         raise ApiError(422, "kind must be 'inserted' or 'enriched'")
     errors: list[str] = []

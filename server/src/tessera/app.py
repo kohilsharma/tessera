@@ -54,6 +54,8 @@ def create_app(
     redis = Redis.from_url(settings.redis_url)
     # The cache client is sync (routes run in the threadpool) and gives up fast, like the reference's 500ms connect.
     cache_redis = SyncRedis.from_url(settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    # The dedupe lock needs a client that does not give up in 0.5s: a lost read there would start a second run.
+    lock_redis = SyncRedis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=5)  # the broker's own limits
     embedder = create_embedding_provider(settings)  # misconfiguration fails at startup, as the reference's module load does
 
     @asynccontextmanager
@@ -62,6 +64,7 @@ def create_app(
         engine.dispose()
         await redis.aclose()
         cache_redis.close()
+        lock_redis.close()
 
     # No /docs or /openapi.json: the reference serves neither, and those paths answer 404 there.
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
@@ -71,7 +74,7 @@ def create_app(
     app.state.embedder = embedder
     app.state.synthesis = None  # built on first use by `routes.generation.synthesis_for`; tests may set it
     app.state.cache = Cache(cache_redis)
-    app.state.ingestion_queue = IngestionQueue(make_celery_app(settings.redis_url), cache_redis)  # the Admin trigger's only path to a run
+    app.state.ingestion_queue = IngestionQueue(make_celery_app(settings.redis_url), lock_redis)  # the Admin trigger's only path to a run
     app.state.storage = LocalDiskFileStorageProvider(settings.uploads_dir)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk

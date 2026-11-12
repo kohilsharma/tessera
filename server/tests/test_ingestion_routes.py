@@ -125,4 +125,7 @@ def test_run_articles_lists_what_the_run_inserted_or_enriched_with_membership_on
     assert [(a["title"], a["story"]) for a in enriched["items"]] == [("Article 21", None)]
     assert call(admin, "GET", f"/ingestion/runs/{run}/articles", params={"kind": "duplicate"}).status_code == 422
     assert call(admin, "GET", f"/ingestion/runs/{run}/articles", params={"page": 0}).status_code == 422
+    # Express's qs reads `kind[]=enriched` as an array and `kind=a&kind=b` likewise: neither is a string, so both are refused.
+    assert call(admin, "GET", f"/ingestion/runs/{run}/articles?kind[]=enriched").status_code == 422
+    assert call(admin, "GET", f"/ingestion/runs/{run}/articles?kind=inserted&kind=enriched").status_code == 422
     assert call(admin, "GET", "/ingestion/runs/not-a-uuid/articles", params={"kind": "duplicate"}).status_code == 404

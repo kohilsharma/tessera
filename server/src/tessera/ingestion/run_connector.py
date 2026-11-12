@@ -26,7 +26,7 @@ from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.ingestion.canonical_url import canonicalize_url, normalize_title, parse_url, publisher_domain
 from tessera.ingestion.fetch import http_fetch_page, http_fetch_text
-from tessera.ingestion.readability import extract_article_text
+from tessera.ingestion.readability import ensure_installed, extract_article_text
 from tessera.ingestion.rss import parse_rss_feed
 from tessera.lib.cache import Cache
 from tessera.lib.encoding import iso_ms, utf16_len, without_lone_surrogates
@@ -378,6 +378,8 @@ def discover_extraction(engine: Engine, deps: RunConnectorDeps) -> Discovery:
              "classes": EXTRACTABLE_TERMS_CLASSES, "limit": MAX_EXTRACTION_ATTEMPTS + 1},
         ).all()
     candidates = found[:MAX_EXTRACTION_ATTEMPTS]
+    if candidates:
+        ensure_installed()  # before any Article is marked attempted: a missing install must not use up the candidates
 
     items: list[DiscoveredItem] = []
     for candidate in candidates:

@@ -58,7 +58,27 @@ def test_a_second_trigger_while_the_first_is_queued_adds_no_job(queue, r):
     assert queue.enqueue_connector_run(connector) is True
     assert queue.enqueue_connector_run(connector) is False
     assert queued(r) == 1
-    assert r.ttl(lock_key(connector)) > 0  # a lock a killed worker leaves behind expires on its own
+    assert r.ttl(lock_key(connector)) > 24 * 3600  # a queued job holds its id for as long as it waits, like BullMQ's job id
+
+
+def test_a_worker_taking_the_job_shortens_the_expiry_so_a_killed_worker_cannot_hold_it_forever(queue, r):
+    connector = uuid.uuid4()
+    queue.enqueue_connector_run(connector)
+    task_id = r.get(lock_key(connector)).decode()
+    queue.mark_running(connector, "someone-else")
+    assert r.ttl(lock_key(connector)) > 24 * 3600
+    queue.mark_running(connector, task_id)
+    assert 0 < r.ttl(lock_key(connector)) <= 3600
+
+
+def test_a_job_can_only_free_its_own_id(queue, r):
+    connector = uuid.uuid4()
+    queue.enqueue_connector_run(connector)
+    queue.release(connector, "an-older-job")  # a late finish of an earlier job
+    assert r.exists(lock_key(connector)) == 1
+    assert queue.enqueue_connector_run(connector) is False
+    queue.release(connector, r.get(lock_key(connector)).decode())
+    assert r.exists(lock_key(connector)) == 0
 
 
 def test_different_connectors_queue_independently(queue, r):
@@ -157,6 +177,28 @@ def test_a_real_worker_runs_the_job_records_the_run_and_frees_the_connector(h, r
     assert runs[0][1] > 0 and runs[0][1] == runs[0][2]
     assert r.exists(lock_key(connector)) == 0
     assert queued(r) == 0
+
+
+def test_a_trigger_while_the_job_is_running_adds_no_second_job(h, queue, r, monkeypatch):  # noqa: F811
+    h.add_user("user_a", role="admin")
+    connector = add_connector(h)
+    assert post_run(h, connector).status_code == 202
+    task_id = r.get(lock_key(connector)).decode()
+    queue_message = r.lpop(INGESTION_QUEUE)  # a worker has taken the message off the broker
+    assert queue_message is not None and queued(r) == 0
+    seen: dict[str, object] = {}
+
+    def run_while_pressed(_engine, _connector, _deps):
+        seen["second"] = post_run(h, connector)  # the Admin presses Run again mid-run
+        seen["queued"] = queued(r)
+        seen["ttl"] = r.ttl(lock_key(connector))
+
+    monkeypatch.setattr("tessera.ingestion.tasks.run_connector", run_while_pressed)
+    context = WorkerContext(engine=h._engine, queue=queue, deps=RunConnectorDeps())
+    handle_run_connector(context, {"connectorId": connector}, task_id)
+    assert seen["second"].status_code == 202 and seen["queued"] == 0  # accepted, and no second message
+    assert 0 < seen["ttl"] <= 3600
+    assert r.exists(lock_key(connector)) == 0  # the job's end frees it
 
 
 def test_a_job_for_a_deleted_connector_is_a_quiet_no_op_that_frees_its_id(h, queue, r):  # noqa: F811

@@ -347,7 +347,7 @@ export function IngestionRunsRegister({ runs }: { runs: IngestionRunSummary[] })
       {runs.length === 0 ? (
         <EmptyState>
           <p>
-            No connector has run yet. Press Run above to queue one now; the schedule arrives with S01-23.
+            No connector has run yet. Press Run above to queue one now; nothing runs on a schedule yet.
           </p>
         </EmptyState>
       ) : (

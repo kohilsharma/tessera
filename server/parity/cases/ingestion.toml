@@ -296,6 +296,20 @@ session = "admin"
 expect_status = 422
 
 [[case]]
+id = "ingestion-articles-kind-bracketed"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles?kind[]=enriched'''
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "ingestion-articles-kind-repeated"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles?kind=inserted&kind=enriched'''
+session = "admin"
+expect_status = 422
+
+[[case]]
 id = "ingestion-articles-page-zero"
 method = "GET"
 path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''

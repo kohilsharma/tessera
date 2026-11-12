@@ -30,12 +30,13 @@ class WorkerContext:
     deps: RunConnectorDeps
 
 
-def handle_run_connector(context: WorkerContext, payload: dict[str, Any]) -> None:
+def handle_run_connector(context: WorkerContext, payload: dict[str, Any], task_id: str | None = None) -> None:
     """One job. The same `run_connector` the reference's worker calls; there is no second implementation to drift."""
     connector_id = payload.get("connectorId") if isinstance(payload, dict) else None
     if not connector_id:
         raise ValueError(f"{RUN_CONNECTOR_TASK} job has no connectorId")
     try:
+        context.queue.mark_running(connector_id, task_id)
         if not is_uuid(str(connector_id)):
             raise ValueError(f"{RUN_CONNECTOR_TASK} job has a malformed connectorId")
         with context.engine.connect() as conn:
@@ -50,15 +51,15 @@ def handle_run_connector(context: WorkerContext, payload: dict[str, Any]) -> Non
         run_connector(context.engine, ConnectorRow(*row), context.deps)
     finally:
         # The id frees the moment the job ends, so the next trigger (or tick) can schedule the connector again.
-        context.queue.release(connector_id)
+        context.queue.release(connector_id, task_id)
 
 
 def register_tasks(app: Celery, context: WorkerContext) -> None:
     """The engine opens no connection until the first job, so building it before the worker forks is safe."""
 
-    @app.task(name=RUN_CONNECTOR_TASK)
-    def run_connector_v1(payload: dict[str, Any]) -> None:
-        handle_run_connector(context, payload)
+    @app.task(name=RUN_CONNECTOR_TASK, bind=True)
+    def run_connector_v1(task: Any, payload: dict[str, Any]) -> None:
+        handle_run_connector(context, payload, task.request.id)
 
 
 def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> WorkerContext:

@@ -20,6 +20,7 @@ import httpcore
 import httpx
 
 from tessera.ingestion.canonical_url import parse_url, publisher_domain
+from tessera.lib.list_query import JS_WS, parse_number
 
 USER_AGENT = "TesseraBot/0.1 (+https://github.com/kohilsharma/tessera)"
 FETCH_TIMEOUT_SECONDS = 15
@@ -201,9 +202,9 @@ def fetch_vetted_page(target: PublicPageTarget) -> Redirect | Page:
                 raise RuntimeError(f"{target.url} responded {response.status}")
             # A PDF or a video is not something Readability can read, and reading it to find that out is the waste this avoids.
             content_type = headers.get("content-type", "")
-            if not re.match(r"[\s]*(text/html|application/xhtml\+xml)", content_type, re.IGNORECASE):
+            if not re.match(JS_WS + r"*(text/html|application/xhtml\+xml)", content_type, re.IGNORECASE):
                 raise RuntimeError(f"{target.url} served {content_type or 'no content type'}, not HTML")
-            declared = _js_number(headers.get("content-length", "0"))
+            declared = parse_number(headers.get("content-length", "0"))
             if declared > MAX_PAGE_BYTES:
                 raise RuntimeError(f"{target.url} declared {int(declared) if declared.is_integer() else declared} bytes")
             body = bytearray()
@@ -218,11 +219,6 @@ def fetch_vetted_page(target: PublicPageTarget) -> Redirect | Page:
         pool.close()
 
 
-def _js_number(raw: str) -> float:
-    try:
-        return float(raw.strip() or "0")
-    except ValueError:
-        return float("nan")
 
 
 @dataclass

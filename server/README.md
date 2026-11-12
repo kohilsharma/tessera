@@ -167,8 +167,7 @@ cd server && uv run tessera worker   # own terminal; needs DATABASE_URL and REDI
 ```
 
 Run history is read from Postgres, so the console renders with the worker stopped. A second trigger for a connector whose job is
-queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (set at publish, deleted when the job ends, 1 hour
-TTL) plays the part of BullMQ's `jobId: connectorId`. Delete it by hand if a killed worker left one. There is no Beat yet; the
+queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (value: the Celery task id) plays the part of BullMQ's `jobId: connectorId`. It lives until the job ends (7 day backstop while queued; 1 hour once a worker has taken it), so delete it by hand if a purged queue or a killed worker left one. There is no Beat yet; the
 schedule arrives with S01-23.
 
 An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
