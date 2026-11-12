@@ -15,8 +15,7 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-// Ported from the analysis cases in frontend/src/pages/records.test.tsx (S01-10, #129). The panel here is
-// Request analysis is S01-15 (#134), Save to a Brief S01-17 (#136); Make flashcards comes with its ticket.
+// Ported from the analysis cases in frontend/src/pages/records.test.tsx (S01-10, #129).
 
 const publisher = { id: "p1", name: "Meridian Wire", domain: "meridianwire.example" };
 const ledger = { id: "p2", name: "Harbour Ledger", domain: "harbourledger.example" };
@@ -33,6 +32,7 @@ const story = {
   articleCount: 0,
   coverageSpectrum: { left: 0, centre: 0, right: 0, unrated: 0, total: 0, blindspot: null },
   articles: [],
+  studentPanel: { collectionCount: 2 },
 };
 
 const analysis: StoryAnalysis = {
@@ -78,12 +78,13 @@ const investorAnalysis: StoryAnalysis = {
 };
 
 /** Serves the Story, the caller's identity, and `answer` for the analysis read; returns the analysis URLs asked for. */
-function render(role: UserRole, answer: unknown | (() => Promise<Response>), post?: () => Promise<Response>) {
+function render(role: UserRole, answer: unknown | (() => Promise<Response>), post?: () => Promise<Response>, flashcards?: () => Promise<Response>) {
   const asked: string[] = [];
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.includes("/auth/me")) return jsonResponse({ id: "u1", email: "u@b.c", role, colorMode: "light", active: true });
     if (url.includes("/timeline")) return jsonResponse({ from: null, to: null, granularity: "day", points: [], events: [], volume: [] });
+    if (url === "/api/v1/flashcards" && init?.method === "POST") return flashcards!();
     if (url.includes("/analysis") && init?.method === "POST") return post!();
     if (url.includes("/analysis")) {
       asked.push(url);
@@ -99,6 +100,90 @@ const groupHeadings = () =>
   screen
     .getAllByText(/^(Where the reporting agrees|Where it disagrees|Reported by one outlet only|Context|Investor implication)$/)
     .map((heading) => heading.textContent);
+
+describe("Story detail: analysis-born Flashcards", () => {
+  const deck = { generationRunId: analysis.id, storyId: story.id, storyTitle: story.title, cards: [] };
+  const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+
+  it("makes cards from the desk's displayed run and confirms without leaving the Story", async () => {
+    render("student", analysis, undefined, async () => jsonResponse(deck, 201));
+
+    const panel = await screen.findByRole("region", { name: "Student panel" });
+    expect(screen.getByRole("heading", { name: "Your desk" })).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Study this Story" })).toBeInTheDocument();
+    expect(within(panel).getByText("2 Briefs saved")).toBeInTheDocument();
+    const command = await within(panel).findByRole("button", { name: "Make flashcards" });
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(command);
+
+    expect(await within(panel).findByRole("status")).toHaveTextContent("Cards added to your deck.");
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/v1/flashcards");
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ generationRunId: analysis.id });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("disables the desk command while cards are being made", async () => {
+    render("student", analysis, undefined, () => new Promise<Response>(() => {}));
+
+    const panel = await screen.findByRole("region", { name: "Student panel" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "Make flashcards" }));
+
+    expect(await within(panel).findByRole("button", { name: "Making cards…" })).toBeDisabled();
+    expect(within(panel).queryByRole("status")).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("states a desk failure and allows another try without navigating", async () => {
+    const make = vi.fn().mockResolvedValueOnce(jsonResponse({ error: "Provider is down" }, 502)).mockResolvedValueOnce(jsonResponse(deck, 201));
+    render("student", analysis, undefined, make);
+
+    const panel = await screen.findByRole("region", { name: "Student panel" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "Make flashcards" }));
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("Could not make flashcards: Provider is down");
+    expect(within(panel).getByRole("button", { name: "Make flashcards" })).toBeEnabled();
+    expect(within(panel).queryByRole("status")).not.toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Make flashcards" }));
+    expect(await within(panel).findByRole("status")).toHaveTextContent("Cards added to your deck.");
+    expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("makes cards from the shared analysis command and opens Study", async () => {
+    render("student", analysis, undefined, async () => jsonResponse(deck, 201));
+
+    const section = (await screen.findByRole("heading", { name: "Analysis" })).closest("section")!;
+    await userEvent.click(await within(section).findByRole("button", { name: "Make flashcards" }));
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/study"));
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/v1/flashcards");
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({ generationRunId: analysis.id });
+  });
+
+  it.each(["investor", "admin"] as const)("offers neither Student command to an %s", async (role) => {
+    render(role, analysis);
+
+    await screen.findByText(analysis.claims[0].text);
+    expect(screen.queryByRole("heading", { name: "Your desk" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Student panel" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make flashcards" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["absent", null],
+    ["failed", { ...analysis, status: "failed", failureCode: "provider_error", claims: [] }],
+  ])("offers no Flashcard command when the analysis is %s", async (_state, answer) => {
+    render("student", answer);
+
+    const panel = await screen.findByRole("region", { name: "Student panel" });
+    expect(within(panel).getByText("Request an analysis below to make cited Flashcards or save this Story in a Brief.")).toBeInTheDocument();
+    await screen.findByRole("button", { name: answer ? "Try again" : "Request analysis" });
+    expect(screen.queryByRole("button", { name: "Make flashcards" })).not.toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+});
 
 describe("Story detail: the analysis it already holds", () => {
   it("reads an existing analysis on render, for the caller's role and no Lens of their own", async () => {

@@ -285,8 +285,8 @@ def test_auth_and_generation_share_the_reference_redis_bucket(make_app):
     [
         ("/api/v1/stories/not-a-uuid/analysis", 401),  # ported (S01-15): an anonymous caller is refused, after the limiter counts it
         ("/api/v1/stories/not-a-uuid/market-read", 401),  # ported (S01-16): refused as anonymous, after the limiter counts it
-        ("/api/v1/flashcards", 404),
-        ("/api/v1/flashcards/search", 404),
+        ("/api/v1/flashcards", 401),  # ported (S01-18): refused as anonymous, after the limiter counts it
+        ("/api/v1/flashcards/search", 401),
     ],
 )
 def test_expensive_generation_routes_are_limited(make_app, path, first_status):
@@ -300,7 +300,7 @@ def test_generation_limit_applies_to_post_only(make_app):
     client = make_app(generation_rate_limit_max=1)
 
     client.post("/api/v1/flashcards", json={})
-    assert client.get("/api/v1/flashcards").status_code == 404
+    assert client.get("/api/v1/flashcards").status_code == 401  # refused as anonymous, not 429
 
 
 def test_the_window_comes_from_settings(make_app):

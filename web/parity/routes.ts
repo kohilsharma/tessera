@@ -375,3 +375,23 @@ ROUTES.push(
   { name: "brief-new-investor", path: "/briefs/new", palettes: ROLE_PALETTES[1][2], ready: SHELL_READY + " form", session: "investor" },
   { name: "brief-edit", path: `/briefs/${STUDENT_BRIEF}/edit`, palettes: ROLE_PALETTES[0][2], ready: ".form-plate img", session: "student" },
 );
+
+// S01-18: /study. The template Student owns 13 due cards, so the page shows the first question with its answer hidden, the
+// rail counts, and the full deck below it. Light at 1440px is the smoke shot a ticket owes; the other widths and palettes are
+// S01-26's. The card is wall-clock free (every card is due), so nothing is masked.
+ROUTES.push({ name: "study", path: "/study", palettes: ROLE_PALETTES[0][2], ready: ".study-card", session: "student" });
+
+// S01-18 review: the restored Student desk and analysis command, including the controls removed from story-analysis shots.
+const STUDENT_ANALYSIS_PATH = ROUTES.find((route) => route.name === "story-analysis")!.path;
+ROUTES.push(
+  {
+    name: "story-study-desk", path: STUDENT_ANALYSIS_PATH, palettes: ROLE_PALETTES[0][2], session: "student",
+    ready: 'section[aria-label="Student panel"] .record-actions',
+    region: 'section.record-section:has(> h2:text-is("Your desk"))', isolate: true,
+  },
+  {
+    name: "story-flashcard-command", path: STUDENT_ANALYSIS_PATH, palettes: ROLE_PALETTES[0][2], session: "student",
+    ready: 'section.record-section:has(> h2:text-is("Analysis")) .record-actions:has(> button:text-is("Make flashcards"))',
+    region: '.record-actions:has(> button:text-is("Make flashcards"):not(:has(svg)))', isolate: true,
+  },
+);

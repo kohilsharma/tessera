@@ -1,0 +1,466 @@
+# Flashcards and the study session: the nine handlers of /api/v1/flashcards (S01-18, #137).
+#
+# The template's Student owns 13 cards: five made from one analysis (with their claim) and eight from searches (their own frozen
+# EvidenceSet and flashcard_citations), five reviews on five of them, and nobody else owns any. Everything below runs on that data
+# with the Mock providers on both stacks. Read-only cases: access (401 signed out, 403 for an Investor and an Admin on every
+# family of route, before the id or body is looked at), the study session, the full list (default, paged and sorted, searched, and
+# each of its 422s), a claim-born card, a search-born card, the history of a card that has reviews (what a restored clone served
+# before the move must read the same after it), and the refusals that write nothing: a malformed or missing id (404), a bad
+# grade (422), an empty edit (422), an analysis that is not a completed one under the Student's own Lens (422) and the search
+# validation. `parity/test_flashcards_empty.py` compares the 502 with scripted Mock providers returning `{}` on a cache miss,
+# and asserts neither app writes cards, citations, evidence or a cached answer. It uses one additional isolated clone pair.
+#
+# Five cases write, each costing a fresh clone pair: a review on a card planted at repetitions 3, ease 2.5, interval 5 (5 * 2.5 is
+# 12.5: Math.round gives 13 and Python's round() gives 12), a deck made from an analysis whose cards were cleared (questions from
+# the shared cache or the Mock), a search deck (Mock cards, trimmed to one word, frozen into an EvidenceSet of their own), an edit,
+# and a Student deleting a card that belongs to another Student (204 as Express answers, nothing changes: D78). Ids and clocks are ignored where the
+# stacks make their own; the schedule, the questions and every citation are compared.
+
+# --- access: 401 signed out, 403 to an Investor and an Admin, before anything else is looked at ---
+
+[[case]]
+id = "flashcards-deck-signed-out"
+method = "GET"
+path = '''/api/v1/flashcards'''
+expect_status = 401
+
+[[case]]
+id = "flashcards-deck-investor"
+method = "GET"
+path = '''/api/v1/flashcards'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "flashcards-deck-admin"
+method = "GET"
+path = '''/api/v1/flashcards'''
+session = "admin"
+expect_status = 403
+
+[[case]]
+id = "flashcards-all-investor"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "flashcards-make-investor"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "investor"
+body = { generationRunId = "{sql:SELECT id FROM generation_runs WHERE status = 'completed' AND lens = 'investor_implication' ORDER BY id LIMIT 1}" }
+expect_status = 403
+
+[[case]]
+id = "flashcards-search-investor"
+method = "POST"
+path = '''/api/v1/flashcards/search'''
+session = "investor"
+body = { q = "government" }
+expect_status = 403
+
+[[case]]
+id = "flashcards-edit-investor"
+method = "PATCH"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "investor"
+body = { question = "Not yours" }
+expect_status = 403
+
+[[case]]
+id = "flashcards-delete-investor"
+method = "DELETE"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "flashcards-history-investor"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}/history'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "flashcards-card-admin"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "admin"
+expect_status = 403
+
+[[case]]
+id = "flashcards-review-investor"
+method = "POST"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}/reviews'''
+session = "investor"
+body = { grade = 4 }
+expect_status = 403
+
+# --- the study session and the full list ---
+
+[[case]]
+id = "flashcards-deck-student"
+method = "GET"
+path = '''/api/v1/flashcards'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-default"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-paged-by-due-date"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { page = "2", pageSize = "5", sort = "dueAt:asc" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-upcoming"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { status = "upcoming" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-due-searched"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { filter = "due", q = " WHAT does " }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-due-flag"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { due = "true" }
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-all-bad-status"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { status = "soon" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "flashcards-all-bad-sort-and-size"
+method = "GET"
+path = '''/api/v1/flashcards/all'''
+query = { sort = "title", pageSize = "51" }
+session = "student"
+expect_status = 422
+
+[[case]]
+id = "flashcards-all-repeated-q"
+method = "GET"
+path = '''/api/v1/flashcards/all?q=a&q=b'''
+session = "student"
+expect_status = 422
+
+# --- one card, and its history ---
+
+[[case]]
+id = "flashcards-card-from-analysis"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards WHERE "claimId" IS NOT NULL ORDER BY id LIMIT 1}'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-card-from-search"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards WHERE "claimId" IS NULL ORDER BY id LIMIT 1}'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-history-with-reviews"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT "flashcardId" FROM flashcard_reviews ORDER BY "reviewedAt", id LIMIT 1}/history'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-history-without-reviews"
+method = "GET"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards WHERE id NOT IN (SELECT "flashcardId" FROM flashcard_reviews) ORDER BY id LIMIT 1}/history'''
+session = "student"
+expect_status = 200
+
+[[case]]
+id = "flashcards-card-malformed-id"
+method = "GET"
+path = '''/api/v1/flashcards/not-an-id'''
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "flashcards-card-missing"
+method = "GET"
+path = '''/api/v1/flashcards/00000000-0000-4000-8000-000000000000'''
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "flashcards-history-missing"
+method = "GET"
+path = '''/api/v1/flashcards/00000000-0000-4000-8000-000000000000/history'''
+session = "student"
+expect_status = 404
+
+[[case]]
+id = "flashcards-delete-missing"
+method = "DELETE"
+path = '''/api/v1/flashcards/00000000-0000-4000-8000-000000000000'''
+session = "student"
+expect_status = 204
+
+[[case]]
+id = "flashcards-edit-missing"
+method = "PATCH"
+path = '''/api/v1/flashcards/00000000-0000-4000-8000-000000000000'''
+session = "student"
+body = { question = "Nobody's" }
+expect_status = 404
+
+[[case]]
+id = "flashcards-edit-empty-question"
+method = "PATCH"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "student"
+body = { question = "   " }
+expect_status = 422
+
+[[case]]
+id = "flashcards-review-bad-grade-before-the-id"
+method = "POST"
+path = '''/api/v1/flashcards/not-an-id/reviews'''
+session = "student"
+body = { grade = 3.5 }
+expect_status = 422
+
+[[case]]
+id = "flashcards-review-missing"
+method = "POST"
+path = '''/api/v1/flashcards/00000000-0000-4000-8000-000000000000/reviews'''
+session = "student"
+body = { grade = 4 }
+expect_status = 404
+
+# --- making a deck: the refusals ---
+
+[[case]]
+id = "flashcards-make-other-lens"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "student"
+body = { generationRunId = "{sql:SELECT id FROM generation_runs WHERE status = 'completed' AND lens = 'investor_implication' ORDER BY id LIMIT 1}" }
+expect_status = 422
+
+[[case]]
+id = "flashcards-make-failed-run"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "student"
+body = { generationRunId = "{sql:SELECT id FROM generation_runs WHERE status = 'failed' AND lens = 'student_context' ORDER BY id LIMIT 1}" }
+expect_status = 422
+
+[[case]]
+id = "flashcards-make-unknown-run"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "student"
+body = { generationRunId = "00000000-0000-4000-8000-000000000000" }
+expect_status = 422
+
+[[case]]
+id = "flashcards-make-no-run"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "student"
+body = {}
+expect_status = 422
+
+# --- a search deck: the validation ---
+
+[[case]]
+id = "flashcards-search-no-query"
+method = "POST"
+path = '''/api/v1/flashcards/search'''
+session = "student"
+body = { q = "  " }
+expect_status = 422
+
+[[case]]
+id = "flashcards-search-bad-count"
+method = "POST"
+path = '''/api/v1/flashcards/search'''
+session = "student"
+body = { q = "government", count = 7 }
+expect_status = 422
+
+[[case]]
+id = "flashcards-search-bad-answer-length"
+method = "POST"
+path = '''/api/v1/flashcards/search'''
+session = "student"
+body = { q = "government", answerLength = "short" }
+expect_status = 422
+
+# --- the writes: each needs a fresh clone pair ---
+
+# A review at an exact half: the card is planted at 3 repetitions, ease 2.5 and an interval of 5 days, so the next interval is
+# 5 * 2.5 = 12.5, which Math.round takes to 13. The review row and the schedule are compared; the clocks are ignored.
+[[case]]
+id = "flashcards-review-rounds-half-up"
+method = "POST"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}/reviews'''
+session = "student"
+body = { grade = 4 }
+expect_status = 200
+writes = true
+tables = ["flashcards", "flashcard_reviews"]
+setup = [
+  '''UPDATE flashcards SET repetitions = 3, "easeFactor" = 2.5, "intervalDays" = 5 WHERE id = (SELECT id FROM flashcards ORDER BY id LIMIT 1)''',
+]
+[[case.ignore]]
+path = "$.dueAt"
+reason = "wall clock"
+pattern = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$'
+[[case.ignore]]
+path = "$.lastReviewedAt"
+reason = "wall clock"
+pattern = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$'
+[[case.ignore]]
+path = "db.flashcards.dueAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcards.lastReviewedAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcard_reviews.id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "db.flashcard_reviews.dueAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcard_reviews.reviewedAt"
+reason = "wall clock"
+
+# Making a deck from the analysis the template Student studied (its five cards are cleared by the setup, so the run is named
+# by id: a `{sql:}` read after the setup would find no card to take it from): one card per cited claim, each with its
+# question (from the shared cache or the Mock), the claim as its answer and the claim's citations.
+[[case]]
+id = "flashcards-make-from-analysis"
+method = "POST"
+path = '''/api/v1/flashcards'''
+session = "student"
+body = { generationRunId = "0ece9b82-0161-4f22-8fcb-0273a96429bc" }
+expect_status = 201
+writes = true
+tables = ["flashcards", "flashcard_question_cache"]
+setup = [
+  '''DELETE FROM flashcards WHERE "generationRunId" = '0ece9b82-0161-4f22-8fcb-0273a96429bc'''',
+]
+[[case.ignore]]
+path = "$.cards[*].id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "$.cards[*].dueAt"
+reason = "wall clock"
+pattern = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$'
+[[case.ignore]]
+path = "db.flashcards.id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "db.flashcards.dueAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcards.createdAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcard_question_cache.createdAt"
+reason = "wall clock"
+
+# A search deck: the Mock writes a card per selected Article, the answers are trimmed to one word, and the cards are frozen into
+# an EvidenceSet that belongs to no Story. The set's ids are the stacks' own; its hash, rows and the cards' citations are compared.
+[[case]]
+id = "flashcards-search-deck"
+method = "POST"
+path = '''/api/v1/flashcards/search'''
+session = "student"
+body = { q = "government", count = 5, answerLength = "one_word" }
+expect_status = 201
+writes = true
+tables = ["flashcards", "flashcard_citations", "flashcard_generation_cache", "evidence_sets", "evidence_set_articles"]
+[[case.ignore]]
+path = "$.cards[*].id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "$.cards[*].dueAt"
+reason = "wall clock"
+pattern = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$'
+[[case.ignore]]
+path = "db.flashcards.id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "db.flashcards.evidenceSetId"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "db.flashcards.dueAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcards.createdAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.flashcard_citations.flashcardId"
+reason = "the card's id differs between the clones"
+[[case.ignore]]
+path = "db.flashcard_generation_cache.createdAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.evidence_sets.id"
+reason = "gen_random_uuid() differs between the clones"
+[[case.ignore]]
+path = "db.evidence_sets.createdAt"
+reason = "wall clock"
+[[case.ignore]]
+path = "db.evidence_set_articles.evidenceSetId"
+reason = "the set's id differs between the clones"
+
+# An edit trims both fields and leaves the citations and the schedule alone.
+[[case]]
+id = "flashcards-edit"
+method = "PATCH"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "student"
+body = { question = "  When does production start?  ", answer = " Production starts in 2027. " }
+expect_status = 200
+writes = true
+tables = ["flashcards"]
+
+# A Student deleting a card that another Student owns: Express answers 204 and deletes nothing (D78), and so does this.
+[[case]]
+id = "flashcards-delete-another-students-card"
+method = "DELETE"
+path = '''/api/v1/flashcards/{sql:SELECT id FROM flashcards ORDER BY id LIMIT 1}'''
+session = "student"
+expect_status = 204
+writes = true
+tables = ["flashcards", "flashcard_reviews"]
+setup = [
+  '''INSERT INTO users (id, email, "passwordHash", role) VALUES ('00000000-0000-4000-8000-0000000000f1', 'other-student@example.test', '!none', 'student') ON CONFLICT DO NOTHING''',
+  '''UPDATE flashcards SET "ownerId" = '00000000-0000-4000-8000-0000000000f1' WHERE id = (SELECT id FROM flashcards ORDER BY id LIMIT 1)''',
+]

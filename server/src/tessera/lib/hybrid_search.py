@@ -51,6 +51,13 @@ def embed_query_or_none(query_text: str, embedder: EmbeddingProvider, cache: Cac
     return literal
 
 
+def embed_for_search(state, query_text: str) -> str | None:
+    """The query vector for a request: the app's embedder and cache, keyed by the configured model (`mock` when none is set)."""
+    settings = state.settings
+    model = settings.embedding_model.strip() or "mock"
+    return embed_query_or_none(query_text, state.embedder, state.cache, model, settings.search_embedding_cache_ttl_seconds)
+
+
 def hybrid_search_article_ids(session: Session, query_text: str, filters: SearchFilters, query_vector: str | None) -> tuple[list[tuple[str, float]], int]:
     sort_column = "score" if filters.sort_by == "relevance" else '"publishedAt"'
     sort_dir = "ASC" if filters.sort_dir == "asc" else "DESC"

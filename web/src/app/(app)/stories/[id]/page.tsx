@@ -14,6 +14,7 @@ import {
   getStory,
   getStoryTimeline,
   getStoryAnalysis,
+  makeFlashcards,
   requestStoryAnalysis,
   requestStoryMarketRead,
   saveAnalysisToBrief,
@@ -21,6 +22,8 @@ import {
   type BriefSummary,
   type GenerationFailureCode,
   type GenerationLens,
+  type StoryAnalysis,
+  type StoryDetail as StoryDetailData,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
@@ -30,8 +33,25 @@ import { SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
-import { CoverageAttribution, CoverageSpectrum, SelectField } from "@/components/primitives";
-import { Plus } from "@phosphor-icons/react";
+import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "@/components/primitives";
+import { Cards, Plus } from "@phosphor-icons/react";
+import styles from "./StoryDetail.module.css";
+
+function StudentStoryPanel({ story, analysis }: { story: StoryDetailData; analysis: StoryAnalysis | undefined }) {
+  const cards = useMutation({ mutationFn: () => makeFlashcards(analysis!.id) });
+  return (
+    <RolePanel role="Student">
+      <div className={styles.roleHeading}><div><h3>Study this Story</h3><p>{story.studentPanel?.collectionCount ?? 0} Brief{story.studentPanel?.collectionCount === 1 ? "" : "s"} saved</p></div><Cards aria-hidden size={24} weight="duotone" /></div>
+      {analysis?.status === "completed" ? (
+        <div className="record-actions">
+          <button type="button" className="record-command" onClick={() => cards.mutate()} disabled={cards.isPending}><Cards aria-hidden size={18} /> {cards.isPending ? "Making cards…" : "Make flashcards"}</button>
+        </div>
+      ) : <p className="record-prose">Request an analysis below to make cited Flashcards or save this Story in a Brief.</p>}
+      {cards.isError && <ErrorState>Could not make flashcards: {(cards.error as Error).message}</ErrorState>}
+      {cards.isSuccess && <p role="status">Cards added to your deck.</p>}
+    </RolePanel>
+  );
+}
 
 // Why a failed run has nothing to show, in words a reader can act on. The detail behind a code (a provider's own error text)
 // stays on the run and is never returned: "the provider is down" and "there is nothing to say" are different facts about the
@@ -113,9 +133,8 @@ function AnalysisSaveControl({
 
 // Ported from frontend/src/pages/StoryDetail.tsx (S01-09). The record, its rail and its coverage register are
 // here, with the Analysis section: it reads an existing analysis (S01-10, #129), requests one (S01-15, #134) and
-// saves it into a Brief (S01-17). The role panels stay out until the tickets that port their API: the Student desk
-// (S01-18) and the Operator panel (S01-21); the Investor market section is S01-16's and is here. Each goes where
-// its comment sits, so the page order stays the reference's.
+// saves it into a Brief (S01-17). The Student desk is S01-18 and the Investor market section is S01-16;
+// the Operator panel stays out until S01-21 ports its API.
 export default function StoryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: ["story", id], queryFn: () => getStory(id) });
@@ -271,7 +290,8 @@ export default function StoryDetailPage() {
           </>
         }
       >
-        {/* Slot (S01-17, S01-18, S01-21): the Student "Your desk" and Admin "Operator panel" sections. */}
+        {me.data?.role === "student" && <RecordSection heading="Your desk"><StudentStoryPanel story={story} analysis={produced} /></RecordSection>}
+        {/* Slot (S01-21): the Admin "Operator panel" section. */}
 
         {/* The record's coverage register, in its own section above the timeline
             (item 8): the reporting is what everything else on this page cites, so
