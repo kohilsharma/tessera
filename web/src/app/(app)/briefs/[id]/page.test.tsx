@@ -80,6 +80,7 @@ describe("Brief record", () => {
 
     const section = (await screen.findByRole("heading", { level: 2, name: "Saved analysis" })).closest("section")!;
     expect(within(section).getByText(/This Brief holds no saved analysis/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make flashcards" })).not.toBeInTheDocument();
   });
 
   it("renders the frozen analysis with its claims and opens a citation's frozen excerpt", async () => {
@@ -93,6 +94,58 @@ describe("Brief record", () => {
     expect(await screen.findByText("The pilot line is scheduled for 2027.")).toBeInTheDocument();
     // The excerpt is the frozen row's: no request went to the live Article.
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/articles"))).toEqual([]);
+  });
+
+  it("makes Flashcards from the saved run and opens Study", async () => {
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes("/auth/me")) return jsonResponse({ id: "u1", role: "student" });
+      if (init?.method === "POST") return jsonResponse({ generationRunId: "g1", storyId: "s1", storyTitle: brief.story.title, cards: [] }, 201);
+      return jsonResponse(withAnalysis);
+    });
+    renderDetail();
+
+    const command = await screen.findByRole("button", { name: "Make flashcards" });
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    await userEvent.click(command);
+
+    await waitFor(() => expect(nav.pathname).toBe("/study"));
+    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(posts[0][0]).toBe("/api/v1/flashcards");
+    expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ generationRunId: withAnalysis.analysis!.id });
+  });
+
+  it("disables the saved analysis command while making Flashcards and stays on the Brief", async () => {
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes("/auth/me")) return jsonResponse({ id: "u1", role: "student" });
+      if (init?.method === "POST") return new Promise<Response>(() => {});
+      return jsonResponse(withAnalysis);
+    });
+    renderDetail();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Make flashcards" }));
+
+    expect(await screen.findByRole("button", { name: "Making flashcards…" })).toBeDisabled();
+    expect(nav.pathname).toBe("/briefs/b1");
+  });
+
+  it("states a saved analysis Flashcard failure and lets the Student retry", async () => {
+    const make = vi.fn().mockResolvedValueOnce(jsonResponse({ error: "Provider is down" }, 502))
+      .mockResolvedValueOnce(jsonResponse({ generationRunId: "g1", storyId: "s1", storyTitle: brief.story.title, cards: [] }, 201));
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes("/auth/me")) return jsonResponse({ id: "u1", role: "student" });
+      if (init?.method === "POST") return make();
+      return jsonResponse(withAnalysis);
+    });
+    renderDetail();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Make flashcards" }));
+
+    expect(await screen.findByText("Could not make flashcards: Provider is down")).toHaveClass("state-error");
+    expect(screen.getByRole("button", { name: "Make flashcards" })).toBeEnabled();
+    expect(nav.pathname).toBe("/briefs/b1");
+    await userEvent.click(screen.getByRole("button", { name: "Make flashcards" }));
+    await waitFor(() => expect(nav.pathname).toBe("/study"));
   });
 
   it("says another owner's Brief is restricted, in the server's words", async () => {

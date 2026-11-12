@@ -7,8 +7,8 @@
 # each of its 422s), a claim-born card, a search-born card, the history of a card that has reviews (what a restored clone served
 # before the move must read the same after it), and the refusals that write nothing: a malformed or missing id (404), a bad
 # grade (422), an empty edit (422), an analysis that is not a completed one under the Student's own Lens (422) and the search
-# validation. The 502 for a provider that answers nothing has no case here: the Mock always answers, so it is a pytest case
-# (`tests/test_flashcards.py`, on the Mock-free scripted provider) and the reference's own vitest case.
+# validation. `parity/test_flashcards_empty.py` compares the 502 with scripted Mock providers returning `{}` on a cache miss,
+# and asserts neither app writes cards, citations, evidence or a cached answer. It uses one additional isolated clone pair.
 #
 # Five cases write, each costing a fresh clone pair: a review on a card planted at repetitions 3, ease 2.5, interval 5 (5 * 2.5 is
 # 12.5: Math.round gives 13 and Python's round() gives 12), a deck made from an analysis whose cards were cleared (questions from

@@ -239,8 +239,8 @@ def generate_deck(session: Session, provider: SynthesisProvider, owner_id: uuid.
             session.commit()  # no connection is held across a model call
             written = [without_lone_surrogates(question) for question in write_questions(provider, misses)]
             session.execute(
-                text("""INSERT INTO "flashcard_question_cache" ("contentHash", "question")
-                        SELECT * FROM unnest(CAST(:hashes AS varchar[]), CAST(:questions AS text[]))
+                text("""INSERT INTO "flashcard_question_cache" ("contentHash", "question", "createdAt")
+                        SELECT *, date_trunc('milliseconds', now()) FROM unnest(CAST(:hashes AS varchar[]), CAST(:questions AS text[]))
                         ON CONFLICT ("contentHash") DO NOTHING"""),
                 {"hashes": [question_content_hash(claim) for claim in misses], "questions": written},
             )
@@ -249,8 +249,8 @@ def generate_deck(session: Session, provider: SynthesisProvider, owner_id: uuid.
         # The index decides, not the read above: two requests racing for one deck both see no cards, and the second insert
         # is a no-op rather than a 500.
         session.execute(
-            text("""INSERT INTO "flashcards" ("ownerId", "generationRunId", "claimId", "evidenceSetId", "answer", "question", "dueAt")
-                    VALUES (:owner, :run, :claim, :evidence_set, :answer, :question, :due)
+            text("""INSERT INTO "flashcards" ("ownerId", "generationRunId", "claimId", "evidenceSetId", "answer", "question", "dueAt", "createdAt")
+                    VALUES (:owner, :run, :claim, :evidence_set, :answer, :question, :due, date_trunc('milliseconds', now()))
                     ON CONFLICT DO NOTHING"""),
             [
                 {"owner": owner_id, "run": generation_run_id, "claim": claim["id"], "evidence_set": claim["evidenceSetId"],

@@ -305,6 +305,7 @@ export type MarketRead = {
 // The slots S01-10 (analysis), S01-11 (timeline) and the role panels fill add their fields to this.
 export type StoryDetail = StorySummary & {
   articles: ArticleSummary[];
+  studentPanel?: { collectionCount: number };
   market?: MarketPanel[] | null;
   marketStatus?: "ready" | "empty" | "unavailable";
   marketTotal?: number;
@@ -1059,6 +1060,13 @@ export type StudyDeck = StudySummary & {
   cards?: Flashcard[];
 };
 
+export type FlashcardDeck = {
+  generationRunId: string;
+  storyId: string;
+  storyTitle: string;
+  cards: Flashcard[];
+};
+
 // SM-2 grades 0–5; these are the four a person can tell apart. The numbers are the
 // algorithm's (backend/src/flashcards/sm2.ts) — 3 is the pass mark, so "Again" is the
 // only one that lapses the card.
@@ -1070,6 +1078,11 @@ export const REVIEW_GRADES = [
   { grade: 4, label: "Good" },
   { grade: 5, label: "Easy" },
 ] as const satisfies readonly { grade: ReviewGrade; label: string }[];
+
+// Making a deck may cost money and creates rows a Student owns. Asking twice is safe: existing cards keep their schedule.
+export function makeFlashcards(generationRunId: string): Promise<FlashcardDeck> {
+  return sendJson("POST", "/api/v1/flashcards", { generationRunId }, "Could not make flashcards");
+}
 
 export function getStudyDeck(): Promise<StudyDeck> {
   return getJson("/api/v1/flashcards", "Could not load your flashcards");

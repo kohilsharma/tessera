@@ -2,8 +2,10 @@
 
 import { useRef, type ReactNode } from "react";
 import { Popover } from "@base-ui-components/react/popover";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { Analysis, AnalysisClaim, ClaimType, EvidenceRow } from "@/api/client";
+import { useRouter } from "next/navigation";
+import { getMe, makeFlashcards, type Analysis, type AnalysisClaim, type ClaimType, type EvidenceRow } from "@/api/client";
 import { citationLabel } from "./CitationChip";
 import styles from "./analysisRegister.module.css";
 
@@ -12,7 +14,6 @@ import styles from "./analysisRegister.module.css";
 // Shared because a saved analysis is the *same* analysis.
 //
 // It reads differently under the two Lenses, off the analysis's own `lens` rather than off the reader.
-// Slot (S01-18): the Student's "Make flashcards" command, which closes this register in the reference.
 
 // The reading order of an analysis: what the reporting agrees on, then where it disagrees, then what only one
 // outlet says, then the reader's own Lens.
@@ -154,6 +155,28 @@ function Corroboration({
   );
 }
 
+function FlashcardCommand({ generationRunId }: { generationRunId: string }) {
+  const me = useQuery({ queryKey: ["me"], queryFn: getMe });
+  const router = useRouter();
+  const make = useMutation({
+    mutationFn: () => makeFlashcards(generationRunId),
+    onSuccess: () => router.push("/study"),
+  });
+
+  // Flashcards are the Student's role feature; the API refuses an Investor or Admin too.
+  if (me.data?.role !== "student") return null;
+  return (
+    <>
+      <div className="record-actions">
+        <button type="button" className="record-command" disabled={make.isPending} onClick={() => make.mutate()}>
+          {make.isPending ? "Making flashcards…" : "Make flashcards"}
+        </button>
+      </div>
+      {make.isError && <p className="state-error">Could not make flashcards: {make.error.message}</p>}
+    </>
+  );
+}
+
 export function AnalysisRegister({ analysis }: { analysis: Analysis }) {
   const evidence = new Map(analysis.evidence.map((row) => [row.evidenceId, row]));
   const investor = analysis.lens === "investor_implication";
@@ -202,6 +225,7 @@ export function AnalysisRegister({ analysis }: { analysis: Analysis }) {
           </div>
         ))}
       </dl>
+      <FlashcardCommand generationRunId={analysis.id} />
     </>
   );
 }

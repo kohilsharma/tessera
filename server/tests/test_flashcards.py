@@ -145,6 +145,24 @@ def test_every_handler_is_401_signed_out_and_403_to_an_investor_and_an_admin(wor
 
 # --- generating a deck ----------------------------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("source", ["analysis", "search"])
+def test_new_card_and_cache_timestamps_are_stored_at_millisecond_precision(world, source):
+    cache = "flashcard_question_cache" if source == "analysis" else "flashcard_generation_cache"
+    for table in ("flashcards", cache):
+        # Force a sub-millisecond default so an omitted createdAt cannot pass by chance.
+        world.h.sql(f'''ALTER TABLE {table} ALTER COLUMN "createdAt" SET DEFAULT '2026-01-01T00:00:00.123456Z'::timestamptz''')
+    if source == "analysis":
+        _, run = world.analysis()
+        world.deck(run)
+    else:
+        world.search_story()
+        assert search(world).status_code == 201
+    for table in ("flashcards", cache):
+        timestamps = world.h.sql(f'SELECT "createdAt" FROM {table}')
+        assert timestamps
+        assert all(stamp.microsecond % 1000 == 0 for (stamp,) in timestamps), (table, timestamps)
+
+
 def test_a_deck_has_one_card_per_cited_claim_answered_by_the_claim_and_citing_frozen_evidence(world):
     story, run = world.analysis()
     made = world.deck(run)

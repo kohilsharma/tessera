@@ -110,7 +110,8 @@ def generate_search_deck(
     # Cached only once it has proven usable, or a rate limit's empty answer would replay the failure forever.
     if cached is None:
         session.execute(
-            text('INSERT INTO "flashcard_generation_cache" ("contentHash", "response") VALUES (:hash, :response) ON CONFLICT DO NOTHING'),
+            text('''INSERT INTO "flashcard_generation_cache" ("contentHash", "response", "createdAt")
+                    VALUES (:hash, :response, date_trunc('milliseconds', now())) ON CONFLICT DO NOTHING'''),
             {"hash": content_hash, "response": without_lone_surrogates(raw)},
         )
     evidence_set = freeze_evidence_with(session, None, selected)
@@ -118,8 +119,8 @@ def generate_search_deck(
     ids = []
     for card in cards[:count]:
         card_id = session.execute(text("""
-            INSERT INTO "flashcards" ("ownerId", "generationRunId", "claimId", "evidenceSetId", "question", "answer", "dueAt")
-            VALUES (:owner, NULL, NULL, :evidence_set, :question, :answer, :due) RETURNING "id"
+            INSERT INTO "flashcards" ("ownerId", "generationRunId", "claimId", "evidenceSetId", "question", "answer", "dueAt", "createdAt")
+            VALUES (:owner, NULL, NULL, :evidence_set, :question, :answer, :due, date_trunc('milliseconds', now())) RETURNING "id"
         """), {
             "owner": owner_id, "evidence_set": evidence_set.id, "question": without_lone_surrogates(card["question"]),
             "answer": without_lone_surrogates(card["answer"]), "due": now_ms(),
