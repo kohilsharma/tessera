@@ -6,6 +6,7 @@ History is read from Postgres (ADR-0026), never the queue: the runs are `GET /da
 merges are its `mergeHistory`, so neither has a route here.
 """
 
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Request
@@ -55,7 +56,7 @@ def run_clustering_now(request: Request, _admin: User = Depends(admin_only)) -> 
 def unmerge(merge_id: str, request: Request, _admin: User = Depends(admin_only)) -> JSONResponse:
     if not is_uuid(merge_id):
         raise ApiError(404, "Story merge not found")
-    result = unmerge_story(request.app.state.engine, request.app.state.cache, merge_id)
+    result = unmerge_story(request.app.state.engine, request.app.state.cache, uuid.UUID(merge_id))
     if result["status"] == "unmerged":
         return JSONResponse(result)
     if result["reason"] == "not_found":
