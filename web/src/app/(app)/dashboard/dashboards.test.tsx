@@ -342,7 +342,7 @@ describe("Admin dashboard", () => {
       "Clustering review", "Entity merge review", "Story merge", "Prompt versions", "Publishers",
     ]);
     const owners: Record<string, string> = {
-      "Ingestion connectors": "S01-19 (#138)", "Ingestion runs": "S01-19 (#138)", "Clustering runs": "S01-21 (#140)",
+      "Clustering runs": "S01-21 (#140)",
       "Entity resolution runs": "S01-22 (#141)", "Clustering review": "S01-21 (#140)", "Entity merge review": "S01-22 (#141)",
       "Story merge": "S01-21 (#140)",
     };

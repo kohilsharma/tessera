@@ -1,0 +1,12 @@
+{
+  "name": "tessera-readability-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mozilla Readability behind a stdin/stdout JSON protocol, so the Python task keeps the reference's extraction (ADR-0018).",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "linkedom": "0.18.11"
+  }
+}

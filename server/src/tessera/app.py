@@ -15,9 +15,11 @@ from sqlalchemy import create_engine
 
 from tessera.auth.clerk import ClerkApiGateway, ClerkGateway, InMemoryClerk, Throttle
 from tessera.auth.verifier import JwtKeyVerifier, SessionVerifier
+from tessera.celery_app import make_celery_app
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
 from tessera.embeddings import create_embedding_provider
+from tessera.ingestion.queue import IngestionQueue
 from tessera.lib.cache import Cache
 from tessera.lib.errors import install_error_handlers
 from tessera.lib.logging import configure_logging
@@ -25,7 +27,7 @@ from tessera.lib.rate_limit import RedisStore
 from tessera.lib.routing import ExpressRoute
 from tessera.middleware.rate_limit import RateLimitMiddleware, auth_limit, generation_limit
 from tessera.middleware.request_context import RequestContextMiddleware
-from tessera.routes import admin_users, articles, auth, briefs, dashboard, flashcards, generation, graph, health, market, prompts, publishers, search, stories, watchlist
+from tessera.routes import admin_users, articles, auth, briefs, dashboard, flashcards, generation, graph, health, ingestion, market, prompts, publishers, search, stories, watchlist
 from tessera.settings import Settings
 from tessera.storage import LocalDiskFileStorageProvider
 
@@ -52,6 +54,8 @@ def create_app(
     redis = Redis.from_url(settings.redis_url)
     # The cache client is sync (routes run in the threadpool) and gives up fast, like the reference's 500ms connect.
     cache_redis = SyncRedis.from_url(settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)
+    # The dedupe lock needs a client that does not give up in 0.5s: a lost read there would start a second run.
+    lock_redis = SyncRedis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=5)  # the broker's own limits
     embedder = create_embedding_provider(settings)  # misconfiguration fails at startup, as the reference's module load does
 
     @asynccontextmanager
@@ -60,6 +64,7 @@ def create_app(
         engine.dispose()
         await redis.aclose()
         cache_redis.close()
+        lock_redis.close()
 
     # No /docs or /openapi.json: the reference serves neither, and those paths answer 404 there.
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
@@ -69,6 +74,7 @@ def create_app(
     app.state.embedder = embedder
     app.state.synthesis = None  # built on first use by `routes.generation.synthesis_for`; tests may set it
     app.state.cache = Cache(cache_redis)
+    app.state.ingestion_queue = IngestionQueue(make_celery_app(settings.redis_url), lock_redis)  # the Admin trigger's only path to a run
     app.state.storage = LocalDiskFileStorageProvider(settings.uploads_dir)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk
@@ -93,5 +99,6 @@ def create_app(
     app.include_router(watchlist.router)
     app.include_router(briefs.router)
     app.include_router(dashboard.router)
+    app.include_router(ingestion.router)
     app.include_router(flashcards.router)
     return app

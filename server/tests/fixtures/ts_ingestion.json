@@ -1,0 +1,1830 @@
+{
+ "rssFixtures": {
+  "bbc-world-malformed.xml": {
+   "channelTitle": "BBC News",
+   "lastBuildDate": "Sun, 30 Aug 2026 15:31:58 GMT",
+   "items": [
+    {
+     "title": "Iceland votes against restarting EU membership talks",
+     "link": "https://www.bbc.co.uk/news/articles/c70le8ed1plo?at_medium=RSS&at_campaign=rss",
+     "publishedAt": null,
+     "text": "Broadcaster RUV reports that 52.8% of voters rejected the government's proposal to resume accession talks."
+    },
+    {
+     "title": "Manhunt after shooting at Swiss rave kills woman, 22, and injures five",
+     "link": "/news/articles/c9qr750je1go",
+     "publishedAt": "2026-08-30T12:44:08.000Z",
+     "text": "Five others in their twenties were injured after shots were fired at a techno event near Zurich."
+    },
+    {
+     "title": "Canada installs large Lake Ontario sign in latest jab at US",
+     "link": "https://www.bbc.co.uk/news/articles/cpq09594vw7o?at_medium=RSS&at_campaign=rss",
+     "publishedAt": "2026-08-30T14:25:43.000Z",
+     "text": "Ontario Premier Doug Ford unveiled a billboard on Canada's shoreline with the message: \"Lake Ontario. Now and Always.\""
+    }
+   ]
+  },
+  "bbc-world.xml": {
+   "channelTitle": "BBC News",
+   "lastBuildDate": "Sun, 30 Aug 2026 15:31:58 GMT",
+   "items": [
+    {
+     "title": "Iceland votes against restarting EU membership talks",
+     "link": "https://www.bbc.co.uk/news/articles/c70le8ed1plo?at_medium=RSS&at_campaign=rss",
+     "publishedAt": "2026-08-30T14:45:05.000Z",
+     "text": "Broadcaster RUV reports that 52.8% of voters rejected the government's proposal to resume accession talks."
+    },
+    {
+     "title": "Manhunt after shooting at Swiss rave kills woman, 22, and injures five",
+     "link": "https://www.bbc.co.uk/news/articles/c9qr750je1go?at_medium=RSS&at_campaign=rss",
+     "publishedAt": "2026-08-30T12:44:08.000Z",
+     "text": "Five others in their twenties were injured after shots were fired at a techno event near Zurich."
+    },
+    {
+     "title": "Canada installs large Lake Ontario sign in latest jab at US",
+     "link": "https://www.bbc.co.uk/news/articles/cpq09594vw7o?at_medium=RSS&at_campaign=rss",
+     "publishedAt": "2026-08-30T14:25:43.000Z",
+     "text": "Ontario Premier Doug Ford unveiled a billboard on Canada's shoreline with the message: \"Lake Ontario. Now and Always.\""
+    }
+   ]
+  },
+  "guardian-world.xml": {
+   "channelTitle": "World news | The Guardian",
+   "lastBuildDate": null,
+   "items": [
+    {
+     "title": "South African airline defends dramatic low-level flyby before rugby union clash",
+     "link": "https://www.theguardian.com/sport/2026/aug/31/south-african-airline-defends-dramatic-low-level-flyby-before-rugby-union-springboks-new-zealand",
+     "publishedAt": "2026-08-31T13:44:39.000Z",
+     "text": "Cape Town stunt sparks major debate over safety risks Airlink insists flyby conducted according to regulations A pre-game stunt involving two passenger jets flying dramatically low over a stadium in South Africa drew huge cheers from the estimated crowd of 56,000 people, but also sparked a major debate over safety risks. The flyby by two Embraer jets, operated by the local airline Airlink, happened on Saturday before the second rugby union Test between South Africa and New Zealand in Cape Town. The flight tracking service Flightradar24 estimated that the lead jet passed just 41-46 feet (12-14 metres) above the roof of Cape Town Stadium, with the crowd and the world’s top-ranked rugby teams below. The second jet, which was very close behind, flew through a cloud of pink dust that shot up from the stadium roof as part of the show. Continue reading..."
+    },
+    {
+     "title": "Countries legally obliged to consider slavery reparations, says UN committee",
+     "link": "https://www.theguardian.com/world/2026/aug/31/countries-legally-obliged-consider-slavery-reparations-un-committee",
+     "publishedAt": "2026-08-31T11:54:16.000Z",
+     "text": "Guidance says states must implement ‘comprehensive measures’ to address legacy of racial discrimination A UN committee has said countries are legally obliged to consider reparations for the transatlantic slave trade and take other ⁠measures to address the enduring ⁠legacy of racial ​discrimination. Guidance published on Monday by the committee on the elimination of racial discrimination (CERD) said the obligations arose from ⁠a legally binding 1965 convention on racial discrimination, not from the legal standards that existed when the slave trade took place. Continue reading..."
+    },
+    {
+     "title": "Morocco not to blame for Ceuta border breach, says Spanish PM",
+     "link": "https://www.theguardian.com/world/2026/aug/31/morocco-ceuta-border-breach-spanish-pm-migration-pedro-sanchez",
+     "publishedAt": "2026-08-31T10:21:56.000Z",
+     "text": "Pedro Sánchez says two countries cooperating and accuses Israel and Russia of spreading fake news about migration Spain’s prime minister, Pedro Sánchez, has said there is no evidence to suggest the Moroccan government was behind last month’s massive border crossing into Ceuta but accused Israel and Russia of spreading disinformation. As many as 141 people are thought to have died trying to enter the Spanish enclave at the end of July. The influx of about 70,000 men, women and children unleashed a political crisis, a humanitarian emergency and reignited tensions within the EU over immigration . Continue reading..."
+    },
+    {
+     "title": "People fleeing Sudan civil war face ‘dire and deteriorating’ conditions in refuge city",
+     "link": "https://www.theguardian.com/world/2026/aug/30/humanitarian-crisis-worsening-refuge-civilians-sudan-el-obeid",
+     "publishedAt": "2026-08-30T06:00:48.000Z",
+     "text": "More traumatised civilians are arriving every day at ‘shockingly overcrowded’ El Obeid and camps on its outskirts Humanitarian conditions in the Sudanese city of El Obeid and two camps on its outskirts are dire and deteriorating, according to people on the ground, as civilians displaced by fighting between the Sudanese Armed Forces and Rapid Support Forces (RSF) militia continue to pour in from the surrounding countryside. The UN says more than 15,000 families have arrived since mid-July, joining more than 200,000 people who arrived in the first half of the year, according to government figures cited by Save the Children. Continue reading..."
+    },
+    {
+     "title": "Egyptian queen’s 673-diamond necklace stolen in Vienna smash-and-grab raid",
+     "link": "https://www.theguardian.com/artanddesign/2026/aug/28/egyptian-queen-diamond-necklace-stolen-vienna-raid",
+     "publishedAt": "2026-08-28T14:46:25.000Z",
+     "text": "Police hunt two suspects after historic 200-carat piece is snatched from Austrian museum during opening hours Austrian police are hunting two men alleged to have stolen a 200-carat platinum necklace encrusted with 673 diamonds that was on loan to a museum in Vienna and once belonged to Egyptian royalty. Authorities in the capital released pictures of the suspects captured by security cameras during the heist at the Museum of Applied Arts (MAK), amid a rash of spectacular smash-and-grab thefts from European cultural institutions. Continue reading..."
+    },
+    {
+     "title": "Canada’s ruling Liberals sweep special elections in boost to Mark Carney",
+     "link": "https://www.theguardian.com/world/2026/sep/01/canada-liberals-special-elections-mark-carney",
+     "publishedAt": "2026-09-01T07:42:50.000Z",
+     "text": "Three projected victories are a message to US that Carney has support of the Canadian people, says one lawmaker Canada’s ruling Liberal party has swept three special elections, a result that showed voters backing the prime minister, Mark Carney, after his face-off with Donald Trump . The Canadian Press, Canada’s national news agency, projected Liberal victories in Chicoutimi-Le Fjord in Quebec, Beaches-East York in Toronto and North Vancouver-Capilano in British Columbia. Continue reading..."
+    },
+    {
+     "title": "Canada erects giant ‘Lake Ontario’ sign as spat with Trump over name escalates",
+     "link": "https://www.theguardian.com/us-news/2026/aug/30/canada-trump-lake-ontario-name",
+     "publishedAt": "2026-08-30T18:57:22.000Z",
+     "text": "Meanwhile, Trump posts video of himself kicking over a Lake Ontario sign and replacing it with Lake America sign Donald Trump and Canada continued a verbal duel on Saturday over the US government’s administrative renaming of Lake Ontario, with the Ontario premier erecting a giant sign saying “Lake Ontario. Now and Always” – and the American president posting a video of him tearing down an avatar of that sign, erecting a replacement saying Lake America, and dancing to YMCA. Rhetoric over the naming of Lake Ontario is the public face of an escalating trade dispute between the US and its northern neighbor involving a 50% US tariff on Canadian steel and retaliatory tariffs from Ottawa. Continue reading..."
+    },
+    {
+     "title": "Venezuela’s Delcy Rodríguez defends ‘endless’ benefits of her oil deal with Trump",
+     "link": "https://www.theguardian.com/world/2026/aug/30/venezuela-delcy-rodriguez-says-oil-deal-with-trump-has-endless-benefits",
+     "publishedAt": "2026-08-30T15:08:33.000Z",
+     "text": "Deal that will reportedly see US take control of 65bn barrels of Venezuelan oil has provoked outrage in her country Venezuela’s interim president, Delcy Rodríguez, has defended her government’s highly controversial energy deal with Donald Trump, insisting the South American country will maintain ownership and sovereignty over its massive oil reserves. Rodríguez, who assumed power in January after Trump ordered the abduction of the president, Nicolás Maduro, took to the airwaves on Saturday to push back against criticism of what the US president has called “the biggest oil deal in world history”. Continue reading..."
+    },
+    {
+     "title": "Was it a mistake for 99 Colombian guerrillas to lay down their arms?",
+     "link": "https://www.theguardian.com/world/2026/aug/29/former-guerrillas-colombia-fate-new-president",
+     "publishedAt": "2026-08-29T10:00:24.000Z",
+     "text": "Fighters in legal limbo after accepting ‘total peace’ plan of Petro government just days before hardliner Abelardo De la Espriella took over In mid-June, 99 guerrilla fighters were flown by helicopter to a small settlement in a rural area of southern Colombia where they lined up and, one by one, handed their weapons to government officials: rifles, pistols, machine guns and grenade launchers. They also stripped off their heavy tactical vests, field packs and camouflage uniforms, which were each piled into a bonfire to mark the beginning of a new life away from an armed conflict that has claimed nearly half a million lives in the last six decades. Continue reading..."
+    },
+    {
+     "title": "Trump announces new US oil agreement with Venezuela",
+     "link": "https://www.theguardian.com/us-news/2026/aug/28/trump-venezuela-oil-agreement",
+     "publishedAt": "2026-08-28T23:34:36.000Z",
+     "text": "US president says US will have ‘majority’ control of 65bn barrels of proven oil reserves Donald Trump announced Friday a new US oil agreement with Venezuela’s interim president Delcy Rodríguez, saying the US will have “majority” control of 65bn barrels of proven oil reserves. The terms of the agreement remain to be seen, but the US president said on his social-media platform that it had been brokered “through a partnership with ⁠private business” by his secretary of state, Marco Rubio, and defense secretary, Pete Hegseth. Continue reading..."
+    },
+    {
+     "title": "Thai resort prepares to host USS Abraham Lincoln sailors after more than 270 days at sea",
+     "link": "https://www.theguardian.com/world/2026/sep/01/thailand-pattaya-uss-abraham-lincoln-sailors-marines",
+     "publishedAt": "2026-09-01T08:30:51.000Z",
+     "text": "Security stepped up in Pattaya before arrival of thousands of sailors and marines whose deployment was extended due to US war in Iran Authorities in the Thai resort city of Pattaya have stepped up security as they prepare to welcome thousands of sailors and marines from the USS Abraham Lincoln who have spent more than 270 consecutive days at sea . “About 600 officials will provide security and other necessary assistance,” the provincial governor, Narit Niramaiwong, told AFP. Continue reading..."
+    },
+    {
+     "title": "Shein shares slide on fast-fashion retailer’s stock market debut",
+     "link": "https://www.theguardian.com/business/2026/sep/01/shein-shares-slide-fast-fashion-retailer-stock-market-debut-hong-kong",
+     "publishedAt": "2026-09-01T07:11:16.000Z",
+     "text": "Hong Kong flotation at $26bn by firm once valued at $100bn follows failure to list in US and UK Shares in the fast-fashion brand Shein slumped by as much as 10% as the China-founded company made its long-anticipated trading debut on the Hong Kong stock exchange. The Singapore-headquartered company, once valued at almost $100bn (£74bn), went public on Tuesday pricing shares at HK$48.56, valuing the business at just over $26bn. Continue reading..."
+    },
+    {
+     "title": "Kākāpō rising: 90 chicks swell population of the world’s heaviest parrot",
+     "link": "https://www.theguardian.com/world/2026/sep/01/record-breeding-worlds-heaviest-parrot-nz-endangered-kakapo",
+     "publishedAt": "2026-09-01T02:57:21.000Z",
+     "text": "Critically endangered New Zealand bird enjoys record breeding season triggered by mass fruiting of native tree, pushing its numbers to 325 The population of the world’s heaviest parrot, the kākāpō , has surpassed 300 birds for the first time in 75 years, after a record breeding season triggered by the mass fruiting of a native New Zealand tree. Ninety chicks were officially added to the population of the critically endangered birds on 1 September, pushing the total to 325 – a record high since recovery efforts began. Continue reading..."
+    },
+    {
+     "title": "Nepal rescuers race to reach hundreds feared trapped in hydropower tunnels",
+     "link": "https://www.theguardian.com/world/2026/aug/31/nepal-tibet-floods-rescuers-hundreds-trapped-hydropower",
+     "publishedAt": "2026-08-31T15:56:31.000Z",
+     "text": "Workers thought to be stuck in underground areas at 11 sites after last week’s devastating flash floods Rescue teams are working to reach more than 900 missing hydropower workers, hundreds of whom are feared trapped in the tunnels and underground areas of 12 hydropower projects in Nepal after the devastating flash floods , ​the ⁠country’s disaster ​management authority has said. The death toll from the ⁠unprecedented deluge of ice, rock, mud ​and debris on Wednesday last week has risen to 939 people, with 16 more dead reported in Tibet. More than 4,400 are missing on the two sides of the border. Continue reading..."
+    },
+    {
+     "title": "China is concealing scale of flood disaster, say Tibet campaigners",
+     "link": "https://www.theguardian.com/world/2026/aug/31/china-concealing-scale-nepal-flood-disaster-say-tibet-campaigners",
+     "publishedAt": "2026-08-31T09:18:28.000Z",
+     "text": "Rights group claims 300 homes were destroyed in Tibet and number of missing people is ‘far higher’ than Beijing admits A Tibetan advocacy group says hundreds of homes were destroyed on the Tibetan side of the border in last week’s deadly floods, raising questions about Beijing’s official account of the scale of the disaster. Public discussion about the flash floods has been restricted, with security officials in Tibet announcing on Sunday that it had penalised at least 10 people for sharing “false disaster information”. There was no further information on the nature of the penalties. Continue reading..."
+    },
+    {
+     "title": "Sydney records warmest winter on record as Melbourne equals previous hottest temperatures",
+     "link": "https://www.theguardian.com/australia-news/2026/sep/01/sydney-records-warmest-winter-on-record-as-melbourne-equals-previous-hottest-temperatures",
+     "publishedAt": "2026-09-01T08:41:13.000Z",
+     "text": "New South Wales, Victoria and Tasmania just experienced their warmest-ever winters – and BoM says above-average temperatures expected to continue Get our breaking news email , free app or daily news podcast Australia’s two biggest cities had their hottest and equal hottest winters on record, with three eastern states also breaking temperature records. The Bureau of Meteorology’s (BoM) spring outlook shows above average daytime and night-time temperatures are expected to continue for much of the country, with an increased chance of unusually high maximums. Continue reading..."
+    },
+    {
+     "title": "Footage of police officer boasting about punching Sydney anti-Herzog protester raises questions about conduct",
+     "link": "https://www.theguardian.com/australia-news/2026/sep/01/police-officer-boasted-about-punching-anti-herzog-protester-when-he-was-down-bodycam-footage-reveals-ntwnfb",
+     "publishedAt": "2026-09-01T08:36:05.000Z",
+     "text": "Male police officer caught on camera during 9 February protest against visit of Israeli president Isaac Herzog Get our breaking news email , free app or daily news podcast Video footage has emerged capturing a New South Wales police officer boasting about “punching” a protester in the head “when he was down”, before the protester was charged with assaulting police. Police body-worn camera footage, which was leaked to a social media account and widely shared over the weekend, reveals a male police officer telling his colleagues during the 9 February protest at Sydney town hall against a visit by the Israeli president, Isaac Herzog: “I fucking pumped that cunt.” Continue reading..."
+    },
+    {
+     "title": "Albanese has everything to lose engaging in a fight with Hanson, but he may be drawn in anyway | Analysis",
+     "link": "https://www.theguardian.com/australia-news/2026/sep/01/pauline-hanson-albanese-political-fight-analysis-ntwnfb",
+     "publishedAt": "2026-09-01T08:11:06.000Z",
+     "text": "The PM wants to combat One Nation through core Labor values such as education and health, even as his popularity takes a beating Sign up for Guardian Australia’s new Politics, really newsletter here At the height of her 1998 re-election fight, Pauline Hanson was challenged to give her honest assessment of John Howard. Two years on from her firebrand maiden speech, the One Nation leader was contesting the Queensland seat of Blair when she was bailed up by a group of punters at a country race meeting. The men had been drinking and one demanded to know if Howard was “a prick”. Sign up for Guardian Australia’s new Politics, really newsletter here Continue reading..."
+    },
+    {
+     "title": "Charles Perrottet told fugitive developer plan at Nobu dinner to have NSW MP ‘on his knees’, Icac hears",
+     "link": "https://www.theguardian.com/australia-news/2026/sep/01/charles-perrottet-told-fugitive-developer-plan-at-nobu-dinner-to-have-nsw-mp-on-his-knees-icac-hears-ntwnfb",
+     "publishedAt": "2026-09-01T07:49:22.000Z",
+     "text": "Liberal party figure tells inquiry he never asked Jean Nassif ‘for payments for political outcomes’ as lawyer tells him she is ‘gobsmacked’ by his ‘obfuscation’ Get our breaking news email , free app or daily news podcast The younger brother of Dominic Perrottet has insisted he never asked a fugitive property developer for money for political outcomes – including at a meeting at fine-dining restaurant Nobu in Crown Casino, an inquiry has heard. On Tuesday, the New South Wales Independent Commission Against Corruption (Icac) heard that developer Jean Nassif had withdrawn from a scheduled videolink appearance from Lebanon later this week, after Charles Perrottet faced questions about the dinner meeting between the two men in Melbourne in May 2021. Continue reading..."
+    },
+    {
+     "title": "NSW top prosecutor Sally Dowling and state attorney general discussed which barristers could review her office, estimates hears",
+     "link": "https://www.theguardian.com/australia-news/2026/sep/01/nsw-prosecutor-sally-dowling-discussed-barristers-attorney-general-dpp-ntwnfb",
+     "publishedAt": "2026-09-01T07:47:31.000Z",
+     "text": "Dowling tells budget estimates that Michael Daley called to tell her he was appointing a senior counsel and ‘raised quite a number of names’ Follow our Australia news live blog for latest updates Get our breaking news email , free app or daily news podcast The top prosecutor in New South Wales says she discussed a list of barristers to lead an independent review into controversial findings against her office with the state’s attorney general, before he appointed someone she had known “professionally and socially” for nearly 30 years. Last month, a state parliamentary committee voted 4-3 to find that the NSW director of public prosecutions (DPP), Sally Dowling SC, had given false evidence about the pitching of a story about an Indigenous child performing an acknowledgment of country at a sentencing hearing to radio station 2GB. Continue reading..."
+    },
+    {
+     "title": "At least 12 people killed in Russian overnight attacks on Ukraine – Europe live",
+     "link": "https://www.theguardian.com/world/live/2026/sep/01/ukraine-russia-strikes-attacks-odesa-zelenskyy-putin-eu-defence-europe-latest-news-updates",
+     "publishedAt": "2026-09-01T10:39:31.000Z",
+     "text": "Zelenskyy says dozens more injured as strikes leave thousands without electricity in Odesa region Over in Brussels, the European Commission is just starting its first midday briefing of the autumn. It opens with an announcement that Commission president Ursula von der Leyen will receive Nato’s Mark Rutte tomorrow. This comes amid growing scrutiny of Russia’s activities on the eastern flank. Continue reading..."
+    },
+    {
+     "title": "London Stock Exchange to lose three more firms after takeover offers",
+     "link": "https://www.theguardian.com/business/2026/sep/01/london-stock-exchange-to-lose-three-more-firms-after-takeover-offers",
+     "publishedAt": "2026-09-01T10:08:02.000Z",
+     "text": "Latest purchases take value of deals to leave capital’s stock market this year past $100bn Three more London-listed companies are set to be taken over as the value of deals removing firms from the capital’s under-pressure stock market passes $100bn (£74bn) so far this year. On Tuesday, Bodycote, the FTSE 250 industrials group that has been listed on the London Stock Exchange since 1972, agreed a £1.84bn takeover by the US private equity group Veritas. Continue reading..."
+    },
+    {
+     "title": "Russia kills at least 12 on sixth night of drone attacks on Kyiv",
+     "link": "https://www.theguardian.com/world/2026/sep/01/russia-kills-sixth-night-drone-attacks-ukraine-kyiv",
+     "publishedAt": "2026-09-01T09:59:40.000Z",
+     "text": "Zelenskyy says Moscow is capitalising on shortage of US-made Patriot interceptors to lower morale in capital Europe live – latest updates At least 12 people have been killed in and around Kyiv overnight as Ukraine’s capital endured a sixth consecutive night of Russian drone and missile attacks aimed at shattering infrastructure and lowering the morale of the city. Eight of the dead were reported killed in Kyiv, including seven at a railway depot on the city’s left bank, and four more in the surrounding region, after hours of air alerts culminating in a wave of strikes at about 2.30am. Continue reading..."
+    },
+    {
+     "title": "Madrid residents brace for noise and disruption from new F1 circuit",
+     "link": "https://www.theguardian.com/world/2026/sep/01/madrid-f1-circuit-noise-levels-madring",
+     "publishedAt": "2026-09-01T04:00:46.000Z",
+     "text": "City council emphasises economic case for Madring amid local outrage over disruption and environmental impact Opponents of Madrid’s newly constructed Formula One circuit have accused the regional authorities of putting profit before people’s wellbeing after tests for the inaugural Spanish Grand Prix at the track later this month yielded noise levels that were many times the legal decibel limit. The regional government of Madrid and the city council are hoping that the 5.4km-long (3.3 miles) Madring circuit – which has been built in the north-east of the Spanish capital at a cost of €83m (£71m) – will attract visitors, boost the local economy and put the city firmly on the motor racing map. The Madring bills itself as “a perfectly connected circuit: just 20 minutes from the city centre”. Continue reading..."
+    },
+    {
+     "title": "Iceland’s close ties with EU mean no vote is not a Brexit-style rejection",
+     "link": "https://www.theguardian.com/world/2026/sep/01/iceland-ties-eu-no-vote-not-brexit-style-rejection",
+     "publishedAt": "2026-09-01T04:00:43.000Z",
+     "text": "A yes to membership would have given Brussels a boost but Icelanders have not voted to isolate themselves Iceland’s 52.8% to 47.2% vote against reopening EU accession talks is, undeniably, a blow for Brussels. But claiming it as a Brexit-style victory for “national sovereignty” or evidence of broad rejection of the EU misrepresents the reality of the island’s relationship with the bloc. For the EU, Iceland was a dream candidate: small, stable, prosperous and strategically located in an increasingly contested Arctic. Eager as it is to wield more geopolitical clout and revive flagging momentum around enlargement, a vote in favour would have given Brussels a very welcome boost. Continue reading..."
+    },
+    {
+     "title": "Trump says US will ‘hit Iran hard’ as hostilities resume – as it happened",
+     "link": "https://www.theguardian.com/world/live/2026/aug/31/us-iran-israel-hormuz-oil-donald-trump-larak-kharg-island-uae-jordan-latest-news-updates",
+     "publishedAt": "2026-08-31T17:17:13.000Z",
+     "text": "Iran responded to an assault on its Larak Island by targeting US bases in Jordan Trump threatens further action as US and Iran exchange fire in new flare-up Coinciding with this week’s G20 meeting , the EU has issued a statement saying it will work with the US and other allied countries to maintain economic pressure against Iran. “The ‌EU welcomes efforts at ensuring that Iran ceases its destabilising activities and engages in peace negotiations with good ‌faith, also through additional economic pressure, including through ​the US-led Operation Economic Outcast,” it said in reference to the pressure strategy the White House describes as “an unprecedented campaign to sever every remaining economic lifeline sustaining” the Islamic republic. Continue reading..."
+    },
+    {
+     "title": "Trump threatens further action as US and Iran exchange fire in new flare-up",
+     "link": "https://www.theguardian.com/world/2026/aug/31/trump-threatens-further-action-us-iran-exchange-fire",
+     "publishedAt": "2026-08-31T17:13:55.000Z",
+     "text": "Washington says it acted after observing Iran was planning to deploy fresh mines in strait of Hormuz The US and Iran have exchanged fire for the first time in a month, with missiles and drones fired at Iranian rocket launchers on an island in the strait of Hormuz, and Iran targeting US military bases in Jordan and the United Arab Emirates in response. The US president, Donald Trump, on Monday threatened further action. The US is trying to prise open Tehran’s grip on shipping going through the strait, which before the war accounted for a fifth of the world’s seaborne energy supply. Washington claimed that Iranian control over the waterway had been loosened by repeated US attacks on Iranian missile launchers and radars. Continue reading..."
+    },
+    {
+     "title": "Iran’s economy in crisis as US launches new sanctions campaign",
+     "link": "https://www.theguardian.com/world/2026/aug/31/iran-economy-crisis-usa-launches-sanctions-inflation-trump",
+     "publishedAt": "2026-08-31T13:00:26.000Z",
+     "text": "Trump’s Operation Economic Outcast is expected to push many Iranians into deeper poverty as food inflation soars For many Iranians, the new US sanctions campaign, called Operation Economic Outcast, seems superfluous given the grim economic situation in their country. Iranians are facing runaway food inflation, closed petrol stations and a seemingly never-ending depreciation of the nation’s currency caused by a lack of foreign exchange reserves. Continue reading..."
+    },
+    {
+     "title": "First US military attacks on Iran in a month prompt retaliation",
+     "link": "https://www.theguardian.com/world/2026/aug/30/us-strikes-iranian-launchers-on-larak-island-amid-strait-of-hormuz-tensions",
+     "publishedAt": "2026-08-31T09:37:19.000Z",
+     "text": "US attacks Iranian rocket launchers on island in strait of Hormuz and Tehran targets US bases in Jordan and UAE The US has reverted to military attacks on Iran for the first time in a month, firing missiles and drones at Iranian rocket launchers on an island in the strait of Hormuz, prompting the Iranian military to attack US military bases in Jordan and the United Arab Emirates. US Central Command said it acted late on Sunday after it detected the Iranians planning to fire fresh mines into the strait. Last week Donald Trump claimed the US navy had cleared the strait of mines for the first time since the conflict started on 28 February, a claim the Iranians rejected as lies. Continue reading..."
+    },
+    {
+     "title": "Palestinian woman and NBC News team reportedly attacked in West Bank",
+     "link": "https://www.theguardian.com/world/2026/aug/29/nbc-news-team-attacked-west-bank",
+     "publishedAt": "2026-08-29T21:55:08.000Z",
+     "text": "Matt Bradley and crew assaulted while interviewing woman who said settlers had driven family out of home A Palestinian woman and an NBC News team are reported to have been attacked and injured by masked Israeli settlers in the Israeli-occupied West Bank on Saturday, amid worsening confrontations in the area. Benjamin Netanyahu said he condemned the violence committed “by a handful of rioters”. Continue reading..."
+    },
+    {
+     "title": "Nepal-Tibet flood deaths pass 1,000 as police ask relatives for DNA to identify victims",
+     "link": "https://www.theguardian.com/world/2026/sep/01/nepal-tibet-flood-deaths-police-relatives-dna-identification",
+     "publishedAt": "2026-09-01T10:04:26.000Z",
+     "text": "Relatives of missing tourists asked for blood samples and photos, as efforts continue to rescue trapped hydropower workers Nepal-Tibet floods – latest updates Visual guide: How the Nepal-Tibet flash flood unfolded Nepali rescuers have built temporary bridges to reach remote areas and dug through the ruins of hydropower projects in the Himalayas to rescue hundreds of trapped workers, as the death toll passed 1,000 nearly ⁠a week after devastating ​floods left a trail of destruction across the country’s towns and valleys. About 600 people remain stuck in several devastated hydropower stations that have become the focus of rescue efforts. The prime ⁠minister, Balendra Shah, said more than 11,000 people had been rescued across the affected region, and power and communication lines had been restored in some areas. Continue reading..."
+    },
+    {
+     "title": "‘The mountains are changing’: What the floods tell us about the future of India’s Himalayas",
+     "link": "https://www.theguardian.com/world/2026/aug/31/this-is-india-what-the-nepal-tibet-floods-tell-us-about-the-future-of-indias-himalayas",
+     "publishedAt": "2026-09-01T06:30:46.000Z",
+     "text": "As families await news of missing loved ones, the disaster is a stark reminder of how the climate crisis is creating a fast-growing threat. Plus, the town considered India’s ‘Jurassic Park’ • Don’t get This is India delivered to your inbox? Sign up here It has been hard not to despair while watching the ruinous floods swallow parts of Nepal , and harder, still knowing that the agony compounds each passing day for dozens of Indian families whose members remain unaccounted for. Social media is awash with desperate pleas, photos and details of the young and old, men and women, from Mumbai to Kolkata, posted by families searching for traces of life. The disaster unfolded when a melting glacier slammed into the valley below, unleashing a deadly cascade of rock and ice down the Bhote Kashi River, which flows from Tibet into Nepal. Continue reading..."
+    },
+    {
+     "title": "Bhutan hosts first ‘conscious food summit’ amid threats to global supplies",
+     "link": "https://www.theguardian.com/environment/2026/aug/31/bhutan-first-conscious-food-summit-climate",
+     "publishedAt": "2026-08-31T08:38:18.000Z",
+     "text": "Organisers say people must revive spiritual relationship with food amid double threat of climate crisis and conflict Mending the broken food system under the threat of climate-driven weather extremes will require more than economic fixes and intensive agriculture, according to the organisers of a pioneering summit this week, who say the world must revive its spiritual relationship with food. Delegates from more than 60 countries and the UN will gather for the next five days in Paro in the tiny Himalayan nation of Bhutan for the world’s first “conscious food summit”, which will bring together governments and farmers, mindfulness experts and yoga therapists. Continue reading..."
+    },
+    {
+     "title": "Monday briefing: Nepal and Tibet’s floods are a warning for the future",
+     "link": "https://www.theguardian.com/world/2026/aug/30/monday-briefing-nepal-and-tibets-floods-are-a-warning-for-the-future",
+     "publishedAt": "2026-08-31T05:44:13.000Z",
+     "text": "In today’s newsletter: As rescuers search for survivors after catastrophic floods, the disaster offers a stark warning about the climate risks facing the region, and the world Good morning. Over the weekend, rescue workers in Nepal and Tibet raced to find people who are still trapped in villages affected by catastrophic flash floods. As of this morning, the death toll stands at 903, and more than 4,000 people are missing. For those of you reading this in a place where life continues as usual, the scale of devastation is hard to fathom. In a matter of minutes, a torrent of mud and debris engulfed entire villages, snapped bridges and swept away people’s homes and families. Some survivors are marooned on top of buildings that rescue workers can’t reach. Others are trapped in tunnels beneath the ground. Many have no idea if their loved ones are still alive. UK politics | PC Andrew Harper’s killers will remain in prison after Andy Burnham announced changes to the early release scheme that will see anyone convicted of unlawful killing, including all forms of manslaughter, excluded from the scheme. Milo Yiannopoulos | Far-right British media provocateur Milo Yiannopoulos has been deported from the US back to the UK by Immigration and Customs Enforcement (ICE) in connection with what the agency said was expired authorisation to be in the country. US-Iran | Iran has launched retaliatory strikes on airbases in Jordan after the United States attacked Iranian rocket launchers on an island in the strait of Hormuz, the first such strikes in a month. Iceland | In a blow to Brussels, Iceland has held a referendum that has narrowly ⁠rejected ⁠the government’s proposal ​to hold ⁠accession talks with ⁠the ​EU. Nepal-Tibet disaster | A headteacher in Nepal evacuated 900 children from a school moments before a deadly wall of water struck their town amid the devastating flash floods that have killed almost 800 people and left thousands missing. Tuesday | Justice secretary Alex Norris is due to present the government’s revised plans for the prisoner early release scheme, which includes a headroom review aimed at freeing up more space in the system. Thursday | In the first UK visit by an EU leader of Andy Burnham’s tenure, the prime minister is will host talks with French president Emmanuel Macron. Saturday | Officials from Jamaica will visit the UK to lodge a petition with King Charles to seek legal guidance from the privy council on the country’s request for reparations over Britain’s involvement in the slave trade, on the anniversary of the 1781 Zong slave ship departure from West Africa. Continue reading..."
+    },
+    {
+     "title": "Nepal-Tibet deaths from flash flooding rise amid race to free workers in tunnel",
+     "link": "https://www.theguardian.com/world/2026/aug/30/nepal-tibet-floods-china-search-rescue-operations-looking-for-survivors",
+     "publishedAt": "2026-08-30T18:34:21.000Z",
+     "text": "Total of 804 confirmed dead and more than 3,000 missing amid threat of fresh inundation ‘Their whole village has disappeared’: frantic hunt for survivors in Kathmandu hospital Rescuers in Nepal and Tibet have battled through leg-sucking mud amid the threat of fresh flooding to search for thousands of people still missing after a deadly wall of water swept through the Himalayan border zone, engulfing entire villages. The latest updates on Sunday put the number of missing at 3,048, including hundreds of foreigners. There was a total of 804 confirmed deaths across Nepal and Tibet, and reports of some bodies swept downstream possibly as far as India. Continue reading..."
+    },
+    {
+     "title": "Man, 23, appears in court charged with murder after Teesside house fire",
+     "link": "https://www.theguardian.com/uk-news/2026/sep/01/man-23-charged-fatal-teesside-house-fire",
+     "publishedAt": "2026-09-01T10:29:39.000Z",
+     "text": "Seven-year-old girl and aunt, 34, died and four others were injured in blaze near Middlesbrough last week A 23-year-old man has appeared in court charged with murdering a seven-year-old girl and her aunt who died in a house fire. Natalie McDonald, 34, and Valentina Foster died and four other people were injured in the blaze in Grangetown, near Middlesbrough, in the early hours of 26 August. Continue reading..."
+    },
+    {
+     "title": "Burnham chairs cabinet meeting before first statement to MPs as prime minister – UK politics live",
+     "link": "https://www.theguardian.com/politics/live/2026/sep/01/andy-burnham-statement-commons-prison-release-farage-healey-defence-latest-news-updates",
+     "publishedAt": "2026-09-01T10:18:30.000Z",
+     "text": "PM will tell Commons he wants to unlock ‘positivity’ after a summer of policy announcements and improved poll ratings Andy Burnham has vowed to “stamp out antisemitism for good” in a tribute to the victims of the Manchester synagogue terror attack. In a post on social media , he said: We send our love and support to the Jewish community in Manchester and beyond who last night gathered to remember Melvin Cravitz and Adrian Daulby, who were killed defending their synagogue last year. My thoughts are with their families and all those who have been affected by the attack. I know for many Jewish people, the sorrow and fear from that day has not lifted and I know we must do more to protect communities across the country. Britain is poorer than we often think. We won’t get richer based on higher public spending alone, and we can’t tax billionaires who don’t live here. We shouldn’t rely on public spending as a route to some romantic version of making Britain great again as we look in the rearview mirror for a great history that is no longer available to us. We must face the future, and I know my colleagues are up to the challenge. Crucially, we must create the right conditions for a dynamic, thriving market. This includes getting ahead of what artificial intelligence will mean for our services-dominated economy. Politically, we shouldn’t see conflict between growth and fairness, or business and workers, or the market and the state. These are false choices. Continue reading..."
+    },
+    {
+     "title": "UK house prices rise for first time since April, says Nationwide",
+     "link": "https://www.theguardian.com/business/2026/sep/01/uk-house-prices-rise-for-first-time-since-april-says-nationwide",
+     "publishedAt": "2026-09-01T08:32:48.000Z",
+     "text": "Average price of home rose 0.2% month on month in August to £275,465 as market awaits interest rate vote Houses near top state secondary schools ‘cost £40,000 more’ UK house prices increased for the first time in four months in August, according to a leading index, as buyers and sellers remained in a “holding pattern” before an expected increase in interest rates later this year. The average price of a British home rose 0.2% month on month in August to £275,465, the first increase since April, according to Nationwide. Analysts had forecast a 0.1% rise. Continue reading..."
+    },
+    {
+     "title": "Anger as BBC withdraws jobs promise for apprentices amid sweeping cuts",
+     "link": "https://www.theguardian.com/media/2026/sep/01/bbc-jobs-promise-apprentices-cuts",
+     "publishedAt": "2026-09-01T08:14:30.000Z",
+     "text": "Exclusive: Some staff call decision a betrayal of young apprentices who are often selected to increase diversity The BBC is facing internal anger after a group of apprentices were told they could no longer expect jobs they had been promised, as a result of the corporation’s sweeping cuts. In a sign of the pressure the BBC is under to find savings , apprentices working with BBC News were told that “exceptional circumstances” meant the broadcaster could no longer stand by its pledge to find them permanent positions. Continue reading..."
+    },
+    {
+     "title": "Shaun the Sheep hailed on latest list of storm names",
+     "link": "https://www.theguardian.com/uk-news/2026/sep/01/shaun-the-sheep-hailed-on-latest-list-of-storm-names",
+     "publishedAt": "2026-09-01T08:10:12.000Z",
+     "text": "Meteorologists release list of monikers for potential storms this season after 40,000 suggestions from public From a five-year-old weather enthusiast to a beloved animated sheep, the inspiration for the list of storm names for this autumn and winter is wide and varied. Austen, Boelo and Chloe will be the first named storms of this winter, meteorologists have revealed, after more than 40,000 suggestions were submitted by the public. Austen Ireland Boelo (Boo-loh) Netherlands Chloe UK Dano (Dah-noh) Netherlands Evelyn Ireland Finn UK Gwendolyn Netherlands Heather Ireland Ivy UK Jade Netherlands Kilian Ireland Laoise (Lee-sha) Ireland Miriam Ireland Nicola UK Olaf Netherlands Phelim Ireland Ruban UK Shaun UK Theo UK Vesna (Vehs-nuh) Netherlands Wende (Vhen-duh) Netherlands Continue reading..."
+    },
+    {
+     "title": "House to vote on stopgap funding bill as lawmakers scramble to avoid government shutdown – US politics live",
+     "link": "https://www.theguardian.com/us-news/live/2026/sep/01/house-vote-stopgap-funding-bill-us-federal-government-shutdown-mike-johnson-trump-ballroom-politics-latest-news-updates",
+     "publishedAt": "2026-09-01T10:27:01.000Z",
+     "text": "Speaker Mike Johnson to launch a floor vote designed to prevent any federal shutdown before the November midterms Thousands of American service members are about to descend on eastern Thailand, as the USS Abraham Lincoln makes a port call near the city of Pattaya. The aircraft carrier sailed past Singapore over the weekend on its way back to the US after a lengthy deployment in the Middle East as part of the US war against Iran. Continue reading..."
+    },
+    {
+     "title": "First Thing: Duane Keith Davis found guilty of 1996 murder of Tupac Shakur",
+     "link": "https://www.theguardian.com/us-news/2026/sep/01/first-thing-duane-keith-davis-guilty-tupac-shakur-murder",
+     "publishedAt": "2026-09-01T10:15:04.000Z",
+     "text": "Jury took about three hours to reach verdict in case that relied heavily on confessions from the defendant. Plus, the woman who lived with and loved Freddie Mercury as her fiance Good morning. A Las Vegas jury has found the former South Side Compton Crips gang leader Duane Keith Davis guilty of the murder of Tupac Shakur , bringing the case to a close nearly 30 years after the rapper was gunned down. The jury took about three hours to reach a guilty verdict in a case that relied heavily on multiple confessions from Davis himself. The 63-year-old, who was accused of instigating the deadly shooting but not pulling the trigger himself, had spent years telling investigators and interviewers alike of his direct involvement before he was arrested in 2023. Who was Tupac Shakur? Shakur was born in 1971 in East Harlem, New York, and rose to fame in the early 90s with lyrics that doubled as a sharp commentary on social injustice, including systemic racism and police brutality. He was 25 when he died and is regarded among the greatest rappers to ever live, and continues to be celebrated around the world years after his life was cut short. How have his family reacted to the trial? “We’ve been waiting 30 years to grieve properly,” Zayd Akinyela, Shakur’s cousin, told reporters outside the courtroom when the trial was under way. “A lot of people don’t get to grieve until they understand what happened to their loved one and how it happened.” Why have authorities been so heavily criticised over the case? Las Vegas police faced criticism that they had bungled the investigation and failed to pursue crucial leads, including from a member of Shakur’s entourage who claimed he could identify the shooters. That witness died weeks later in a separate shooting. Continue reading..."
+    },
+    {
+     "title": "House Republicans ramp up labor union investigations ahead of midterms",
+     "link": "https://www.theguardian.com/us-news/2026/sep/01/house-republicans-unions-investigation",
+     "publishedAt": "2026-09-01T10:00:03.000Z",
+     "text": "Inquiry come after conservative thinktanks claim unions are using member dues to support Democratic causes House Republicans are investigating several US labor unions based on claims from far-right nonprofits alleging union dues are being used for illegal political funding. Republicans on the House’s education and workforce committee opened the investigation this summer after multiple reports from the conservative thinktanks targeted unions and their spending, claiming that unions are using member dues to support Democratic causes. Continue reading..."
+    },
+    {
+     "title": "Can 80-year-old Democrat Ed Markey clinch another US Senate term?",
+     "link": "https://www.theguardian.com/us-news/2026/sep/01/ed-markey-massachusetts-senate-democrats",
+     "publishedAt": "2026-09-01T10:00:02.000Z",
+     "text": "Age on the agenda in Massachusetts but octogenarian leftwinger leads younger rival Seth Moulton in primary poll Democrats have spent the summer ousting long-serving incumbents in primaries across the country. On Tuesday, Massachusetts voters will decide whether that generational revolt extends to the 80-year-old Ed Markey, whose younger Democratic rival has argued that the incumbent is simply too old to serve another term. But the Senate primary in this heavily Democratic state flips a central dynamic of previous contests, where youthful progressive insurgents have targeted – and in several cases, toppled – older incumbents they derided as avatars of an outmoded cautious establishment. Continue reading..."
+    },
+    {
+     "title": "Press freedom advocates alarmed by $300,000 defamation verdict against Louisiana newspaper",
+     "link": "https://www.theguardian.com/media/2026/sep/01/louisiana-newspaper-defamation-verdict-press-freedom",
+     "publishedAt": "2026-09-01T10:00:02.000Z",
+     "text": "Experts say ruling could undermine the ‘actual malice’ standard and make publishers more wary of critical reporting A $300,000 jury verdict won recently by a Louisiana supreme court justice who sued the Advocate , the state’s largest newspaper, for libel over an editorial has caused concern among some US press freedom advocates. One said the decision demonstrated a misunderstanding of a key legal principle governing such cases. And another worries the verdict could have a chilling effect on the media industry’s efforts to report on powerful people and institutions. Continue reading..."
+    }
+   ]
+  },
+  "npr-world.xml": {
+   "channelTitle": "NPR Topics: World",
+   "lastBuildDate": "Sun, 30 Aug 2026 11:23:58 -0400",
+   "items": [
+    {
+     "title": "Canada claps back at Trump's efforts to rename Lake Ontario as 'Lake America'",
+     "link": "https://www.npr.org/2026/08/30/nx-s1-5949254/lake-ontario-america-doug-ford-trump-sign-google",
+     "publishedAt": "2026-08-30T14:36:44.000Z",
+     "text": "Ontario Premier Doug Ford has unveiled a giant billboard reading: \"Lake Ontario — Now and Always.\" But tech giant Google has said it is renaming the lake for U.S. users, as President Trump demanded. (Image credit: Keito Newman/The Canadian Press)"
+    },
+    {
+     "title": "The Trump administration claims America will soon get a majority of its oil from Venezuela with new deal",
+     "link": "https://www.npr.org/2026/08/30/nx-s1-5948708/the-trump-administration-claims-america-will-soon-get-a-majority-of-its-oil-from-venezuela-with-new-deal",
+     "publishedAt": "2026-08-30T12:02:27.000Z",
+     "text": "There are many reasons to be skeptical of the Trump administration's announcement that the U.S. will develop Venezuelan oil."
+    },
+    {
+     "title": "From Appalachia to Africa: Why Dolly Parton was beloved across the continent",
+     "link": "https://www.npr.org/2026/08/30/nx-s1-5946399/africa-dolly-parton-fans",
+     "publishedAt": "2026-08-30T10:00:00.000Z",
+     "text": "Dolly Parton's songs traveled far beyond Nashville. Across Africa, musicians embraced her stories of hardship, heartbreak and humble beginnings — and made them their own. (Image credit: Luis Tato)"
+    }
+   ]
+  },
+  "wmuk-npr-news.xml": {
+   "channelTitle": "WMUK NPR News",
+   "lastBuildDate": null,
+   "items": [
+    {
+     "title": "Canada claps back at Trump's efforts to rename Lake Ontario as 'Lake America'",
+     "link": "https://www.wmuk.org/npr-news/2026-08-30/canada-claps-back-at-trumps-efforts-to-rename-lake-ontario-as-lake-america?utm_source=rss",
+     "publishedAt": "2026-08-30T19:00:00.000Z",
+     "text": "Broadcast excerpt the station's feed supplied."
+    }
+   ]
+  }
+ },
+ "inline": {
+  "rdf": {
+   "xml": "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" />",
+   "base": null,
+   "result": {
+    "error": "Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element"
+   }
+  },
+  "not_xml": {
+   "xml": "this is not a feed",
+   "base": null,
+   "result": {
+    "error": "Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element"
+   }
+  },
+  "empty": {
+   "xml": "",
+   "base": null,
+   "result": {
+    "error": "Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element"
+   }
+  },
+  "atom_prefixed": {
+   "xml": "<?xml version=\"1.0\"?>\n      <a:feed xmlns:a=\"http://www.w3.org/2005/Atom\" xml:base=\"https://news.example/\">\n        <a:title>Example News</a:title>\n        <a:updated>2026-10-18T12:00:00Z</a:updated>\n        <a:entry xml:base=\"stories/\">\n          <a:title>Atom story</a:title>\n          <a:link rel=\"self\" href=\"feed.xml\" />\n          <a:link rel=\"alternate\" type=\"application/atom+xml\" href=\"entry.xml\" />\n          <a:link href=\"item-1\" />\n          <a:published>2026-10-17T12:00:00Z</a:published>\n          <a:updated>2026-10-18T12:00:00Z</a:updated>\n          <a:content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">Before <b>bold</b> after.</div></a:content>\n        </a:entry>\n        <a:entry>\n          <a:title>HTML story</a:title>\n          <a:link href=\"html\" />\n          <a:updated>2026-10-18T13:00:00Z</a:updated>\n          <a:content type=\"html\"><![CDATA[<p>First &amp; useful.</p><script>discard this</script>]]></a:content>\n        </a:entry>\n        <a:entry>\n          <a:title>Summary story</a:title>\n          <a:link href=\"summary\" />\n          <a:updated>2026-10-18T14:00:00Z</a:updated>\n          <a:summary type=\"html\">&lt;p&gt;Summary text.&lt;/p&gt;</a:summary>\n        </a:entry>\n      </a:feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Example News",
+    "lastBuildDate": "2026-10-18T12:00:00Z",
+    "items": [
+     {
+      "title": "Atom story",
+      "link": "https://news.example/stories/item-1",
+      "publishedAt": "2026-10-17T12:00:00.000Z",
+      "text": "Before bold after."
+     },
+     {
+      "title": "HTML story",
+      "link": "https://news.example/html",
+      "publishedAt": "2026-10-18T13:00:00.000Z",
+      "text": "First & useful."
+     },
+     {
+      "title": "Summary story",
+      "link": "https://news.example/summary",
+      "publishedAt": "2026-10-18T14:00:00.000Z",
+      "text": "Summary text."
+     }
+    ]
+   }
+  },
+  "atom_text_html": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry>\n      <title>Typed</title><content type=\"text/html\">&lt;p&gt;Hello &amp;amp; world&lt;/p&gt;</content>\n    </entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Typed",
+      "link": null,
+      "publishedAt": null,
+      "text": "Hello & world"
+     }
+    ]
+   }
+  },
+  "atom_xhtml_script": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title>X</title><link href=\"http://e.example/x\"/><updated>2026-01-02T03:04:05Z</updated>\n      <content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">Keep <script>drop()</script> this <style>p{}</style>text</div></content></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "X",
+      "link": "http://e.example/x",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": "Keep this text"
+     }
+    ]
+   }
+  },
+  "atom_base_chain": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:base=\"https://base.example/root/\"><title>Feed</title><entry xml:base=\"sub/\"><title>T</title><link xml:base=\"deep/\" href=\"page\"/><updated>2026-01-02T03:04:05Z</updated><summary>S</summary></entry>\n       <entry><title>U</title><link href=\"//other.example/x\"/><updated>2026-01-02T03:04:05Z</updated><summary>S</summary></entry>\n       <entry><title>V</title><link href=\"https://abs.example/v\"/><updated>2026-01-02T03:04:05Z</updated></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": "https://base.example/root/sub/deep/page",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": "S"
+     },
+     {
+      "title": "U",
+      "link": "https://other.example/x",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": "S"
+     },
+     {
+      "title": "V",
+      "link": "https://abs.example/v",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_base_arg": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title>T</title><link href=\"rel/path\"/><updated>2026-01-02T03:04:05Z</updated></entry></feed>",
+   "base": "https://feeds.example/dir/feed.xml",
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": "https://feeds.example/dir/rel/path",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_link_choice": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title>T</title>\n      <link rel=\"enclosure\" href=\"https://e.example/a.mp3\"/>\n      <link rel=\"alternate\" type=\"text/plain\" href=\"https://e.example/plain\"/>\n      <link rel=\"alternate\" type=\"text/html; charset=utf-8\" href=\"https://e.example/html\"/>\n      <link rel=\"alternate\" type=\"application/xhtml+xml\" href=\"https://e.example/xhtml\"/>\n      <updated>2026-01-02T03:04:05Z</updated></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": "https://e.example/html",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_dates": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title>P</title><link href=\"http://e.example/p\"/><published>garbage</published><updated>2026-01-02T03:04:05Z</updated></entry>\n       <entry><title>Q</title><link href=\"http://e.example/q\"/><published>2026-02-02T00:00:00+05:30</published></entry>\n       <entry><title>R</title><link href=\"http://e.example/r\"/></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "P",
+      "link": "http://e.example/p",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     },
+     {
+      "title": "Q",
+      "link": "http://e.example/q",
+      "publishedAt": "2026-02-01T18:30:00.000Z",
+      "text": null
+     },
+     {
+      "title": "R",
+      "link": "http://e.example/r",
+      "publishedAt": null,
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_media_content": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\"><entry><title>M</title>\n      <media:content url=\"http://e.example/m.jpg\"/><link href=\"http://e.example/m\"/><updated>2026-01-02T03:04:05Z</updated>\n      <content>Real body</content></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "M",
+      "link": "http://e.example/m",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_undeclared_prefix": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title>U</title><link href=\"http://e.example/u\"/><dc:creator>Z</dc:creator><updated>2026-01-02T03:04:05Z</updated></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "U",
+      "link": "http://e.example/u",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_empty_parts": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title></title><link href=\"\"/><updated>2026-01-02T03:04:05Z</updated><content></content><summary>  </summary></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": null,
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_title_markup": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Feed</title><entry><title type=\"html\">A &amp;amp; B</title><link href=\"http://e.example/t\"/><updated>2026-01-02T03:04:05Z</updated></entry></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Feed",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "A & B",
+      "link": "http://e.example/t",
+      "publishedAt": "2026-01-02T03:04:05.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "atom_feed_title_xhtml": {
+   "xml": "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\">Big <b>News</b></div></title><updated>2026-01-01T00:00:00Z</updated></feed>",
+   "base": null,
+   "result": {
+    "channelTitle": "Big News",
+    "lastBuildDate": "2026-01-01T00:00:00Z",
+    "items": []
+   }
+  },
+  "rss_basic": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><lastBuildDate>Sun, 30 Aug 2026 11:23:58 -0400</lastBuildDate><item><title>One</title><link>https://e.example/1</link><pubDate>Sun, 30 Aug 2026 11:23:58 -0400</pubDate><description>Desc one</description></item>\n       <item><title>Two</title><guid>https://e.example/2</guid><dc:date xmlns:dc=\"http://purl.org/dc/elements/1.1/\">2026-08-30T10:00:00Z</dc:date><description>Desc two</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": "Sun, 30 Aug 2026 11:23:58 -0400",
+    "items": [
+     {
+      "title": "One",
+      "link": "https://e.example/1",
+      "publishedAt": "2026-08-30T15:23:58.000Z",
+      "text": "Desc one"
+     },
+     {
+      "title": "Two",
+      "link": "https://e.example/2",
+      "publishedAt": "2026-08-30T10:00:00.000Z",
+      "text": "Desc two"
+     }
+    ]
+   }
+  },
+  "rss_repeated_tags": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>A</title><title>B</title><link>https://e.example/a</link><link>https://e.example/b</link><guid>https://e.example/g</guid><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>x</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": "https://e.example/g",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "x"
+     }
+    ]
+   }
+  },
+  "rss_empty_and_missing": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title></title><link></link><guid>https://e.example/g</guid><pubDate>   </pubDate><description></description></item>\n              <item><link>https://e.example/n</link></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": "https://e.example/g",
+      "publishedAt": null,
+      "text": null
+     },
+     {
+      "title": "",
+      "link": "https://e.example/n",
+      "publishedAt": null,
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_encoded_wins": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>T</title><link>https://e.example/e</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate>\n      <description>short</description><content:encoded xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><![CDATA[<p>Long <b>body</b> &amp; more&nbsp;text &#8217;quoted&#8217; &#x2013; dash.</p><script>alert(1)</script><style>p{}</style><img src=\"x.gif\"/>]]></content:encoded></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": "https://e.example/e",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "Long body & more text ’quoted’ – dash."
+     }
+    ]
+   }
+  },
+  "rss_entities": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>Tom &amp; Jerry&#8217;s &lt;b&gt; &quot;q&quot; &apos;a&apos; &nbsp;sp &copy; &euro; &pound; &yen; &cent; &reg; &inr; &#x263A; &#128512;</title>\n      <link>https://e.example/ent</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>&lt;p&gt;Hi &amp;amp; bye &amp;lt;tag&amp;gt;&lt;/p&gt;</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Tom & Jerry’s <b> \"q\" 'a'  sp © € £ ¥ ¢ ® ₹ ☺ 😀",
+      "link": "https://e.example/ent",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "Hi & bye <tag>"
+     }
+    ]
+   }
+  },
+  "rss_entities_unknown": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>Unknown &hellip; entity &madeup; here</title><link>https://e.example/unk</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>d</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Unknown &hellip; entity &madeup; here",
+      "link": "https://e.example/unk",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "d"
+     }
+    ]
+   }
+  },
+  "rss_cdata_mixed": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>A <![CDATA[B & C]]> D</title><link>https://e.example/cd</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description><![CDATA[ padded ]]></description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "AB & CD",
+      "link": "https://e.example/cd",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "padded"
+     }
+    ]
+   }
+  },
+  "rss_nested_child_in_title": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title><b>Bold</b> title</title><link>https://e.example/nc</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>d</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": "https://e.example/nc",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "d"
+     }
+    ]
+   }
+  },
+  "rss_attributes_ignored": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title type=\"plain\">Attr title</title><link rel=\"x\">https://e.example/at</link><guid isPermaLink=\"false\">ignored-if-link</guid><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description lang=\"en\">d</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Attr title",
+      "link": "https://e.example/at",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "d"
+     }
+    ]
+   }
+  },
+  "rss_single_item_and_none": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": []
+   }
+  },
+  "rss_numeric_text": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>12345</title><link>https://e.example/num</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>0042</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "12345",
+      "link": "https://e.example/num",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "0042"
+     }
+    ]
+   }
+  },
+  "rss_html_whitespace": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>  Spaced   out\n        title  </title><link>https://e.example/ws</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description><![CDATA[<p>one</p>  <p>two</p>\n\n<p>three four</p>]]></description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Spaced   out\n        title",
+      "link": "https://e.example/ws",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "one two three four"
+     }
+    ]
+   }
+  },
+  "rss_surrogate_and_range_entities": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>S &#55357; &#xD800; &#1114112; &#9999999; &#x10FFFF; &#0; end</title><link>https://e.example/sur</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>d</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "S \ud83d \ud800 &#1114112; &#9999999; 􏿿 \u0000 end",
+      "link": "https://e.example/sur",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "d"
+     }
+    ]
+   }
+  },
+  "rss_double_decode_numeric_amp": {
+   "xml": "<rss version=\"2.0\"><channel><title>Chan</title><item><title>A &#38;amp; B &amp;amp; C &#38;lt; D</title><link>https://e.example/dd</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description>d</description></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "Chan",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "A & B &amp; C &lt; D",
+      "link": "https://e.example/dd",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": "d"
+     }
+    ]
+   }
+  },
+  "rss_doctype_and_comment_and_pi": {
+   "xml": "<?xml version=\"1.0\"?><!DOCTYPE rss [<!ENTITY x \"expanded\">]><!-- c --><rss version=\"2.0\"><channel><title>T &x;</title><?pi data?><item><!-- inner --><title>Tt</title><link>https://e.example/dt</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "T expanded",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Tt",
+      "link": "https://e.example/dt",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_crlf_and_tabs": {
+   "xml": "<rss><channel><title>T</title>\r\n<item>\r\n<title>Line\r\nbreak\ttab</title>\r<link>https://e.example/crlf</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "T",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Line\nbreak\ttab",
+      "link": "https://e.example/crlf",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_self_closing_variants": {
+   "xml": "<rss><channel><title>T</title><item><title>Sc</title><link>https://e.example/sc</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate><description/><guid/><enclosure url=\"x\" /><br/></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "T",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "Sc",
+      "link": "https://e.example/sc",
+      "publishedAt": "2026-08-30T11:23:58.000Z",
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_unclosed_and_stray_close": {
+   "xml": "<rss><channel><title>T</title><item><title>Unclosed<link>https://e.example/uc</link><pubDate>Sun, 30 Aug 2026 11:23:58 GMT</pubDate></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "T",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": null,
+      "publishedAt": null,
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_two_channels": {
+   "xml": "<rss><channel><title>A</title><item><title>X</title><link>https://e.example/x</link></item></channel><channel><title>B</title></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": []
+   }
+  },
+  "rss_channel_text_only": {
+   "xml": "<rss><channel>just text</channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": []
+   }
+  },
+  "rss_empty_channel": {
+   "xml": "<rss><channel></channel></rss>",
+   "base": null,
+   "result": {
+    "error": "Not an RSS 2.0 or Atom 1.0 feed: no rss > channel or feed element"
+   }
+  },
+  "rss_item_text_only": {
+   "xml": "<rss><channel><title>T</title><item>just text</item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "T",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "",
+      "link": null,
+      "publishedAt": null,
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_no_channel_title": {
+   "xml": "<rss><channel><item><title>T</title></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": null,
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": null,
+      "publishedAt": null,
+      "text": null
+     }
+    ]
+   }
+  },
+  "rss_prefixed_rss_root": {
+   "xml": "<rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>C</title><item><title>T</title><link>https://e.example/p</link><dc:date>2026-08-30T10:00:00+02:00</dc:date></item></channel></rss>",
+   "base": null,
+   "result": {
+    "channelTitle": "C",
+    "lastBuildDate": null,
+    "items": [
+     {
+      "title": "T",
+      "link": "https://e.example/p",
+      "publishedAt": "2026-08-30T08:00:00.000Z",
+      "text": null
+     }
+    ]
+   }
+  }
+ },
+ "canonical": [
+  {
+   "raw": "https://www.bbc.co.uk/news/articles/abc?at_medium=RSS&at_campaign=rss",
+   "canonical": "https://www.bbc.co.uk/news/articles/abc",
+   "domain": "bbc.co.uk"
+  },
+  {
+   "raw": "https://example.com/story/#0",
+   "canonical": "https://example.com/story",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/?utm_source=feed&id=7",
+   "canonical": "https://example.com/?id=7",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/a?b=2&a=1",
+   "canonical": "https://example.com/a?a=1&b=2",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/a?a=1&b=2",
+   "canonical": "https://example.com/a?a=1&b=2",
+   "domain": "example.com"
+  },
+  {
+   "raw": "/news/articles/abc",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "javascript:alert(1)",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "  https://example.com/padded  ",
+   "canonical": "https://example.com/padded",
+   "domain": "example.com"
+  },
+  {
+   "raw": "HTTPS://EXAMPLE.COM/Path/With/CAPS",
+   "canonical": "https://example.com/Path/With/CAPS",
+   "domain": "example.com"
+  },
+  {
+   "raw": "http://example.com:80/default-port",
+   "canonical": "http://example.com/default-port",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com:443/default-port",
+   "canonical": "https://example.com/default-port",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com:8443/other-port",
+   "canonical": "https://example.com:8443/other-port",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/a/../b/./c",
+   "canonical": "https://example.com/b/c",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/a//b///",
+   "canonical": "https://example.com/a//b",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/trailing///",
+   "canonical": "https://example.com/trailing",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/",
+   "canonical": "https://example.com/",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com",
+   "canonical": "https://example.com/",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com?x=1",
+   "canonical": "https://example.com/?x=1",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?q=a b&r=c%20d&s=%7E~&t=é&u=+&v=%2B",
+   "canonical": "https://example.com/p?q=a+b&r=c+d&s=%7E%7E&t=%C3%A9&u=+&v=%2B",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?q=a+b&q=a%20b",
+   "canonical": "https://example.com/p?q=a+b&q=a+b",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?a=1&a=0&b",
+   "canonical": "https://example.com/p?a=1&a=0&b=",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?=empty&&x=",
+   "canonical": "https://example.com/p?=empty&x=",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?UTM_SOURCE=x&At_Medium=y&FBCLID=z&Gclid=1&sh=1&keep=1",
+   "canonical": "https://example.com/p?keep=1",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?ito=1&cmpid=2&ncid=3&smid=4&mc_cid=5&mc_eid=6&igshid=7",
+   "canonical": "https://example.com/p",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?utm=1&atx=2&at=3&utm_=4&at_=5",
+   "canonical": "https://example.com/p?at=3&atx=2&utm=1",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/p?only_utm_source=1",
+   "canonical": "https://example.com/p?only_utm_source=1",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/pa th/é?x=é#frag",
+   "canonical": "https://example.com/pa%20th/%C3%A9?x=%C3%A9",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/%7Euser/%2f/%E2%82%AC",
+   "canonical": "https://example.com/%7Euser/%2f/%E2%82%AC",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://EXAMPLE.com./trailing-dot",
+   "canonical": "https://example.com./trailing-dot",
+   "domain": "example.com."
+  },
+  {
+   "raw": "https://münchen.example/straße",
+   "canonical": "https://xn--mnchen-3ya.example/stra%C3%9Fe",
+   "domain": "xn--mnchen-3ya.example"
+  },
+  {
+   "raw": "https://xn--mnchen-3ya.example/x",
+   "canonical": "https://xn--mnchen-3ya.example/x",
+   "domain": "xn--mnchen-3ya.example"
+  },
+  {
+   "raw": "https://user:pass@example.com/secret",
+   "canonical": "https://user:pass@example.com/secret",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://[::1]/ipv6",
+   "canonical": "https://[::1]/ipv6",
+   "domain": "[::1]"
+  },
+  {
+   "raw": "https://192.168.0.1/ip",
+   "canonical": "https://192.168.0.1/ip",
+   "domain": "192.168.0.1"
+  },
+  {
+   "raw": "https://0x7f.1/weird-ip",
+   "canonical": "https://127.0.0.1/weird-ip",
+   "domain": "127.0.0.1"
+  },
+  {
+   "raw": "https://example.com/a?b=1#",
+   "canonical": "https://example.com/a?b=1",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/#",
+   "canonical": "https://example.com/",
+   "domain": "example.com"
+  },
+  {
+   "raw": "http://",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "https://",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "ftp://example.com/file",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "mailto:a@b.example",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "//example.com/protocol-relative",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "https:example.com/missing-slashes",
+   "canonical": "https://example.com/missing-slashes",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https:///three-slashes.example/x",
+   "canonical": "https://three-slashes.example/x",
+   "domain": "three-slashes.example"
+  },
+  {
+   "raw": "https://exa mple.com/",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "https://example.com/a\\b\\c",
+   "canonical": "https://example.com/a/b/c",
+   "domain": "example.com"
+  },
+  {
+   "raw": "https://example.com/\t\nx",
+   "canonical": "https://example.com/x",
+   "domain": "example.com"
+  },
+  {
+   "raw": "",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "   ",
+   "canonical": null,
+   "domain": null
+  },
+  {
+   "raw": "https://www.npr.org/2026/08/30/story",
+   "canonical": "https://www.npr.org/2026/08/30/story",
+   "domain": "npr.org"
+  },
+  {
+   "raw": "https://npr.org/2026/08/30/story",
+   "canonical": "https://npr.org/2026/08/30/story",
+   "domain": "npr.org"
+  },
+  {
+   "raw": "https://edition.cnn.com/world?utm_source=x",
+   "canonical": "https://edition.cnn.com/world",
+   "domain": "edition.cnn.com"
+  }
+ ],
+ "normalized": [
+  {
+   "title": "Iceland votes against restarting EU membership talks",
+   "normalized": "iceland votes against restarting eu membership talks"
+  },
+  {
+   "title": "  Spaced   Out!!  ",
+   "normalized": "spaced out"
+  },
+  {
+   "title": "Curly ‘quotes’ and — dashes",
+   "normalized": "curly quotes and dashes"
+  },
+  {
+   "title": "Straße ÉCOLE İstanbul ǅ ﬁ",
+   "normalized": "straße école i stanbul ǆ ﬁ"
+  },
+  {
+   "title": "Numbers 123 and ٣٤ (arabic-indic) and ½",
+   "normalized": "numbers 123 and ٣٤ arabic indic and ½"
+  },
+  {
+   "title": "日本語のタイトル　全角スペース",
+   "normalized": "日本語のタイトル 全角スペース"
+  },
+  {
+   "title": "emoji 😀 test",
+   "normalized": "emoji test"
+  },
+  {
+   "title": "ΑΣ ΑΣΑΣ final sigma Σ",
+   "normalized": "ας ασας final sigma σ"
+  },
+  {
+   "title": " nbsp edges ",
+   "normalized": "nbsp edges"
+  },
+  {
+   "title": "",
+   "normalized": ""
+  }
+ ],
+ "entities": [
+  {
+   "input": "plain",
+   "decoded": "plain"
+  },
+  {
+   "input": "a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos; &nbsp;g",
+   "decoded": "a & b < c > d \"e\" 'f'  g"
+  },
+  {
+   "input": "&AMP; &Lt; &NBSP; &Quot;",
+   "decoded": "& <   \""
+  },
+  {
+   "input": "&amp;lt; &amp;amp; &#38;amp;",
+   "decoded": "&lt; &amp; &"
+  },
+  {
+   "input": "&#8217;&#x2019;&#X2019;&#0;&#x0;&#55357;&#xD83D;&#1114112;&#x110000;&#128512;&#x1F600;",
+   "decoded": "’’’&#0;&#x0;&#55357;&#xD83D;&#1114112;&#x110000;😀😀"
+  },
+  {
+   "input": "&#0000065; &#x00000041; &#99999999999999999999;",
+   "decoded": "A A &#99999999999999999999;"
+  },
+  {
+   "input": "&unknown; &hellip; &copy;",
+   "decoded": "&unknown; &hellip; &copy;"
+  },
+  {
+   "input": "no semicolon &amp and &#65",
+   "decoded": "no semicolon &amp and &#65"
+  },
+  {
+   "input": "&#65;&#x41;&#x4a;&#X4A;",
+   "decoded": "AAJJ"
+  },
+  {
+   "input": "bare & ampersand &",
+   "decoded": "bare & ampersand &"
+  }
+ ],
+ "dates": [
+  {
+   "raw": "Sun, 30 Aug 2026 11:23:58 -0400",
+   "iso": "2026-08-30T15:23:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 15:31:58 GMT",
+   "iso": "2026-08-30T15:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 15:31:58 +0000",
+   "iso": "2026-08-30T15:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 EST",
+   "iso": "2026-08-30T15:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 EDT",
+   "iso": "2026-08-30T14:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 CST",
+   "iso": "2026-08-30T16:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 CDT",
+   "iso": "2026-08-30T15:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 MST",
+   "iso": "2026-08-30T17:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 MDT",
+   "iso": "2026-08-30T16:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 PST",
+   "iso": "2026-08-30T18:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 PDT",
+   "iso": "2026-08-30T17:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 UT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 UTC",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 Z",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 BST",
+   "iso": null
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 +0530",
+   "iso": "2026-08-30T05:01:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 -0000",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31 GMT",
+   "iso": "2026-08-30T10:31:00.000Z"
+  },
+  {
+   "raw": "30 Aug 2026 10:31:58 GMT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 26 10:31:58 GMT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 99 10:31:58 GMT",
+   "iso": "1999-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 49 10:31:58 GMT",
+   "iso": "2049-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 50 10:31:58 GMT",
+   "iso": "1950-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "sun, 30 aug 2026 10:31:58 gmt",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Mon, 30 Aug 2026 10:31:58 GMT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 31 Sep 2026 10:31:58 GMT",
+   "iso": "2026-10-01T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Feb 2026 10:31:58 GMT",
+   "iso": "2026-03-02T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 24:00:00 GMT",
+   "iso": "2026-08-31T00:00:00.000Z"
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 25:00:00 GMT",
+   "iso": null
+  },
+  {
+   "raw": "Sunday, 30-Aug-2026 10:31:58 GMT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "Sun Aug 30 2026 10:31:58 GMT+0200 (CEST)",
+   "iso": "2026-08-30T08:31:58.000Z"
+  },
+  {
+   "raw": "Sun Aug 30 10:31:58 2026",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30T10:31:58Z",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30T10:31:58.123Z",
+   "iso": "2026-08-30T10:31:58.123Z"
+  },
+  {
+   "raw": "2026-08-30T10:31:58+02:00",
+   "iso": "2026-08-30T08:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30T10:31:58+0200",
+   "iso": "2026-08-30T08:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30T10:31:58",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30T10:31",
+   "iso": "2026-08-30T10:31:00.000Z"
+  },
+  {
+   "raw": "2026-08-30",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "2026-08",
+   "iso": "2026-08-01T00:00:00.000Z"
+  },
+  {
+   "raw": "2026",
+   "iso": "2026-01-01T00:00:00.000Z"
+  },
+  {
+   "raw": "2026-08-30 10:31:58",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30 10:31:58Z",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "2026-08-30 10:31:58 +02:00",
+   "iso": "2026-08-30T08:31:58.000Z"
+  },
+  {
+   "raw": "2026/08/30",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "08/30/2026",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "8/30/2026 10:31 PM",
+   "iso": "2026-08-30T22:31:00.000Z"
+  },
+  {
+   "raw": "August 30, 2026",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "Aug 30, 2026 10:31:58 GMT",
+   "iso": "2026-08-30T10:31:58.000Z"
+  },
+  {
+   "raw": "30 August 2026",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "garbage",
+   "iso": null
+  },
+  {
+   "raw": "",
+   "iso": null
+  },
+  {
+   "raw": "   ",
+   "iso": null
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 GMT garbage",
+   "iso": null
+  },
+  {
+   "raw": "Sun, 30 Aug 2026 10:31:58 XYZ",
+   "iso": null
+  },
+  {
+   "raw": "0",
+   "iso": "2000-01-01T00:00:00.000Z"
+  },
+  {
+   "raw": "1788000000000",
+   "iso": null
+  },
+  {
+   "raw": "+002026-08-30T00:00:00Z",
+   "iso": "2026-08-30T00:00:00.000Z"
+  },
+  {
+   "raw": "2026-13-01",
+   "iso": null
+  },
+  {
+   "raw": "2026-08-32",
+   "iso": null
+  },
+  {
+   "raw": "2026-02-30",
+   "iso": "2026-03-02T00:00:00.000Z"
+  },
+  {
+   "raw": "2026-08-30T24:00:00Z",
+   "iso": "2026-08-31T00:00:00.000Z"
+  }
+ ],
+ "readability": {
+  "bot-challenge.html": {
+   "text": null
+  },
+  "npr-lake-ontario.html": {
+   "text": "Ontario Premier Doug Ford, right, and Niagara West Member of Provincial Parliament Sam Oosterhoff unveil a sign for Lake Ontario at the Fifty Point Conservation Area in Grimsby, Ontario, Canada, on Saturday, Aug. 29, 2026. (Keito Newman/The Canadian Press via AP) Keito Newman/The Canadian Press/AP hide caption toggle caption Keito Newman/The Canadian Press/AP Ontario Premier Doug Ford unveiled a giant billboard on the Canadian shoreline on Saturday, with the message \"Lake Ontario — Now and Always,\" hitting back at President Trump's efforts to rename the lake \"Lake America.\" The sign, written in both English and French, was put up near the U.S. border, along a major road many Americans travel on when visiting Canada. \"President Trump can call it whatever he wants, but I can tell you the rest of the world will always call it Lake Ontario,\" Doug Ford told reporters. \"We're resilient and we're strong Canadians who are always going to protect our sovereignty, always, and we'll never ever back down from a bully, ever.\" Ford echoed Canada's prime minister Mark Carney who last week said in a post on X, \"Canadian women and men … know that things must be called by their name, and this lake is called Lake Ontario — today and forever.\" President Trump signed an executive order last week directing the federal government to rename the lake, which sits between New York and Canada. It's the latest in his escalating dispute with Canada, and follows a similar move from the president last year to rename the Gulf of Mexico, the Gulf of America. \"We have a gulf, and we have a lake, now all we need is an ocean,\" Trump told reporters at the Oval Office signing. Trump went on to say he was renaming the lake because trade talks with Canada had gone badly. \"People — oftentimes they'll ask me, who's the worst to deal with on trade? And I said, that's easy. Canada. They are the worst at trade. And they feel entitled, and just — we can't have that,\" Trump said. Ontario Premier Doug Ford unveils a sign for Lake Ontario at Fifty Point Conservation Area in Grimsby, Ontario, Canada, on Saturday, Aug. 29, 2026. Keito Newman/The Canadian Press/AP hide caption toggle caption Keito Newman/The Canadian Press/AP The spat comes as trade negotiations between the two countries collapsed last week, with Trump announcing he would impose a 50% tariff on a broad range of Canadian imports, escalating a trade war with the U.S.' longtime ally. Canada's Prime Minister Mark Carney responded by promising to match U.S. tariffs, \"dollar for dollar.\" In a post on Truth Social on Sunday, President Trump said \"Canada has been ripping us off for years - NO LONGER!\" The edict renaming the lake — as with the order to rename the Gulf of Mexico — only applies to how the U.S. government refers to the lake, which has a U.S. side and a Canadian side, with the border cutting down the middle. While Canada pushes back, some are already changing how they refer to the lake. In a blog post on Saturday, Google said it had formally changed the name for \"Lake Ontario\" to \"Lake America\" in the United States, saying that it updates Google Maps \"to reflect name changes in official government sources.\" The tech firm said people using Maps in the U.S. will see it named \"Lake America\", while those in Canada will continue to see \"Lake Ontario.\" Those outside of the U.S. and Canada will now see both names. \"These updates follow our long-standing policy for bodies of water with names that vary from country to country,\" Google said. Trump's order to rename the Gulf of Mexico led to a legal dispute between Mexico — which rejected the name change — and Google, which renamed the gulf in Maps. For users in the U.S., the body of water is now labelled \"Gulf of America,\" while those in Mexico see the \"Gulf of Mexico.\" Those in other countries see the \"Gulf of Mexico (Gulf of America).\" New York Governor Kathy Hochul said her state — the only U.S. state to border the lake — would not be calling it Lake America. In a video posted to her Youtube channel, Hochul said renaming the lake was \"deflecting from the real needs of Americans.\""
+  }
+ },
+ "readabilityInline": {
+  "empty": {
+   "html": "",
+   "result": {
+    "error": "First argument to Readability constructor should be a document object."
+   }
+  },
+  "short": {
+   "html": "<html><body><article><p>Too short.</p></article></body></html>",
+   "result": {
+    "text": null
+   }
+  },
+  "long": {
+   "html": "<html><body><article><p>Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. </p></article></body></html>",
+   "result": {
+    "text": "Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough."
+   }
+  },
+  "entities_and_unicode": {
+   "html": "<html><body><article><p>Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. Café “quoted” &amp;  nbsp em &lt;tag&gt; 😀. </p></article></body></html>",
+   "result": {
+    "text": "Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀. Café “quoted” & nbsp em <tag> 😀."
+   }
+  },
+  "borderline": {
+   "html": "<html><body><article><p>Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. Reporting sentence number one is long enough. </p></article></body></html>",
+   "result": {
+    "text": null
+   }
+  }
+ },
+ "leaning": [
+  {
+   "domain": "theguardian.com",
+   "leaning": {
+    "leaning": "left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "aljazeera.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "apnews.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "cnn.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "nbcnews.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "npr.org",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "politico.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "washingtonpost.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "bbc.co.uk",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "bbc.com",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "thehill.com",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "wsj.com",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "nypost.com",
+   "leaning": {
+    "leaning": "lean_right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "washingtonexaminer.com",
+   "leaning": {
+    "leaning": "lean_right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "washingtontimes.com",
+   "leaning": {
+    "leaning": "lean_right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "dailywire.com",
+   "leaning": {
+    "leaning": "right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "foxnews.com",
+   "leaning": {
+    "leaning": "right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "newsmax.com",
+   "leaning": {
+    "leaning": "right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "breitbart.com",
+   "leaning": {
+    "leaning": "right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "dailycaller.com",
+   "leaning": {
+    "leaning": "right",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "cbsnews.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "edition.cnn.com",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "news.bbc.co.uk",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "WWW.NPR.ORG",
+   "leaning": {
+    "leaning": "lean_left",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "notfoxnews.com",
+   "leaning": null
+  },
+  {
+   "domain": "foxnews.com.evil.example",
+   "leaning": null
+  },
+  {
+   "domain": "example.com",
+   "leaning": null
+  },
+  {
+   "domain": "www.bbc.co.uk",
+   "leaning": {
+    "leaning": "center",
+    "leaningSource": "allsides"
+   }
+  },
+  {
+   "domain": "",
+   "leaning": null
+  }
+ ],
+ "allsides": {
+  "theguardian.com": "left",
+  "aljazeera.com": "lean_left",
+  "apnews.com": "lean_left",
+  "cnn.com": "lean_left",
+  "nbcnews.com": "lean_left",
+  "npr.org": "lean_left",
+  "politico.com": "lean_left",
+  "washingtonpost.com": "lean_left",
+  "bbc.co.uk": "center",
+  "bbc.com": "center",
+  "thehill.com": "center",
+  "wsj.com": "center",
+  "nypost.com": "lean_right",
+  "washingtonexaminer.com": "lean_right",
+  "washingtontimes.com": "lean_right",
+  "dailywire.com": "right",
+  "foxnews.com": "right",
+  "newsmax.com": "right",
+  "breitbart.com": "right",
+  "dailycaller.com": "right",
+  "cbsnews.com": "lean_left"
+ }
+}

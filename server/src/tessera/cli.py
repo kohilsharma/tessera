@@ -42,6 +42,24 @@ def verify_evidence(ts_selection: str | None) -> int:
     return 1 if problems else 0
 
 
+def run_worker() -> int:
+    """The Celery worker for the ingestion queue, concurrency 1 (ADR-0015: it runs natively, beside Compose's Postgres and Redis).
+    Needs DATABASE_URL and REDIS_URL; refuses the reference database."""
+    from tessera.celery_app import INGESTION_QUEUE, make_celery_app
+    from tessera.ingestion.tasks import build_worker_context, register_tasks
+
+    try:
+        settings = Settings()  # type: ignore[call-arg]
+        celery = make_celery_app(settings.redis_url)
+        context = build_worker_context(settings.database_url, settings.redis_url, celery)
+    except Refused as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    register_tasks(celery, context)
+    celery.worker_main(["worker", "-Q", INGESTION_QUEUE, "-c", "1", "-l", "info", "-n", "ingestion@%h"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tessera")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -58,8 +76,11 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--allow-live-keys", action="store_true", help="allow a production (sk_live_) Clerk key")
     ver = commands.add_parser("verify-evidence", help="read-only: recompute stored EvidenceSet and content hashes on a clone")
     ver.add_argument("--ts-selection", help="JSON from tests/ts/select_evidence_dump.ts for the same database; compare Python selection to it")
+    commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
     args = parser.parse_args(argv)
 
+    if args.command == "worker":
+        return run_worker()
     if args.command == "verify-evidence":
         return verify_evidence(args.ts_selection)
     try:
