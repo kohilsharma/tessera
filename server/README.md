@@ -156,6 +156,21 @@ refuses to build when it is set beside `CLERK_SECRET_KEY` or `CLERK_JWT_KEY`. Th
 `_env_file=None` so `server/.env` (real dev keys) never reaches a test; the parity harness blanks both
 Clerk variables for the FastAPI process.
 
+## Ingestion worker (S01-19)
+
+The Admin trigger `POST /api/v1/ingestion/connectors/{id}/run` publishes the Celery task `ingestion.run_connector.v1`
+(`{"connectorId": ...}`, queue `ingestion`) and answers `202`. A worker executes it:
+
+```bash
+cd server/extract && npm ci          # once: the Readability CLI the extraction pass runs (Node 22)
+cd server && uv run tessera worker   # own terminal; needs DATABASE_URL and REDIS_URL; concurrency 1
+```
+
+Run history is read from Postgres, so the console renders with the worker stopped. A second trigger for a connector whose job is
+queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (set at publish, deleted when the job ends, 1 hour
+TTL) plays the part of BullMQ's `jobId: connectorId`. Delete it by hand if a killed worker left one. There is no Beat yet; the
+schedule arrives with S01-23.
+
 An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
 
 ## Moving existing accounts to Clerk (S01-07, #126; ADR-0043)

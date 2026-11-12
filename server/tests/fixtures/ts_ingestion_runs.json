@@ -1,0 +1,815 @@
+{
+  "steps": [
+    {
+      "connector": "NPR",
+      "feed": "npr-world.xml",
+      "seed": [
+        {
+          "url": "https://www.npr.org/2026/08/30/nx-s1-5946399/africa-dolly-parton-fans",
+          "title": "Old headline",
+          "domain": "npr.org",
+          "mode": "metadata_only",
+          "text": null
+        },
+        {
+          "url": "https://www.npr.org/2026/08/30/nx-s1-5949254/lake-ontario-america-doug-ford-trump-sign-google",
+          "title": "Held headline",
+          "domain": "npr.org",
+          "mode": "licensed_full_text",
+          "text": "Full body already held."
+        }
+      ]
+    },
+    {
+      "connector": "NPR",
+      "feed": "npr-world.xml"
+    },
+    {
+      "connector": "NPR again",
+      "feed": "npr-world.xml"
+    },
+    {
+      "connector": "WMUK",
+      "feed": "wmuk-npr-news.xml"
+    },
+    {
+      "connector": "BBC",
+      "feed": "bbc-world.xml"
+    },
+    {
+      "connector": "BBC bad",
+      "feed": "bbc-world-malformed.xml"
+    },
+    {
+      "connector": "Guardian",
+      "feed": "guardian-world.xml"
+    },
+    {
+      "connector": "Guardian full text",
+      "feed": "guardian-world.xml",
+      "feedProvidesFullText": true
+    }
+  ],
+  "rows": {
+    "publishers": [
+      {
+        "name": "BBC News",
+        "domain": "bbc.co.uk",
+        "termsClass": "licensed",
+        "leaning": "center",
+        "leaningSource": "allsides"
+      },
+      {
+        "name": "Seeded npr.org",
+        "domain": "npr.org",
+        "termsClass": "licensed",
+        "leaning": null,
+        "leaningSource": null
+      },
+      {
+        "name": "World news | The Guardian",
+        "domain": "theguardian.com",
+        "termsClass": "licensed",
+        "leaning": "left",
+        "leaningSource": "allsides"
+      },
+      {
+        "name": "WMUK NPR News",
+        "domain": "wmuk.org",
+        "termsClass": "licensed",
+        "leaning": null,
+        "leaningSource": null
+      }
+    ],
+    "articles": [
+      {
+        "url": "https://www.bbc.co.uk/news/articles/c70le8ed1plo",
+        "title": "Iceland votes against restarting EU membership talks",
+        "analysisText": "Broadcaster RUV reports that 52.8% of voters rejected the government's proposal to resume accession talks.",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T14:45:05.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "bbc.co.uk",
+        "connectorName": "BBC"
+      },
+      {
+        "url": "https://www.bbc.co.uk/news/articles/c9qr750je1go",
+        "title": "Manhunt after shooting at Swiss rave kills woman, 22, and injures five",
+        "analysisText": "Five others in their twenties were injured after shots were fired at a techno event near Zurich.",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T12:44:08.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "bbc.co.uk",
+        "connectorName": "BBC"
+      },
+      {
+        "url": "https://www.bbc.co.uk/news/articles/cpq09594vw7o",
+        "title": "Canada installs large Lake Ontario sign in latest jab at US",
+        "analysisText": "Ontario Premier Doug Ford unveiled a billboard on Canada's shoreline with the message: \"Lake Ontario. Now and Always.\"",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T14:25:43.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "bbc.co.uk",
+        "connectorName": "BBC"
+      },
+      {
+        "url": "https://www.npr.org/2026/08/30/nx-s1-5946399/africa-dolly-parton-fans",
+        "title": "Old headline",
+        "analysisText": "Dolly Parton's songs traveled far beyond Nashville. Across Africa, musicians embraced her stories of hardship, heartbreak and humble beginnings — and made them their own. (Image credit: Luis Tato)",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T00:00:00.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "npr.org",
+        "connectorName": "NPR"
+      },
+      {
+        "url": "https://www.npr.org/2026/08/30/nx-s1-5948708/the-trump-administration-claims-america-will-soon-get-a-majority-of-its-oil-from-venezuela-with-new-deal",
+        "title": "The Trump administration claims America will soon get a majority of its oil from Venezuela with new deal",
+        "analysisText": "There are many reasons to be skeptical of the Trump administration's announcement that the U.S. will develop Venezuelan oil.",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T12:02:27.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "npr.org",
+        "connectorName": "NPR"
+      },
+      {
+        "url": "https://www.npr.org/2026/08/30/nx-s1-5949254/lake-ontario-america-doug-ford-trump-sign-google",
+        "title": "Held headline",
+        "analysisText": "Full body already held.",
+        "analysisTextMode": "licensed_full_text",
+        "publishedAt": "2026-08-30T00:00:00.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "npr.org",
+        "connectorName": null
+      },
+      {
+        "url": "https://www.theguardian.com/artanddesign/2026/aug/28/egyptian-queen-diamond-necklace-stolen-vienna-raid",
+        "title": "Egyptian queen’s 673-diamond necklace stolen in Vienna smash-and-grab raid",
+        "analysisText": "Police hunt two suspects after historic 200-carat piece is snatched from Austrian museum during opening hours Austrian police are hunting two men alleged to have stolen a 200-carat platinum necklace encrusted with 673 diamonds that was on loan to a museum in Vienna and once belonged to Egyptian royalty. Authorities in the capital released pictures of the suspects captured by security cameras during the heist at the Museum of Applied Arts (MAK), amid a rash of spectacular smash-and-grab thefts from European cultural institutions. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-28T14:46:25.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/australia-news/2026/sep/01/charles-perrottet-told-fugitive-developer-plan-at-nobu-dinner-to-have-nsw-mp-on-his-knees-icac-hears-ntwnfb",
+        "title": "Charles Perrottet told fugitive developer plan at Nobu dinner to have NSW MP ‘on his knees’, Icac hears",
+        "analysisText": "Liberal party figure tells inquiry he never asked Jean Nassif ‘for payments for political outcomes’ as lawyer tells him she is ‘gobsmacked’ by his ‘obfuscation’ Get our breaking news email , free app or daily news podcast The younger brother of Dominic Perrottet has insisted he never asked a fugitive property developer for money for political outcomes – including at a meeting at fine-dining restaurant Nobu in Crown Casino, an inquiry has heard. On Tuesday, the New South Wales Independent Commission Against Corruption (Icac) heard that developer Jean Nassif had withdrawn from a scheduled videolink appearance from Lebanon later this week, after Charles Perrottet faced questions about the dinner meeting between the two men in Melbourne in May 2021. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T07:49:22.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/australia-news/2026/sep/01/nsw-prosecutor-sally-dowling-discussed-barristers-attorney-general-dpp-ntwnfb",
+        "title": "NSW top prosecutor Sally Dowling and state attorney general discussed which barristers could review her office, estimates hears",
+        "analysisText": "Dowling tells budget estimates that Michael Daley called to tell her he was appointing a senior counsel and ‘raised quite a number of names’ Follow our Australia news live blog for latest updates Get our breaking news email , free app or daily news podcast The top prosecutor in New South Wales says she discussed a list of barristers to lead an independent review into controversial findings against her office with the state’s attorney general, before he appointed someone she had known “professionally and socially” for nearly 30 years. Last month, a state parliamentary committee voted 4-3 to find that the NSW director of public prosecutions (DPP), Sally Dowling SC, had given false evidence about the pitching of a story about an Indigenous child performing an acknowledgment of country at a sentencing hearing to radio station 2GB. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T07:47:31.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/australia-news/2026/sep/01/pauline-hanson-albanese-political-fight-analysis-ntwnfb",
+        "title": "Albanese has everything to lose engaging in a fight with Hanson, but he may be drawn in anyway | Analysis",
+        "analysisText": "The PM wants to combat One Nation through core Labor values such as education and health, even as his popularity takes a beating Sign up for Guardian Australia’s new Politics, really newsletter here At the height of her 1998 re-election fight, Pauline Hanson was challenged to give her honest assessment of John Howard. Two years on from her firebrand maiden speech, the One Nation leader was contesting the Queensland seat of Blair when she was bailed up by a group of punters at a country race meeting. The men had been drinking and one demanded to know if Howard was “a prick”. Sign up for Guardian Australia’s new Politics, really newsletter here Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:11:06.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/australia-news/2026/sep/01/police-officer-boasted-about-punching-anti-herzog-protester-when-he-was-down-bodycam-footage-reveals-ntwnfb",
+        "title": "Footage of police officer boasting about punching Sydney anti-Herzog protester raises questions about conduct",
+        "analysisText": "Male police officer caught on camera during 9 February protest against visit of Israeli president Isaac Herzog Get our breaking news email , free app or daily news podcast Video footage has emerged capturing a New South Wales police officer boasting about “punching” a protester in the head “when he was down”, before the protester was charged with assaulting police. Police body-worn camera footage, which was leaked to a social media account and widely shared over the weekend, reveals a male police officer telling his colleagues during the 9 February protest at Sydney town hall against a visit by the Israeli president, Isaac Herzog: “I fucking pumped that cunt.” Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:36:05.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/australia-news/2026/sep/01/sydney-records-warmest-winter-on-record-as-melbourne-equals-previous-hottest-temperatures",
+        "title": "Sydney records warmest winter on record as Melbourne equals previous hottest temperatures",
+        "analysisText": "New South Wales, Victoria and Tasmania just experienced their warmest-ever winters – and BoM says above-average temperatures expected to continue Get our breaking news email , free app or daily news podcast Australia’s two biggest cities had their hottest and equal hottest winters on record, with three eastern states also breaking temperature records. The Bureau of Meteorology’s (BoM) spring outlook shows above average daytime and night-time temperatures are expected to continue for much of the country, with an increased chance of unusually high maximums. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:41:13.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/business/2026/sep/01/london-stock-exchange-to-lose-three-more-firms-after-takeover-offers",
+        "title": "London Stock Exchange to lose three more firms after takeover offers",
+        "analysisText": "Latest purchases take value of deals to leave capital’s stock market this year past $100bn Three more London-listed companies are set to be taken over as the value of deals removing firms from the capital’s under-pressure stock market passes $100bn (£74bn) so far this year. On Tuesday, Bodycote, the FTSE 250 industrials group that has been listed on the London Stock Exchange since 1972, agreed a £1.84bn takeover by the US private equity group Veritas. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:08:02.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/business/2026/sep/01/shein-shares-slide-fast-fashion-retailer-stock-market-debut-hong-kong",
+        "title": "Shein shares slide on fast-fashion retailer’s stock market debut",
+        "analysisText": "Hong Kong flotation at $26bn by firm once valued at $100bn follows failure to list in US and UK Shares in the fast-fashion brand Shein slumped by as much as 10% as the China-founded company made its long-anticipated trading debut on the Hong Kong stock exchange. The Singapore-headquartered company, once valued at almost $100bn (£74bn), went public on Tuesday pricing shares at HK$48.56, valuing the business at just over $26bn. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T07:11:16.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/business/2026/sep/01/uk-house-prices-rise-for-first-time-since-april-says-nationwide",
+        "title": "UK house prices rise for first time since April, says Nationwide",
+        "analysisText": "Average price of home rose 0.2% month on month in August to £275,465 as market awaits interest rate vote Houses near top state secondary schools ‘cost £40,000 more’ UK house prices increased for the first time in four months in August, according to a leading index, as buyers and sellers remained in a “holding pattern” before an expected increase in interest rates later this year. The average price of a British home rose 0.2% month on month in August to £275,465, the first increase since April, according to Nationwide. Analysts had forecast a 0.1% rise. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:32:48.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/environment/2026/aug/31/bhutan-first-conscious-food-summit-climate",
+        "title": "Bhutan hosts first ‘conscious food summit’ amid threats to global supplies",
+        "analysisText": "Organisers say people must revive spiritual relationship with food amid double threat of climate crisis and conflict Mending the broken food system under the threat of climate-driven weather extremes will require more than economic fixes and intensive agriculture, according to the organisers of a pioneering summit this week, who say the world must revive its spiritual relationship with food. Delegates from more than 60 countries and the UN will gather for the next five days in Paro in the tiny Himalayan nation of Bhutan for the world’s first “conscious food summit”, which will bring together governments and farmers, mindfulness experts and yoga therapists. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T08:38:18.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/media/2026/sep/01/bbc-jobs-promise-apprentices-cuts",
+        "title": "Anger as BBC withdraws jobs promise for apprentices amid sweeping cuts",
+        "analysisText": "Exclusive: Some staff call decision a betrayal of young apprentices who are often selected to increase diversity The BBC is facing internal anger after a group of apprentices were told they could no longer expect jobs they had been promised, as a result of the corporation’s sweeping cuts. In a sign of the pressure the BBC is under to find savings , apprentices working with BBC News were told that “exceptional circumstances” meant the broadcaster could no longer stand by its pledge to find them permanent positions. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:14:30.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/media/2026/sep/01/louisiana-newspaper-defamation-verdict-press-freedom",
+        "title": "Press freedom advocates alarmed by $300,000 defamation verdict against Louisiana newspaper",
+        "analysisText": "Experts say ruling could undermine the ‘actual malice’ standard and make publishers more wary of critical reporting A $300,000 jury verdict won recently by a Louisiana supreme court justice who sued the Advocate , the state’s largest newspaper, for libel over an editorial has caused concern among some US press freedom advocates. One said the decision demonstrated a misunderstanding of a key legal principle governing such cases. And another worries the verdict could have a chilling effect on the media industry’s efforts to report on powerful people and institutions. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:00:02.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/politics/live/2026/sep/01/andy-burnham-statement-commons-prison-release-farage-healey-defence-latest-news-updates",
+        "title": "Burnham chairs cabinet meeting before first statement to MPs as prime minister – UK politics live",
+        "analysisText": "PM will tell Commons he wants to unlock ‘positivity’ after a summer of policy announcements and improved poll ratings Andy Burnham has vowed to “stamp out antisemitism for good” in a tribute to the victims of the Manchester synagogue terror attack. In a post on social media , he said: We send our love and support to the Jewish community in Manchester and beyond who last night gathered to remember Melvin Cravitz and Adrian Daulby, who were killed defending their synagogue last year. My thoughts are with their families and all those who have been affected by the attack. I know for many Jewish people, the sorrow and fear from that day has not lifted and I know we must do more to protect communities across the country. Britain is poorer than we often think. We won’t get richer based on higher public spending alone, and we can’t tax billionaires who don’t live here. We shouldn’t rely on public spending as a route to some romantic version of making Britain great again as we look in the rearview mirror for a great history that is no longer available to us. We must face the future, and I know my colleagues are up to the challenge. Crucially, we must create the right conditions for a dynamic, thriving market. This includes getting ahead of what artificial intelligence will mean for our services-dominated economy. Politically, we shouldn’t see conflict between growth and fairness, or business and workers, or the market and the state. These are false choices. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:18:30.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/sport/2026/aug/31/south-african-airline-defends-dramatic-low-level-flyby-before-rugby-union-springboks-new-zealand",
+        "title": "South African airline defends dramatic low-level flyby before rugby union clash",
+        "analysisText": "Cape Town stunt sparks major debate over safety risks Airlink insists flyby conducted according to regulations A pre-game stunt involving two passenger jets flying dramatically low over a stadium in South Africa drew huge cheers from the estimated crowd of 56,000 people, but also sparked a major debate over safety risks. The flyby by two Embraer jets, operated by the local airline Airlink, happened on Saturday before the second rugby union Test between South Africa and New Zealand in Cape Town. The flight tracking service Flightradar24 estimated that the lead jet passed just 41-46 feet (12-14 metres) above the roof of Cape Town Stadium, with the crowd and the world’s top-ranked rugby teams below. The second jet, which was very close behind, flew through a cloud of pink dust that shot up from the stadium roof as part of the show. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T13:44:39.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/uk-news/2026/sep/01/man-23-charged-fatal-teesside-house-fire",
+        "title": "Man, 23, appears in court charged with murder after Teesside house fire",
+        "analysisText": "Seven-year-old girl and aunt, 34, died and four others were injured in blaze near Middlesbrough last week A 23-year-old man has appeared in court charged with murdering a seven-year-old girl and her aunt who died in a house fire. Natalie McDonald, 34, and Valentina Foster died and four other people were injured in the blaze in Grangetown, near Middlesbrough, in the early hours of 26 August. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:29:39.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/uk-news/2026/sep/01/shaun-the-sheep-hailed-on-latest-list-of-storm-names",
+        "title": "Shaun the Sheep hailed on latest list of storm names",
+        "analysisText": "Meteorologists release list of monikers for potential storms this season after 40,000 suggestions from public From a five-year-old weather enthusiast to a beloved animated sheep, the inspiration for the list of storm names for this autumn and winter is wide and varied. Austen, Boelo and Chloe will be the first named storms of this winter, meteorologists have revealed, after more than 40,000 suggestions were submitted by the public. Austen Ireland Boelo (Boo-loh) Netherlands Chloe UK Dano (Dah-noh) Netherlands Evelyn Ireland Finn UK Gwendolyn Netherlands Heather Ireland Ivy UK Jade Netherlands Kilian Ireland Laoise (Lee-sha) Ireland Miriam Ireland Nicola UK Olaf Netherlands Phelim Ireland Ruban UK Shaun UK Theo UK Vesna (Vehs-nuh) Netherlands Wende (Vhen-duh) Netherlands Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:10:12.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/2026/aug/28/trump-venezuela-oil-agreement",
+        "title": "Trump announces new US oil agreement with Venezuela",
+        "analysisText": "US president says US will have ‘majority’ control of 65bn barrels of proven oil reserves Donald Trump announced Friday a new US oil agreement with Venezuela’s interim president Delcy Rodríguez, saying the US will have “majority” control of 65bn barrels of proven oil reserves. The terms of the agreement remain to be seen, but the US president said on his social-media platform that it had been brokered “through a partnership with ⁠private business” by his secretary of state, Marco Rubio, and defense secretary, Pete Hegseth. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-28T23:34:36.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/2026/aug/30/canada-trump-lake-ontario-name",
+        "title": "Canada erects giant ‘Lake Ontario’ sign as spat with Trump over name escalates",
+        "analysisText": "Meanwhile, Trump posts video of himself kicking over a Lake Ontario sign and replacing it with Lake America sign Donald Trump and Canada continued a verbal duel on Saturday over the US government’s administrative renaming of Lake Ontario, with the Ontario premier erecting a giant sign saying “Lake Ontario. Now and Always” – and the American president posting a video of him tearing down an avatar of that sign, erecting a replacement saying Lake America, and dancing to YMCA. Rhetoric over the naming of Lake Ontario is the public face of an escalating trade dispute between the US and its northern neighbor involving a 50% US tariff on Canadian steel and retaliatory tariffs from Ottawa. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T18:57:22.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/2026/sep/01/ed-markey-massachusetts-senate-democrats",
+        "title": "Can 80-year-old Democrat Ed Markey clinch another US Senate term?",
+        "analysisText": "Age on the agenda in Massachusetts but octogenarian leftwinger leads younger rival Seth Moulton in primary poll Democrats have spent the summer ousting long-serving incumbents in primaries across the country. On Tuesday, Massachusetts voters will decide whether that generational revolt extends to the 80-year-old Ed Markey, whose younger Democratic rival has argued that the incumbent is simply too old to serve another term. But the Senate primary in this heavily Democratic state flips a central dynamic of previous contests, where youthful progressive insurgents have targeted – and in several cases, toppled – older incumbents they derided as avatars of an outmoded cautious establishment. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:00:02.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/2026/sep/01/first-thing-duane-keith-davis-guilty-tupac-shakur-murder",
+        "title": "First Thing: Duane Keith Davis found guilty of 1996 murder of Tupac Shakur",
+        "analysisText": "Jury took about three hours to reach verdict in case that relied heavily on confessions from the defendant. Plus, the woman who lived with and loved Freddie Mercury as her fiance Good morning. A Las Vegas jury has found the former South Side Compton Crips gang leader Duane Keith Davis guilty of the murder of Tupac Shakur , bringing the case to a close nearly 30 years after the rapper was gunned down. The jury took about three hours to reach a guilty verdict in a case that relied heavily on multiple confessions from Davis himself. The 63-year-old, who was accused of instigating the deadly shooting but not pulling the trigger himself, had spent years telling investigators and interviewers alike of his direct involvement before he was arrested in 2023. Who was Tupac Shakur? Shakur was born in 1971 in East Harlem, New York, and rose to fame in the early 90s with lyrics that doubled as a sharp commentary on social injustice, including systemic racism and police brutality. He was 25 when he died and is regarded among the greatest rappers to ever live, and continues to be celebrated around the world years after his life was cut short. How have his family reacted to the trial? “We’ve been waiting 30 years to grieve properly,” Zayd Akinyela, Shakur’s cousin, told reporters outside the courtroom when the trial was under way. “A lot of people don’t get to grieve until they understand what happened to their loved one and how it happened.” Why have authorities been so heavily criticised over the case? Las Vegas police faced criticism that they had bungled the investigation and failed to pursue crucial leads, including from a member of Shakur’s entourage who claimed he could identify the shooters. That witness died weeks later in a separate shooting. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:15:04.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/2026/sep/01/house-republicans-unions-investigation",
+        "title": "House Republicans ramp up labor union investigations ahead of midterms",
+        "analysisText": "Inquiry come after conservative thinktanks claim unions are using member dues to support Democratic causes House Republicans are investigating several US labor unions based on claims from far-right nonprofits alleging union dues are being used for illegal political funding. Republicans on the House’s education and workforce committee opened the investigation this summer after multiple reports from the conservative thinktanks targeted unions and their spending, claiming that unions are using member dues to support Democratic causes. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:00:03.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/us-news/live/2026/sep/01/house-vote-stopgap-funding-bill-us-federal-government-shutdown-mike-johnson-trump-ballroom-politics-latest-news-updates",
+        "title": "House to vote on stopgap funding bill as lawmakers scramble to avoid government shutdown – US politics live",
+        "analysisText": "Speaker Mike Johnson to launch a floor vote designed to prevent any federal shutdown before the November midterms Thousands of American service members are about to descend on eastern Thailand, as the USS Abraham Lincoln makes a port call near the city of Pattaya. The aircraft carrier sailed past Singapore over the weekend on its way back to the US after a lengthy deployment in the Middle East as part of the US war against Iran. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:27:01.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/29/former-guerrillas-colombia-fate-new-president",
+        "title": "Was it a mistake for 99 Colombian guerrillas to lay down their arms?",
+        "analysisText": "Fighters in legal limbo after accepting ‘total peace’ plan of Petro government just days before hardliner Abelardo De la Espriella took over In mid-June, 99 guerrilla fighters were flown by helicopter to a small settlement in a rural area of southern Colombia where they lined up and, one by one, handed their weapons to government officials: rifles, pistols, machine guns and grenade launchers. They also stripped off their heavy tactical vests, field packs and camouflage uniforms, which were each piled into a bonfire to mark the beginning of a new life away from an armed conflict that has claimed nearly half a million lives in the last six decades. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-29T10:00:24.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/29/nbc-news-team-attacked-west-bank",
+        "title": "Palestinian woman and NBC News team reportedly attacked in West Bank",
+        "analysisText": "Matt Bradley and crew assaulted while interviewing woman who said settlers had driven family out of home A Palestinian woman and an NBC News team are reported to have been attacked and injured by masked Israeli settlers in the Israeli-occupied West Bank on Saturday, amid worsening confrontations in the area. Benjamin Netanyahu said he condemned the violence committed “by a handful of rioters”. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-29T21:55:08.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/30/humanitarian-crisis-worsening-refuge-civilians-sudan-el-obeid",
+        "title": "People fleeing Sudan civil war face ‘dire and deteriorating’ conditions in refuge city",
+        "analysisText": "More traumatised civilians are arriving every day at ‘shockingly overcrowded’ El Obeid and camps on its outskirts Humanitarian conditions in the Sudanese city of El Obeid and two camps on its outskirts are dire and deteriorating, according to people on the ground, as civilians displaced by fighting between the Sudanese Armed Forces and Rapid Support Forces (RSF) militia continue to pour in from the surrounding countryside. The UN says more than 15,000 families have arrived since mid-July, joining more than 200,000 people who arrived in the first half of the year, according to government figures cited by Save the Children. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T06:00:48.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/30/monday-briefing-nepal-and-tibets-floods-are-a-warning-for-the-future",
+        "title": "Monday briefing: Nepal and Tibet’s floods are a warning for the future",
+        "analysisText": "In today’s newsletter: As rescuers search for survivors after catastrophic floods, the disaster offers a stark warning about the climate risks facing the region, and the world Good morning. Over the weekend, rescue workers in Nepal and Tibet raced to find people who are still trapped in villages affected by catastrophic flash floods. As of this morning, the death toll stands at 903, and more than 4,000 people are missing. For those of you reading this in a place where life continues as usual, the scale of devastation is hard to fathom. In a matter of minutes, a torrent of mud and debris engulfed entire villages, snapped bridges and swept away people’s homes and families. Some survivors are marooned on top of buildings that rescue workers can’t reach. Others are trapped in tunnels beneath the ground. Many have no idea if their loved ones are still alive. UK politics | PC Andrew Harper’s killers will remain in prison after Andy Burnham announced changes to the early release scheme that will see anyone convicted of unlawful killing, including all forms of manslaughter, excluded from the scheme. Milo Yiannopoulos | Far-right British media provocateur Milo Yiannopoulos has been deported from the US back to the UK by Immigration and Customs Enforcement (ICE) in connection with what the agency said was expired authorisation to be in the country. US-Iran | Iran has launched retaliatory strikes on airbases in Jordan after the United States attacked Iranian rocket launchers on an island in the strait of Hormuz, the first such strikes in a month. Iceland | In a blow to Brussels, Iceland has held a referendum that has narrowly ⁠rejected ⁠the government’s proposal ​to hold ⁠accession talks with ⁠the ​EU. Nepal-Tibet disaster | A headteacher in Nepal evacuated 900 children from a school moments before a deadly wall of water struck their town amid the devastating flash floods that have killed almost 800 people and left thousands missing. Tuesday | Justice secretary Alex Norris is due to present the government’s revised plans for the prisoner early release scheme, which includes a headroom review aimed at freeing up more space in the system. Thursday | In the first UK visit by an EU leader of Andy Burnham’s tenure, the prime minister is will host talks with French president Emmanuel Macron. Saturday | Officials from Jamaica will visit the UK to lodge a petition with King Charles to seek legal guidance from the privy council on the country’s request for reparations over Britain’s involvement in the slave trade, on the anniversary of the 1781 Zong slave ship departure from West Africa. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T05:44:13.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/30/nepal-tibet-floods-china-search-rescue-operations-looking-for-survivors",
+        "title": "Nepal-Tibet deaths from flash flooding rise amid race to free workers in tunnel",
+        "analysisText": "Total of 804 confirmed dead and more than 3,000 missing amid threat of fresh inundation ‘Their whole village has disappeared’: frantic hunt for survivors in Kathmandu hospital Rescuers in Nepal and Tibet have battled through leg-sucking mud amid the threat of fresh flooding to search for thousands of people still missing after a deadly wall of water swept through the Himalayan border zone, engulfing entire villages. The latest updates on Sunday put the number of missing at 3,048, including hundreds of foreigners. There was a total of 804 confirmed deaths across Nepal and Tibet, and reports of some bodies swept downstream possibly as far as India. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T18:34:21.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/30/us-strikes-iranian-launchers-on-larak-island-amid-strait-of-hormuz-tensions",
+        "title": "First US military attacks on Iran in a month prompt retaliation",
+        "analysisText": "US attacks Iranian rocket launchers on island in strait of Hormuz and Tehran targets US bases in Jordan and UAE The US has reverted to military attacks on Iran for the first time in a month, firing missiles and drones at Iranian rocket launchers on an island in the strait of Hormuz, prompting the Iranian military to attack US military bases in Jordan and the United Arab Emirates. US Central Command said it acted late on Sunday after it detected the Iranians planning to fire fresh mines into the strait. Last week Donald Trump claimed the US navy had cleared the strait of mines for the first time since the conflict started on 28 February, a claim the Iranians rejected as lies. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T09:37:19.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/30/venezuela-delcy-rodriguez-says-oil-deal-with-trump-has-endless-benefits",
+        "title": "Venezuela’s Delcy Rodríguez defends ‘endless’ benefits of her oil deal with Trump",
+        "analysisText": "Deal that will reportedly see US take control of 65bn barrels of Venezuelan oil has provoked outrage in her country Venezuela’s interim president, Delcy Rodríguez, has defended her government’s highly controversial energy deal with Donald Trump, insisting the South American country will maintain ownership and sovereignty over its massive oil reserves. Rodríguez, who assumed power in January after Trump ordered the abduction of the president, Nicolás Maduro, took to the airwaves on Saturday to push back against criticism of what the US president has called “the biggest oil deal in world history”. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T15:08:33.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/china-concealing-scale-nepal-flood-disaster-say-tibet-campaigners",
+        "title": "China is concealing scale of flood disaster, say Tibet campaigners",
+        "analysisText": "Rights group claims 300 homes were destroyed in Tibet and number of missing people is ‘far higher’ than Beijing admits A Tibetan advocacy group says hundreds of homes were destroyed on the Tibetan side of the border in last week’s deadly floods, raising questions about Beijing’s official account of the scale of the disaster. Public discussion about the flash floods has been restricted, with security officials in Tibet announcing on Sunday that it had penalised at least 10 people for sharing “false disaster information”. There was no further information on the nature of the penalties. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T09:18:28.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/countries-legally-obliged-consider-slavery-reparations-un-committee",
+        "title": "Countries legally obliged to consider slavery reparations, says UN committee",
+        "analysisText": "Guidance says states must implement ‘comprehensive measures’ to address legacy of racial discrimination A UN committee has said countries are legally obliged to consider reparations for the transatlantic slave trade and take other ⁠measures to address the enduring ⁠legacy of racial ​discrimination. Guidance published on Monday by the committee on the elimination of racial discrimination (CERD) said the obligations arose from ⁠a legally binding 1965 convention on racial discrimination, not from the legal standards that existed when the slave trade took place. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T11:54:16.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/iran-economy-crisis-usa-launches-sanctions-inflation-trump",
+        "title": "Iran’s economy in crisis as US launches new sanctions campaign",
+        "analysisText": "Trump’s Operation Economic Outcast is expected to push many Iranians into deeper poverty as food inflation soars For many Iranians, the new US sanctions campaign, called Operation Economic Outcast, seems superfluous given the grim economic situation in their country. Iranians are facing runaway food inflation, closed petrol stations and a seemingly never-ending depreciation of the nation’s currency caused by a lack of foreign exchange reserves. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T13:00:26.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/morocco-ceuta-border-breach-spanish-pm-migration-pedro-sanchez",
+        "title": "Morocco not to blame for Ceuta border breach, says Spanish PM",
+        "analysisText": "Pedro Sánchez says two countries cooperating and accuses Israel and Russia of spreading fake news about migration Spain’s prime minister, Pedro Sánchez, has said there is no evidence to suggest the Moroccan government was behind last month’s massive border crossing into Ceuta but accused Israel and Russia of spreading disinformation. As many as 141 people are thought to have died trying to enter the Spanish enclave at the end of July. The influx of about 70,000 men, women and children unleashed a political crisis, a humanitarian emergency and reignited tensions within the EU over immigration . Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T10:21:56.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/nepal-tibet-floods-rescuers-hundreds-trapped-hydropower",
+        "title": "Nepal rescuers race to reach hundreds feared trapped in hydropower tunnels",
+        "analysisText": "Workers thought to be stuck in underground areas at 11 sites after last week’s devastating flash floods Rescue teams are working to reach more than 900 missing hydropower workers, hundreds of whom are feared trapped in the tunnels and underground areas of 12 hydropower projects in Nepal after the devastating flash floods , ​the ⁠country’s disaster ​management authority has said. The death toll from the ⁠unprecedented deluge of ice, rock, mud ​and debris on Wednesday last week has risen to 939 people, with 16 more dead reported in Tibet. More than 4,400 are missing on the two sides of the border. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T15:56:31.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/this-is-india-what-the-nepal-tibet-floods-tell-us-about-the-future-of-indias-himalayas",
+        "title": "‘The mountains are changing’: What the floods tell us about the future of India’s Himalayas",
+        "analysisText": "As families await news of missing loved ones, the disaster is a stark reminder of how the climate crisis is creating a fast-growing threat. Plus, the town considered India’s ‘Jurassic Park’ • Don’t get This is India delivered to your inbox? Sign up here It has been hard not to despair while watching the ruinous floods swallow parts of Nepal , and harder, still knowing that the agony compounds each passing day for dozens of Indian families whose members remain unaccounted for. Social media is awash with desperate pleas, photos and details of the young and old, men and women, from Mumbai to Kolkata, posted by families searching for traces of life. The disaster unfolded when a melting glacier slammed into the valley below, unleashing a deadly cascade of rock and ice down the Bhote Kashi River, which flows from Tibet into Nepal. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T06:30:46.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/aug/31/trump-threatens-further-action-us-iran-exchange-fire",
+        "title": "Trump threatens further action as US and Iran exchange fire in new flare-up",
+        "analysisText": "Washington says it acted after observing Iran was planning to deploy fresh mines in strait of Hormuz The US and Iran have exchanged fire for the first time in a month, with missiles and drones fired at Iranian rocket launchers on an island in the strait of Hormuz, and Iran targeting US military bases in Jordan and the United Arab Emirates in response. The US president, Donald Trump, on Monday threatened further action. The US is trying to prise open Tehran’s grip on shipping going through the strait, which before the war accounted for a fifth of the world’s seaborne energy supply. Washington claimed that Iranian control over the waterway had been loosened by repeated US attacks on Iranian missile launchers and radars. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T17:13:55.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/canada-liberals-special-elections-mark-carney",
+        "title": "Canada’s ruling Liberals sweep special elections in boost to Mark Carney",
+        "analysisText": "Three projected victories are a message to US that Carney has support of the Canadian people, says one lawmaker Canada’s ruling Liberal party has swept three special elections, a result that showed voters backing the prime minister, Mark Carney, after his face-off with Donald Trump . The Canadian Press, Canada’s national news agency, projected Liberal victories in Chicoutimi-Le Fjord in Quebec, Beaches-East York in Toronto and North Vancouver-Capilano in British Columbia. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T07:42:50.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/iceland-ties-eu-no-vote-not-brexit-style-rejection",
+        "title": "Iceland’s close ties with EU mean no vote is not a Brexit-style rejection",
+        "analysisText": "A yes to membership would have given Brussels a boost but Icelanders have not voted to isolate themselves Iceland’s 52.8% to 47.2% vote against reopening EU accession talks is, undeniably, a blow for Brussels. But claiming it as a Brexit-style victory for “national sovereignty” or evidence of broad rejection of the EU misrepresents the reality of the island’s relationship with the bloc. For the EU, Iceland was a dream candidate: small, stable, prosperous and strategically located in an increasingly contested Arctic. Eager as it is to wield more geopolitical clout and revive flagging momentum around enlargement, a vote in favour would have given Brussels a very welcome boost. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T04:00:43.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/madrid-f1-circuit-noise-levels-madring",
+        "title": "Madrid residents brace for noise and disruption from new F1 circuit",
+        "analysisText": "City council emphasises economic case for Madring amid local outrage over disruption and environmental impact Opponents of Madrid’s newly constructed Formula One circuit have accused the regional authorities of putting profit before people’s wellbeing after tests for the inaugural Spanish Grand Prix at the track later this month yielded noise levels that were many times the legal decibel limit. The regional government of Madrid and the city council are hoping that the 5.4km-long (3.3 miles) Madring circuit – which has been built in the north-east of the Spanish capital at a cost of €83m (£71m) – will attract visitors, boost the local economy and put the city firmly on the motor racing map. The Madring bills itself as “a perfectly connected circuit: just 20 minutes from the city centre”. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T04:00:46.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/nepal-tibet-flood-deaths-police-relatives-dna-identification",
+        "title": "Nepal-Tibet flood deaths pass 1,000 as police ask relatives for DNA to identify victims",
+        "analysisText": "Relatives of missing tourists asked for blood samples and photos, as efforts continue to rescue trapped hydropower workers Nepal-Tibet floods – latest updates Visual guide: How the Nepal-Tibet flash flood unfolded Nepali rescuers have built temporary bridges to reach remote areas and dug through the ruins of hydropower projects in the Himalayas to rescue hundreds of trapped workers, as the death toll passed 1,000 nearly ⁠a week after devastating ​floods left a trail of destruction across the country’s towns and valleys. About 600 people remain stuck in several devastated hydropower stations that have become the focus of rescue efforts. The prime ⁠minister, Balendra Shah, said more than 11,000 people had been rescued across the affected region, and power and communication lines had been restored in some areas. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:04:26.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/record-breeding-worlds-heaviest-parrot-nz-endangered-kakapo",
+        "title": "Kākāpō rising: 90 chicks swell population of the world’s heaviest parrot",
+        "analysisText": "Critically endangered New Zealand bird enjoys record breeding season triggered by mass fruiting of native tree, pushing its numbers to 325 The population of the world’s heaviest parrot, the kākāpō , has surpassed 300 birds for the first time in 75 years, after a record breeding season triggered by the mass fruiting of a native New Zealand tree. Ninety chicks were officially added to the population of the critically endangered birds on 1 September, pushing the total to 325 – a record high since recovery efforts began. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T02:57:21.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/russia-kills-sixth-night-drone-attacks-ukraine-kyiv",
+        "title": "Russia kills at least 12 on sixth night of drone attacks on Kyiv",
+        "analysisText": "Zelenskyy says Moscow is capitalising on shortage of US-made Patriot interceptors to lower morale in capital Europe live – latest updates At least 12 people have been killed in and around Kyiv overnight as Ukraine’s capital endured a sixth consecutive night of Russian drone and missile attacks aimed at shattering infrastructure and lowering the morale of the city. Eight of the dead were reported killed in Kyiv, including seven at a railway depot on the city’s left bank, and four more in the surrounding region, after hours of air alerts culminating in a wave of strikes at about 2.30am. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T09:59:40.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/2026/sep/01/thailand-pattaya-uss-abraham-lincoln-sailors-marines",
+        "title": "Thai resort prepares to host USS Abraham Lincoln sailors after more than 270 days at sea",
+        "analysisText": "Security stepped up in Pattaya before arrival of thousands of sailors and marines whose deployment was extended due to US war in Iran Authorities in the Thai resort city of Pattaya have stepped up security as they prepare to welcome thousands of sailors and marines from the USS Abraham Lincoln who have spent more than 270 consecutive days at sea . “About 600 officials will provide security and other necessary assistance,” the provincial governor, Narit Niramaiwong, told AFP. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T08:30:51.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/live/2026/aug/31/us-iran-israel-hormuz-oil-donald-trump-larak-kharg-island-uae-jordan-latest-news-updates",
+        "title": "Trump says US will ‘hit Iran hard’ as hostilities resume – as it happened",
+        "analysisText": "Iran responded to an assault on its Larak Island by targeting US bases in Jordan Trump threatens further action as US and Iran exchange fire in new flare-up Coinciding with this week’s G20 meeting , the EU has issued a statement saying it will work with the US and other allied countries to maintain economic pressure against Iran. “The ‌EU welcomes efforts at ensuring that Iran ceases its destabilising activities and engages in peace negotiations with good ‌faith, also through additional economic pressure, including through ​the US-led Operation Economic Outcast,” it said in reference to the pressure strategy the White House describes as “an unprecedented campaign to sever every remaining economic lifeline sustaining” the Islamic republic. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-31T17:17:13.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.theguardian.com/world/live/2026/sep/01/ukraine-russia-strikes-attacks-odesa-zelenskyy-putin-eu-defence-europe-latest-news-updates",
+        "title": "At least 12 people killed in Russian overnight attacks on Ukraine – Europe live",
+        "analysisText": "Zelenskyy says dozens more injured as strikes leave thousands without electricity in Odesa region Over in Brussels, the European Commission is just starting its first midday briefing of the autumn. It opens with an announcement that Commission president Ursula von der Leyen will receive Nato’s Mark Rutte tomorrow. This comes amid growing scrutiny of Russia’s activities on the eastern flank. Continue reading...",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-09-01T10:39:31.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "theguardian.com",
+        "connectorName": "Guardian"
+      },
+      {
+        "url": "https://www.wmuk.org/npr-news/2026-08-30/canada-claps-back-at-trumps-efforts-to-rename-lake-ontario-as-lake-america",
+        "title": "Canada claps back at Trump's efforts to rename Lake Ontario as 'Lake America'",
+        "analysisText": "Broadcast excerpt the station's feed supplied.",
+        "analysisTextMode": "feed_excerpt",
+        "publishedAt": "2026-08-30T19:00:00.000Z",
+        "tone": null,
+        "storyId": null,
+        "extractionAttemptedAt": false,
+        "publisherDomain": "wmuk.org",
+        "connectorName": "WMUK"
+      }
+    ],
+    "runs": [
+      {
+        "connectorName": "NPR",
+        "status": "succeeded",
+        "discovered": 3,
+        "inserted": 1,
+        "enriched": 1,
+        "duplicate": 1,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": "Sun, 30 Aug 2026 11:23:58 -0400"
+      },
+      {
+        "connectorName": "NPR",
+        "status": "succeeded",
+        "discovered": 3,
+        "inserted": 0,
+        "enriched": 0,
+        "duplicate": 3,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": "Sun, 30 Aug 2026 11:23:58 -0400"
+      },
+      {
+        "connectorName": "NPR again",
+        "status": "succeeded",
+        "discovered": 3,
+        "inserted": 0,
+        "enriched": 0,
+        "duplicate": 3,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": "Sun, 30 Aug 2026 11:23:58 -0400"
+      },
+      {
+        "connectorName": "WMUK",
+        "status": "succeeded",
+        "discovered": 1,
+        "inserted": 1,
+        "enriched": 0,
+        "duplicate": 0,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": null
+      },
+      {
+        "connectorName": "BBC",
+        "status": "succeeded",
+        "discovered": 3,
+        "inserted": 3,
+        "enriched": 0,
+        "duplicate": 0,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": "Sun, 30 Aug 2026 15:31:58 GMT"
+      },
+      {
+        "connectorName": "BBC bad",
+        "status": "succeeded",
+        "discovered": 3,
+        "inserted": 0,
+        "enriched": 0,
+        "duplicate": 1,
+        "rejectedByPolicy": 0,
+        "failed": 2,
+        "errorSummary": "item has no parseable date: Iceland votes against restarting EU membership talks; item link is not an absolute http(s) URL: /news/articles/c9qr750je1go",
+        "cursor": "Sun, 30 Aug 2026 15:31:58 GMT"
+      },
+      {
+        "connectorName": "Guardian",
+        "status": "succeeded",
+        "discovered": 45,
+        "inserted": 45,
+        "enriched": 0,
+        "duplicate": 0,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": null
+      },
+      {
+        "connectorName": "Guardian full text",
+        "status": "succeeded",
+        "discovered": 45,
+        "inserted": 0,
+        "enriched": 0,
+        "duplicate": 45,
+        "rejectedByPolicy": 0,
+        "failed": 0,
+        "errorSummary": null,
+        "cursor": null
+      }
+    ],
+    "enrichments": [
+      {
+        "connectorName": "NPR",
+        "url": "https://www.npr.org/2026/08/30/nx-s1-5946399/africa-dolly-parton-fans"
+      }
+    ]
+  }
+}

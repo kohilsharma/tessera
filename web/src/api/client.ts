@@ -920,6 +920,68 @@ export function getAdminPublishers(params: { q?: string; page?: number } = {}): 
   return getJson(`/api/v1/admin/publishers${toQueryString(params)}`, "Could not load Publishers");
 }
 
+// Ported from frontend/src/api/client.ts (S01-19). Mirrors server/src/tessera/routes/ingestion.py. All Admin-only on the API; the
+// console is only ever rendered for an Admin. The run command is an enqueue, so what comes back is an acknowledgement and not a
+// run: the IngestionRun appears in the dashboard payload once the worker has executed it (ADR-0024).
+export type IngestionRunAccepted = { connectorId: string; status: "accepted" };
+
+export function runIngestionConnector(connectorId: string): Promise<IngestionRunAccepted> {
+  return sendJson("POST", `/api/v1/ingestion/connectors/${connectorId}/run`, undefined, "Could not run this connector");
+}
+
+export function setConnectorEnabled(connectorId: string, enabled: boolean): Promise<ConnectorSummary> {
+  return sendJson("PATCH", `/api/v1/ingestion/connectors/${connectorId}`, { enabled }, "Could not update this connector");
+}
+
+export type ConnectorInput = {
+  name: string;
+  kind: ConnectorKind;
+  endpoint: string;
+  feedProvidesFullText?: boolean | null;
+  enabled?: boolean;
+};
+
+export function createIngestionConnector(input: ConnectorInput): Promise<ConnectorSummary> {
+  return sendJson("POST", "/api/v1/ingestion/connectors", input, "Could not create this connector");
+}
+
+export function updateIngestionConnector(connectorId: string, input: Partial<ConnectorInput>): Promise<ConnectorSummary> {
+  return sendJson("PATCH", `/api/v1/ingestion/connectors/${connectorId}`, input, "Could not update this connector");
+}
+
+// No `id`: the reference's body never carried one (TypeORM's `remove` clears it), and the parity case compares the body.
+export type ConnectorDeleteResult = { status: "deleted"; runsRetained: number; message: string };
+
+export function deleteIngestionConnector(connectorId: string): Promise<ConnectorDeleteResult> {
+  return sendJson("DELETE", `/api/v1/ingestion/connectors/${connectorId}`, undefined, "Could not delete this connector");
+}
+
+// The run drill-down: one run's articles, inserted or enriched, with no Story-membership filter, because a clickable count lands
+// on exactly the rows it counted. `story` is a membership label (whether a row can open its Article record), not a filter.
+export type RunArticle = {
+  id: string;
+  title: string;
+  url: string;
+  publishedAt: string;
+  analysisTextMode: AnalysisTextMode;
+  publisher: { id: string; name: string };
+  story: { id: string; slug: string; title: string } | null;
+};
+
+export type IngestionRunArticles = {
+  run: IngestionRunSummary;
+  kind: "inserted" | "enriched";
+  items: RunArticle[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export function getIngestionRunArticles(runId: string, kind: "inserted" | "enriched", page: number): Promise<IngestionRunArticles> {
+  return getJson(`/api/v1/ingestion/runs/${runId}/articles${toQueryString({ kind, page })}`, "Could not load this run's articles");
+}
+
 // Ported from frontend/src/api/client.ts (S01-17). Mirrors server/src/tessera/routes/briefs.py.
 export const DEFAULT_ARTICLE_CAPACITY_LIMIT = 20;
 

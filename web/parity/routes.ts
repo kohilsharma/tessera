@@ -347,6 +347,30 @@ ROUTES.push(
     isolate: true,
     session: "investor",
   },
+  // S01-19: the two ingestion registers by region, and the run page a count links into (the run with the most linked rows).
+  {
+    name: "dashboard-admin-connectors",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Ingestion connectors")} .entry`,
+    region: adminRegister("Ingestion connectors"),
+    session: "admin",
+  },
+  {
+    name: "dashboard-admin-ingestion-runs",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Ingestion runs")} .entry`,
+    region: adminRegister("Ingestion runs"),
+    session: "admin",
+  },
+  {
+    name: "admin-ingestion-run",
+    path: `/admin/ingestion-runs/{sql:SELECT "ingestionRunId" FROM articles WHERE "ingestionRunId" IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}`,
+    palettes: ROLE_PALETTES[2][2],
+    ready: "main.index .entry",
+    session: "admin",
+  },
   {
     name: "dashboard-admin-prompts",
     path: "/dashboard/admin",

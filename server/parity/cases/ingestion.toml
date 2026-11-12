@@ -1,0 +1,384 @@
+# The five Admin handlers of /api/v1/ingestion (S01-19, #138): connector create, update, delete, the run trigger and the run's
+# articles. The connectors list is `GET /dashboard/admin` (dashboard.toml).
+#
+# Read-only cases cover access (401 signed out, 403 for a Student and an Investor, before the id or body is looked at), every
+# validation and lookup refusal (none writes), the 202 on the trigger (it publishes to Redis: BullMQ on Express with no worker
+# running, Celery on FastAPI, and neither touches Postgres), and the run drill-down on the template's real runs: the largest
+# inserted set (paged), the largest enriched set, and a run with nothing attributed. Four cases write, each costing a fresh clone
+# pair: a create (trimmed fields, `feedProvidesFullText: null` read as false), an update that changes the kind (so the feed policy
+# is cleared), a delete of a connector whose runs and articles outlive it (their connector id becomes NULL), and a run trigger on a
+# disabled connector (422, nothing queued). The queue itself is asserted in tests/test_ingestion_queue.py with a real worker.
+
+# --- access ---
+
+[[case]]
+id = "ingestion-create-signed-out"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+body = { name = "x", kind = "rss", endpoint = "https://x.example/feed.xml" }
+expect_status = 401
+
+[[case]]
+id = "ingestion-run-signed-out"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}/run'''
+expect_status = 401
+
+[[case]]
+id = "ingestion-articles-signed-out"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''
+expect_status = 401
+
+[[case]]
+id = "ingestion-create-student"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "student"
+body = { name = "x", kind = "rss", endpoint = "https://x.example/feed.xml" }
+expect_status = 403
+
+[[case]]
+id = "ingestion-update-student"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}'''
+session = "student"
+body = { enabled = false }
+expect_status = 403
+
+[[case]]
+id = "ingestion-delete-student"
+method = "DELETE"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}'''
+session = "student"
+expect_status = 403
+
+[[case]]
+id = "ingestion-run-investor"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}/run'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "ingestion-articles-investor"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''
+session = "investor"
+expect_status = 403
+
+[[case]]
+id = "ingestion-delete-bad-id-student"
+method = "DELETE"
+path = '''/api/v1/ingestion/connectors/not-a-uuid'''
+session = "student"
+expect_status = 403
+
+# --- create: every refusal ---
+
+[[case]]
+id = "ingestion-create-empty-body"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = {}
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-no-body"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-array-body"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+raw_body = '''[1]'''
+request_headers = { "Content-Type" = "application/json" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-unknown-field"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "x", kind = "rss", endpoint = "https://x.example/feed.xml", cursor = "1" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-missing-endpoint"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "x", kind = "rss" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-blank-name"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "   ", kind = "rss", endpoint = "https://x.example/feed.xml" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-unknown-kind"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "x", kind = "atom", endpoint = "https://x.example/feed.xml" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-seeded-kind"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "Second DOC", kind = "gdelt_doc", endpoint = "https://api.example/doc" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-full-text-string"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "x", kind = "rss", endpoint = "https://x.example/feed.xml", feedProvidesFullText = "yes" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-create-duplicate-name"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+body = { name = "NPR World (RSS)", kind = "rss", endpoint = "https://other.example/feed.xml" }
+expect_status = 422
+
+# --- update: every refusal ---
+
+[[case]]
+id = "ingestion-update-empty-body-bad-id"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/not-a-uuid'''
+session = "admin"
+body = {}
+expect_status = 422
+
+[[case]]
+id = "ingestion-update-unknown-field"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}'''
+session = "admin"
+body = { id = "x" }
+expect_status = 422
+
+[[case]]
+id = "ingestion-update-kind-not-a-string"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors ORDER BY name LIMIT 1}'''
+session = "admin"
+body = { kind = 7 }
+expect_status = 422
+
+[[case]]
+id = "ingestion-update-bad-id"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/not-a-uuid'''
+session = "admin"
+body = { enabled = true }
+expect_status = 404
+
+[[case]]
+id = "ingestion-update-unknown-connector"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/00000000-0000-4000-8000-000000000000'''
+session = "admin"
+body = { enabled = true }
+expect_status = 404
+
+[[case]]
+id = "ingestion-update-duplicate-name"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors WHERE name = 'Krebs on Security (RSS)'}'''
+session = "admin"
+body = { name = "NPR World (RSS)" }
+expect_status = 422
+
+# --- delete and run: lookup refusals ---
+
+[[case]]
+id = "ingestion-delete-bad-id"
+method = "DELETE"
+path = '''/api/v1/ingestion/connectors/not-a-uuid'''
+session = "admin"
+expect_status = 404
+
+[[case]]
+id = "ingestion-delete-unknown-connector"
+method = "DELETE"
+path = '''/api/v1/ingestion/connectors/00000000-0000-4000-8000-000000000000'''
+session = "admin"
+expect_status = 404
+
+[[case]]
+id = "ingestion-run-bad-id"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/not-a-uuid/run'''
+session = "admin"
+expect_status = 404
+
+[[case]]
+id = "ingestion-run-unknown-connector"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/00000000-0000-4000-8000-000000000000/run'''
+session = "admin"
+expect_status = 404
+
+# The trigger answers 202 and publishes; nothing in Postgres changes, so this shares the read-only pair. Pressing it twice is
+# the dedupe (BullMQ's job id, a Redis key on Celery): both presses are accepted.
+[[case]]
+id = "ingestion-run-accepted"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors WHERE name = 'NPR World (RSS)'}/run'''
+session = "admin"
+repeat = 2
+expect_status = 202
+tables = ["ingestion_runs", "ingestion_connectors"]
+
+# --- the run's articles ---
+
+[[case]]
+id = "ingestion-articles-inserted"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT "ingestionRunId" FROM articles WHERE "ingestionRunId" IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}/articles'''
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "ingestion-articles-inserted-page-3"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT "ingestionRunId" FROM articles WHERE "ingestionRunId" IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}/articles'''
+query = { kind = "inserted", page = "3" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "ingestion-articles-enriched"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT "runId" FROM ingestion_run_enrichments GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}/articles'''
+query = { kind = "enriched" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "ingestion-articles-nothing-attributed"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs r WHERE NOT EXISTS (SELECT 1 FROM articles a WHERE a."ingestionRunId" = r.id) ORDER BY id LIMIT 1}/articles'''
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "ingestion-articles-page-past-the-end"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT "runId" FROM ingestion_run_enrichments GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1}/articles'''
+query = { kind = "enriched", page = "9" }
+session = "admin"
+expect_status = 200
+
+[[case]]
+id = "ingestion-articles-bad-kind"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''
+query = { kind = "duplicate" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "ingestion-articles-page-zero"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''
+query = { page = "0" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "ingestion-articles-page-not-a-number"
+method = "GET"
+path = '''/api/v1/ingestion/runs/{sql:SELECT id FROM ingestion_runs ORDER BY id LIMIT 1}/articles'''
+query = { page = "two" }
+session = "admin"
+expect_status = 422
+
+[[case]]
+id = "ingestion-articles-unknown-run"
+method = "GET"
+path = '''/api/v1/ingestion/runs/00000000-0000-4000-8000-000000000000/articles'''
+session = "admin"
+expect_status = 404
+
+[[case]]
+id = "ingestion-articles-bad-run-id"
+method = "GET"
+path = '''/api/v1/ingestion/runs/not-a-uuid/articles'''
+session = "admin"
+expect_status = 404
+
+[[case]]
+id = "ingestion-articles-bad-id-before-bad-kind"
+method = "GET"
+path = '''/api/v1/ingestion/runs/not-a-uuid/articles'''
+query = { kind = "duplicate" }
+session = "admin"
+expect_status = 404
+
+# --- writes: one clone pair each ---
+
+[[case]]
+id = "ingestion-create-writes"
+method = "POST"
+path = '''/api/v1/ingestion/connectors'''
+session = "admin"
+writes = true
+tables = ["ingestion_connectors"]
+body = { name = "  Parity Feed  ", kind = "rss", endpoint = "  https://parity.example/feed.xml  ", feedProvidesFullText = false, enabled = true }
+expect_status = 201
+[[case.ignore]]
+path = "$.id"
+reason = "gen_random_uuid() differs per clone; the row's other columns are compared"
+[[case.ignore]]
+path = "db.ingestion_connectors.id"
+reason = "gen_random_uuid() differs per clone"
+[[case.ignore]]
+path = "db.ingestion_connectors.createdAt"
+reason = "the clone's wall clock"
+
+[[case]]
+id = "ingestion-update-writes"
+method = "PATCH"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors WHERE name = 'Krebs on Security (RSS)'}'''
+session = "admin"
+writes = true
+tables = ["ingestion_connectors"]
+body = { name = "  Krebs renamed  ", kind = "gdelt_doc", endpoint = " https://api.example/doc?query=krebs " }
+expect_status = 200
+
+[[case]]
+id = "ingestion-delete-writes"
+method = "DELETE"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors WHERE name = 'NPR World (RSS)'}'''
+session = "admin"
+writes = true
+tables = ["ingestion_connectors", "ingestion_runs"]
+expect_status = 200
+
+[[case]]
+id = "ingestion-run-disabled"
+method = "POST"
+path = '''/api/v1/ingestion/connectors/{sql:SELECT id FROM ingestion_connectors WHERE name = 'NPR World (RSS)'}/run'''
+session = "admin"
+writes = true
+setup = ["UPDATE ingestion_connectors SET enabled = false WHERE name = 'NPR World (RSS)'"]
+tables = ["ingestion_runs"]
+expect_status = 422
