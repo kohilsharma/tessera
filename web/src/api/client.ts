@@ -697,7 +697,7 @@ export function getEdgeCitations(
 // --- Dashboards (S01-13). Ported unchanged from frontend/src/api/client.ts; the Investor dashboard and watchlist are S01-16's. ---
 
 // The study session's counts: a Student with no cards has a deck to make, and a Student with nothing due is finished for
-// today. `nextDueAt` is what lets the second of those say when. Study itself arrives with S01-18.
+// today. `nextDueAt` is what lets the second of those say when. The study session (S01-18) reads the same counts.
 export type StudySummary = {
   dueCount: number;
   totalCount: number;
@@ -1021,4 +1021,91 @@ export async function fetchBriefCoverImage(coverImageUrl: string): Promise<Blob>
   const res = await authFetch(coverImageUrl);
   if (!res.ok) throw new Error(await parseErrorMessage(res, "Could not load this cover image"));
   return res.blob();
+}
+
+// #58: the Student's flashcards (ADR-0021). A card is a question in front of an
+// AnalysisClaim, so its answer and citations are the claim's own — the same cited
+// claims the analysis register renders, read back through the frozen EvidenceSet
+// (backend/src/flashcards/deck.ts). Nothing here can carry an uncited answer.
+export type FlashcardCitation = {
+  evidenceId: string;
+  articleId: string;
+  title: string;
+  publisherName: string;
+  publishedAt: string;
+};
+
+export type Flashcard = {
+  id: string;
+  question: string;
+  answer: string;
+  claimType: ClaimType;
+  citations: FlashcardCitation[];
+  storyId: string | null;
+  storyTitle: string;
+  generationRunId: string | null;
+  // SM-2's state, as the backend advances it. Shown rather than hidden: a reader
+  // deciding how hard a card was is entitled to know it comes back in six days.
+  repetitions: number;
+  easeFactor: number;
+  intervalDays: number;
+  dueAt: string;
+  lastReviewedAt: string | null;
+};
+
+// The study session: what is due now, with `StudySummary`'s counts (Dashboards section above).
+export type StudyDeck = StudySummary & {
+  items: Flashcard[];
+  cards?: Flashcard[];
+};
+
+// SM-2 grades 0–5; these are the four a person can tell apart. The numbers are the
+// algorithm's (backend/src/flashcards/sm2.ts) — 3 is the pass mark, so "Again" is the
+// only one that lapses the card.
+export type ReviewGrade = 0 | 1 | 2 | 3 | 4 | 5;
+
+export const REVIEW_GRADES = [
+  { grade: 0, label: "Again" },
+  { grade: 3, label: "Hard" },
+  { grade: 4, label: "Good" },
+  { grade: 5, label: "Easy" },
+] as const satisfies readonly { grade: ReviewGrade; label: string }[];
+
+export function getStudyDeck(): Promise<StudyDeck> {
+  return getJson("/api/v1/flashcards", "Could not load your flashcards");
+}
+
+export function reviewFlashcard(id: string, grade: ReviewGrade): Promise<Flashcard> {
+  return sendJson("POST", `/api/v1/flashcards/${id}/reviews`, { grade }, "Could not record this review");
+}
+
+export type AllFlashcards = {
+  cards: Flashcard[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+
+export function getAllFlashcards(options: { page?: number; pageSize?: number; status?: "all" | "due" | "upcoming"; q?: string } = {}): Promise<AllFlashcards> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) if (value !== undefined && value !== "") params.set(key, String(value));
+  return getJson(`/api/v1/flashcards/all${params.size ? `?${params}` : ""}`, "Could not load your flashcards");
+}
+
+export function generateFlashcardsFromSearch(input: { q: string; count: 5 | 10 | 20; answerLength: "one_word" | "one_line" | "full" }): Promise<{ cards: Flashcard[] }> {
+  return sendJson("POST", "/api/v1/flashcards/search", input, "Could not generate flashcards");
+}
+
+export function updateFlashcard(id: string, input: { question?: string; answer?: string }): Promise<Flashcard> {
+  return sendJson("PATCH", `/api/v1/flashcards/${id}`, input, "Could not update flashcard");
+}
+
+export async function deleteFlashcard(id: string): Promise<void> {
+  const res = await authFetch(`/api/v1/flashcards/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(await parseErrorMessage(res, "Could not delete flashcard"));
+}
+
+export function getFlashcardHistory(id: string): Promise<{ items: { grade: number; reviewedAt: string }[] }> {
+  return getJson(`/api/v1/flashcards/${id}/history`, "Could not load study history");
 }

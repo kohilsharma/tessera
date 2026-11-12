@@ -25,6 +25,7 @@ from tessera.db.models import (
     WatchlistItem,
 )
 from tessera.db.session import get_session
+from tessera.flashcards.deck import load_study_summary
 from tessera.generation.comparable import comparable_stories
 from tessera.lib.corpus_counts import USER_ROLES, load_corpus_counts
 from tessera.lib.encoding import JSONResponse
@@ -50,28 +51,6 @@ WATCHLIST_DASHBOARD_LIMIT = 50
 # `MIN_SURVIVING_CLAIMS` and `MAX_REQUESTED_CLAIMS` in `backend/src/generation/config.ts`; the generation port (#134) owns them.
 PROMPT_CLAIM_COUNT_RANGE = {"min": 2, "max": 8}
 
-# A card is readable only when its citation resolves inside the EvidenceSet it owns (`VALID_CARD_CITATION` in
-# `backend/src/flashcards/deck.ts`, copied). The Study port (#137) takes this over.
-VALID_CARD_CITATION = """(
-  EXISTS (
-    SELECT 1
-      FROM "flashcard_citations" fc
-      JOIN "evidence_sets" fes ON fes."id" = f."evidenceSetId"
-      JOIN "evidence_set_articles" fesa
-        ON fesa."evidenceSetId" = fes."id" AND fesa."evidenceId" = fc."evidenceId"
-     WHERE fc."flashcardId" = f."id"
-  )
-  OR EXISTS (
-    SELECT 1
-      FROM "analysis_claims" vc
-      JOIN "generation_runs" vr ON vr."id" = vc."generationRunId"
-      JOIN "claim_evidence" vce ON vce."claimId" = vc."id"
-      JOIN "evidence_set_articles" vesa
-        ON vesa."evidenceSetId" = vr."evidenceSetId" AND vesa."evidenceId" = vce."evidenceId"
-     WHERE vc."id" = f."claimId"
-  )
-)"""
-
 
 def entity_row(row: Any) -> dict[str, Any]:
     """A whole entity as TypeORM serialized it: every mapped column, in declaration order."""
@@ -85,20 +64,10 @@ def student_dashboard(user: User = Depends(require_role("student")), session: Se
         .where(IntelligenceBrief.ownerId == user.id)
         .order_by(IntelligenceBrief.updatedAt.desc())
     ).all()
-    summary = session.execute(
-        text(
-            f"""SELECT COUNT(*)::int AS "totalCount",
-                       (COUNT(*) FILTER (WHERE "dueAt" <= now()))::int AS "dueCount",
-                       MIN("dueAt") FILTER (WHERE "dueAt" > now()) AS "nextDueAt"
-                  FROM "flashcards" f
-                 WHERE f."ownerId" = :owner AND {VALID_CARD_CITATION}"""
-        ),
-        {"owner": user.id},
-    ).mappings().one()
     return JSONResponse({
         "role": "student",
         "studyCollections": [{"id": b.id, "title": b.title, "category": b.category} for b in briefs],
-        "flashcards": dict(summary),
+        "flashcards": load_study_summary(session, user.id),
     })
 
 

@@ -16,7 +16,7 @@ from tessera.auth.deps import current_user
 from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
-from tessera.lib.hybrid_search import SearchFilters, embed_query_or_none, hybrid_search_article_ids
+from tessera.lib.hybrid_search import SearchFilters, embed_for_search, hybrid_search_article_ids
 from tessera.lib.list_query import JS_WHITESPACE, joined, parse_list_query, single, to_envelope
 from tessera.lib.public_views import to_public_article
 from tessera.lib.routing import ExpressRoute
@@ -52,9 +52,7 @@ def _matches(request: Request, session: Session, cap: int | None = None):
     else:
         filters = SearchFilters(parsed.page, parsed.page_size, parsed.sort_by, parsed.sort_dir, parsed.category, parsed.date_from, parsed.date_to, ticker)
 
-    state, settings = request.app.state, request.app.state.settings
-    model = settings.embedding_model.strip() or "mock"
-    vector = embed_query_or_none(q, state.embedder, state.cache, model, settings.search_embedding_cache_ttl_seconds) if q else None
+    vector = embed_for_search(request.app.state, q) if q else None
     hits, total = hybrid_search_article_ids(session, q, filters, vector)
     rows = (
         session.execute(

@@ -49,3 +49,14 @@ def test_briefs_file_loads_uploads_and_four_write_cases():
     assert boundary.uploads and boundary.tables == ["intelligence_briefs"] and not boundary.writes
     assert cases["briefs-cover-upload-no-file"].form == {"coverImage": "just text"}
     assert all(c.expect_status for c in cases.values())
+
+
+def test_flashcards_file_loads_with_five_write_cases_and_every_status_stated():
+    cases = {c.id: c for c in load_all() if c.id.startswith("flashcards-")}
+    assert sorted(c.id for c in cases.values() if c.writes) == [
+        "flashcards-delete-another-students-card", "flashcards-edit", "flashcards-make-from-analysis", "flashcards-review-rounds-half-up",
+        "flashcards-search-deck",
+    ]
+    assert cases["flashcards-review-rounds-half-up"].setup[0].startswith("UPDATE flashcards SET repetitions = 3")
+    assert cases["flashcards-all-paged-by-due-date"].query == {"page": "2", "pageSize": "5", "sort": "dueAt:asc"}
+    assert all(c.expect_status for c in cases.values())
