@@ -374,6 +374,23 @@ ROUTES.push(
     region: adminRegister("Clustering runs"),
     session: "admin",
   },
+  // S01-22: the two Entity registers by region. The template holds resolution runs and a merge queue, so both read real rows.
+  {
+    name: "dashboard-admin-entity-runs",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Entity resolution runs")} .entry, ${adminRegister("Entity resolution runs")} .state-empty`,
+    region: adminRegister("Entity resolution runs"),
+    session: "admin",
+  },
+  {
+    name: "dashboard-admin-entity-review",
+    path: "/dashboard/admin",
+    palettes: ROLE_PALETTES[2][2],
+    ready: `${adminRegister("Entity merge review")} .entry, ${adminRegister("Entity merge review")} .state-empty`,
+    region: adminRegister("Entity merge review"),
+    session: "admin",
+  },
   {
     name: "dashboard-admin-clustering-review",
     path: "/dashboard/admin",
@@ -388,8 +405,8 @@ ROUTES.push(
     palettes: ROLE_PALETTES[2][2],
     ready: `${adminRegister("Story merge")} input[placeholder^="Type a Story title"]`,
     region: adminRegister("Story merge"),
-    // The region is 109.61px tall on both apps, but the reference still has the Entity registers above it (S01-22 is a placeholder
-    // on web/), so its fractional top edge differs and the screenshot rounds to 111 px on one side and 110 on the other.
+    // The region is 109.61px tall on both apps, but the reference still has the Entity registers above it (S01-22 was a placeholder
+    // on web/), so its fractional top edge differed and the screenshot rounded to 111 px on one side and 110 on the other (S01-22 ported them).
     isolate: true,
     session: "admin",
   },

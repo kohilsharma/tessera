@@ -78,6 +78,24 @@ def run_clustering_worker() -> int:
     return 0
 
 
+def run_graph_worker() -> int:
+    """The Celery worker for the graph queue, concurrency 1, in its own process so a pass over the whole annotation set is not held
+    behind the ingestion fleet. Needs DATABASE_URL and REDIS_URL; refuses the reference database."""
+    from tessera.celery_app import GRAPH_QUEUE, make_celery_app
+    from tessera.graph.tasks import build_worker_context, register_tasks
+
+    try:
+        settings = Settings()  # type: ignore[call-arg]
+        celery = make_celery_app(settings.redis_url)
+        context = build_worker_context(settings, celery)
+    except Refused as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    register_tasks(celery, context)
+    celery.worker_main(["worker", "-Q", GRAPH_QUEUE, "-c", "1", "-l", "info", "-n", "graph@%h"])
+    return 0
+
+
 def run_tick() -> int:
     """Publishes one ingestion tick (fan-out to the enabled connectors, then the GDELT retention prune) for a running worker to
     execute. Until S01-23 schedules it, this is how a tick is started. Needs REDIS_URL; refuses the reference database."""
@@ -115,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     ver.add_argument("--ts-selection", help="JSON from tests/ts/select_evidence_dump.ts for the same database; compare Python selection to it")
     commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
+    commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
     commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
     args = parser.parse_args(argv)
 
@@ -122,6 +141,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_worker()
     if args.command == "clustering-worker":
         return run_clustering_worker()
+    if args.command == "graph-worker":
+        return run_graph_worker()
     if args.command == "tick":
         return run_tick()
     if args.command == "verify-evidence":

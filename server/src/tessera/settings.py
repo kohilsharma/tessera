@@ -8,11 +8,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from tessera.clustering.config import embed_batch_size, recency_window_hours, similarity_threshold
 from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS, DEFAULT_SYNTHESIS_TIMEOUT_MS
 from tessera.graph.config import (
+    EDGES_PER_ENTITY,
+    ENTITY_MERGE_AUTO_SIMILARITY,
+    ENTITY_MERGE_REVIEW_SIMILARITY,
     ENTITY_PROMOTION_FLOOR,
     VIEW_EDGE_CITATIONS,
     VIEW_EDGES_PER_ENTITY,
     VIEW_NODE_CAP,
     VIEW_THEME_FACETS,
+    env_fraction,
     env_number,
 )
 
@@ -76,16 +80,33 @@ class Settings(BaseSettings):
     graph_view_edges_per_entity: int = VIEW_EDGES_PER_ENTITY
     graph_view_theme_facets: int = VIEW_THEME_FACETS
     graph_view_edge_citations: int = VIEW_EDGE_CITATIONS
+    graph_edges_per_entity: int = EDGES_PER_ENTITY
+    graph_entity_merge_auto_similarity: int | float = ENTITY_MERGE_AUTO_SIMILARITY
+    graph_entity_merge_review_similarity: int | float = ENTITY_MERGE_REVIEW_SIMILARITY
 
     @field_validator("graph_entity_promotion_floor", "graph_view_nodes", "graph_view_edges_per_entity",
-                     "graph_view_theme_facets", "graph_view_edge_citations", mode="before")
+                     "graph_view_theme_facets", "graph_view_edge_citations", "graph_edges_per_entity", mode="before")
     @classmethod
     def graph_bound(cls, value, info: ValidationInfo):
         high = {
             "graph_entity_promotion_floor": 1000, "graph_view_nodes": 200, "graph_view_edges_per_entity": 100,
-            "graph_view_theme_facets": 100, "graph_view_edge_citations": 200,
+            "graph_view_theme_facets": 100, "graph_view_edge_citations": 200, "graph_edges_per_entity": 500,
         }[info.field_name]
         return env_number(info.field_name.upper(), value, cls.model_fields[info.field_name].default, low=1, high=high)
+
+    @field_validator("graph_entity_merge_auto_similarity", "graph_entity_merge_review_similarity", mode="before")
+    @classmethod
+    def merge_similarity(cls, value, info: ValidationInfo):
+        return env_fraction(info.field_name.upper(), value, cls.model_fields[info.field_name].default)
+
+    @model_validator(mode="after")
+    def review_band_is_below_the_automatic_bar(self):
+        if self.graph_entity_merge_review_similarity >= self.graph_entity_merge_auto_similarity:
+            raise ValueError(
+                f"GRAPH_ENTITY_MERGE_REVIEW_SIMILARITY ({self.graph_entity_merge_review_similarity}) must be below "
+                f"GRAPH_ENTITY_MERGE_AUTO_SIMILARITY ({self.graph_entity_merge_auto_similarity}), or nothing is ever reviewed."
+            )
+        return self
 
     @field_validator("clustering_recency_window_hours", mode="before")
     @classmethod

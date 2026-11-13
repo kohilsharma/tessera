@@ -9,7 +9,7 @@ AGENTS.md: this seam is the one documented exception to the accepted-membership 
 firehose on purpose, and membership only LABELS a citation (`story`), never filters it. Do not add a filter.
 
 Dict key order matters: the ETag hashes the response bytes, so keys follow Express's `res.json` order.
-`loadProposalCitations` (the merge queue's reader) is #141's.
+`load_proposal_citations` is the merge queue's reader.
 """
 
 from typing import Any
@@ -21,6 +21,7 @@ from tessera.graph.config import (
     GDELT_RETENTION_DAYS,
     GRAPH_EXCLUDED_NAMES_SQL,
     NEIGHBOURHOOD_DEPTH,
+    PROPOSAL_SAMPLE_ARTICLES,
 )
 from tessera.graph.edge_bound import both_ends_bound_sql
 from tessera.lib.story_membership import accepted_membership_sql
@@ -296,3 +297,41 @@ def load_edge_citations(session: Session, entity_a_id: str, entity_b_id: str, th
             for row in rows
         ],
     }
+
+
+# The reporting behind one side of a merge proposal (#67), read here and not beside the route it serves: AGENTS.md's membership
+# invariant exempts *this seam*, not a route asking the graph the same question in a query of its own. Membership LABELS a
+# citation, never filters one: a reviewer's evidence is mostly firehose reporting. Newest first, `id` breaking ties.
+PROPOSAL_CITATIONS_SQL = f"""
+  SELECT ranked."entityId", ranked."id", ranked."title", ranked."url", ranked."publishedAt",
+         ranked."storyId", ranked."storySlug", ranked."storyTitle"
+    FROM (
+      SELECT cite."entityId", a."id", a."title", a."url", a."publishedAt",
+             s."id" AS "storyId", s."slug" AS "storySlug", s."title" AS "storyTitle",
+             ROW_NUMBER() OVER (PARTITION BY cite."entityId"
+                                ORDER BY a."publishedAt" DESC, a."id") AS "rank"
+        FROM (
+          SELECT "entityAId" AS "entityId", "articleId" FROM "entity_edges"
+           WHERE "entityAId" = ANY(CAST(:ids AS uuid[]))
+          UNION
+          SELECT "entityBId", "articleId" FROM "entity_edges"
+           WHERE "entityBId" = ANY(CAST(:ids AS uuid[]))
+        ) cite
+        JOIN "articles" a ON a."id" = cite."articleId"
+        LEFT JOIN "stories" s ON s."id" = a."storyId" AND {accepted_membership_sql("a")}
+    ) ranked
+   WHERE ranked."rank" <= :sample"""
+
+
+def load_proposal_citations(session: Session, entity_ids: list[Any]) -> dict[Any, list[dict[str, Any]]]:
+    """Keyed by Entity id (as the database returns it, `uuid.UUID`), so a caller asking about both sides of every proposal on a
+    page makes one query rather than one per side."""
+    by_entity: dict[Any, list[dict[str, Any]]] = {}
+    if not entity_ids:
+        return by_entity
+    for row in session.execute(text(PROPOSAL_CITATIONS_SQL), {"ids": [str(i) for i in entity_ids], "sample": PROPOSAL_SAMPLE_ARTICLES}):
+        by_entity.setdefault(row.entityId, []).append({
+            "id": row.id, "title": row.title, "url": row.url, "publishedAt": row.publishedAt,
+            "story": {"id": row.storyId, "slug": row.storySlug, "title": row.storyTitle} if row.storyId and row.storySlug and row.storyTitle else None,
+        })
+    return by_entity

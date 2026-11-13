@@ -194,6 +194,22 @@ A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmer
 either stack.
 
 
+## Graph worker (S01-22)
+
+The Admin trigger (`POST /api/v1/graph/resolution-runs`) publishes `graph.run.v1` on queue `graph` and answers `202`; a worker runs the
+entity resolution pass (`graph/resolution.py`, the port of `runEntityResolution`) and writes the run record. Run it in its own terminal:
+
+```
+cd server && uv run tessera graph-worker   # needs DATABASE_URL and REDIS_URL; concurrency 1
+```
+
+One Redis key, `tessera:graph:run:graph-run`, is the constant dedupe job id (same `lib/run_lock.py` and TTLs as clustering), and
+`graph.tick.v1` publishes through the same lock for S01-23's Beat. There is no Beat yet. A pass is one transaction: a failure leaves the
+previous graph and writes a `failed` run row. A merge decision (`PATCH /graph/merge-proposals/:id`) is a synchronous Admin write. Merges and
+refusals are remembered by normalized name (`entity_aliases`, `entity_merge_refusals`), never by Entity id. The merge thresholds are
+`GRAPH_ENTITY_MERGE_AUTO_SIMILARITY` and `GRAPH_ENTITY_MERGE_REVIEW_SIMILARITY` (the review bar must stay below the automatic one) and the
+edge bound is `GRAPH_EDGES_PER_ENTITY`.
+
 ## Moving existing accounts to Clerk (S01-07, #126; ADR-0043)
 
 Both commands read `DATABASE_URL`, `REDIS_URL` (required by `Settings` even here) and `CLERK_SECRET_KEY`, refuse
