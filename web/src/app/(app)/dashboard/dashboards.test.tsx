@@ -8,7 +8,7 @@ import StudentDashboard from "./StudentDashboard";
 
 // Ported from frontend/src/pages/dashboards.test.tsx (S01-13): the Student dashboard, the Admin registers whose data this
 // ticket serves (accounts, corpus counts, publishers) and the shared loading and error states. The Admin registers that
-// need later tickets' routes are placeholders here, so their tests arrive with those tickets. jsdom does no layout, so how
+// are covered by their own test files. jsdom does no layout, so how
 // the pages look is the visual parity run's, not a test's.
 
 describe("Student dashboard", () => {
@@ -325,13 +325,14 @@ describe("Admin dashboard", () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = new URL(String(input), "https://console.test");
       if (url.pathname === "/api/v1/clustering/pending") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [] });
+      if (url.pathname === "/api/v1/graph/merge-proposals") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [], retainedDays: 7 });
       return url.pathname === "/api/v1/admin/publishers" ? publishers(url) : jsonResponse(payload);
     });
   }
   const dashboardRequests = () =>
     vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/v1/dashboard/admin")).length;
 
-  it("keeps the reference's register order, with a placeholder naming the ticket for each one a later ticket still owns", async () => {
+  it("keeps the reference's register order", async () => {
     mockConsole();
 
     renderWithProviders(<AdminDashboard />);
@@ -342,10 +343,6 @@ describe("Admin dashboard", () => {
       "Accounts", "Corpus counts", "Ingestion connectors", "Ingestion runs", "Clustering runs", "Entity resolution runs",
       "Clustering review", "Entity merge review", "Story merge", "Prompt versions", "Publishers",
     ]);
-    const owners: Record<string, string> = { "Entity resolution runs": "S01-22 (#141)", "Entity merge review": "S01-22 (#141)" };
-    for (const [heading, ticket] of Object.entries(owners)) {
-      expect(within(screen.getByRole("region", { name: heading })).getByRole("status")).toHaveTextContent(ticket);
-    }
   });
 
   it("counts the accounts per role and links to their management", async () => {
@@ -483,6 +480,7 @@ describe("Admin dashboard", () => {
         const url = new URL(String(input), "https://console.test");
         if (url.pathname === "/api/v1/admin/publishers") return jsonResponse(publisherPage);
         if (url.pathname === "/api/v1/clustering/pending") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [] });
+        if (url.pathname === "/api/v1/graph/merge-proposals") return jsonResponse({ page: 1, pageSize: 20, total: 0, totalPages: 1, items: [], retainedDays: 7 });
         if (url.pathname.startsWith("/api/v1/prompt-templates")) {
           return jsonResponse({ ...templates[1], ...(init?.method === "POST" ? { version: "2026-11-01", isCurrent: false } : {}) });
         }

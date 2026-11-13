@@ -9,6 +9,8 @@ from celery import Celery
 INGESTION_QUEUE = "ingestion"
 # Its own queue and its own worker process, as in the reference: an hourly pass is not held behind a fleet of feeds.
 CLUSTERING_QUEUE = "clustering"
+# And the graph's, for the reason clustering has one: a pass over the whole annotation set should not queue behind a fleet of feeds.
+GRAPH_QUEUE = "graph"
 
 
 def make_celery_app(redis_url: str) -> Celery:

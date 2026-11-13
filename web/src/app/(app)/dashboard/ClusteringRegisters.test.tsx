@@ -38,6 +38,7 @@ function mockConsole({ payload = adminPayload(), pending = [] as Record<string, 
     if (url.startsWith("/api/v1/clustering/pending")) {
       return pending === null ? new Promise<Response>(() => {}) : Promise.resolve(jsonResponse(listEnvelope(pending)));
     }
+    if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
     if (url.startsWith("/api/v1/stories")) {
       return Promise.resolve(jsonResponse(listEnvelope([storySummary("s1", "Grid interconnector delayed"), storySummary("s2", "Interconnector timetable slips")])));
     }
@@ -105,6 +106,7 @@ describe("Clustering review register", () => {
       const url = String(input);
       if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
       if (url.startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse({ error: "Review queue unavailable" }, 500));
+      if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
       if (url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
       return Promise.resolve(jsonResponse(adminPayload()));
     });
@@ -170,6 +172,7 @@ describe("Clustering review register", () => {
         return Promise.resolve(jsonResponse(listEnvelope(decided ? [] : [pendingAssignment({ id: "a11" })], { page: 2, total: decided ? 10 : 11, totalPages: decided ? 1 : 2 })));
       }
       if (url.startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse(listEnvelope(held(10), { total: decided ? 10 : 11, totalPages: decided ? 1 : 2 })));
+      if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
       if (url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
       return Promise.resolve(jsonResponse(adminPayload()));
     });

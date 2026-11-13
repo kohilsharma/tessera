@@ -20,6 +20,7 @@ from tessera.clustering.queue import ClusteringQueue
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
 from tessera.embeddings import create_embedding_provider
+from tessera.graph.queue import GraphQueue
 from tessera.ingestion.queue import IngestionQueue
 from tessera.lib.cache import Cache
 from tessera.lib.errors import install_error_handlers
@@ -78,6 +79,7 @@ def create_app(
     celery = make_celery_app(settings.redis_url)
     app.state.ingestion_queue = IngestionQueue(celery, lock_redis)  # the Admin trigger's only path to a run
     app.state.clustering_queue = ClusteringQueue(celery, lock_redis)
+    app.state.graph_queue = GraphQueue(celery, lock_redis)
     app.state.storage = LocalDiskFileStorageProvider(settings.uploads_dir)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk

@@ -1,9 +1,8 @@
 "use client";
 
-// Ported from frontend/src/pages/AdminDashboard.tsx (S01-13, S01-19, S01-21). The Accounts and Corpus counts registers, the
+// Ported from frontend/src/pages/AdminDashboard.tsx (S01-13, S01-19, S01-21, S01-22). The Accounts and Corpus counts registers, the
 // ingestion connectors and runs, the clustering runs, review queue and Story merge, and the Publisher register are the
-// reference's, unchanged. Every other register needs routes that are not on FastAPI yet (the Entity resolution queues), so it
-// keeps its place and heading and says which ticket brings it. The payload still carries their data: GET /dashboard/admin is ported whole.
+// reference's, unchanged. S01-22 brings the Entity resolution runs and Entity merge review registers, so every register is real.
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ANALYSIS_TEXT_MODES, getAdminDashboard, USER_ROLES, type CorpusCounts } from "@/api/client";
@@ -14,8 +13,9 @@ import {
   DashboardRegister,
   RegisterRow,
 } from "@/components/dashboardArchetype";
-import { EntryList, NoticeState } from "@/components/uiStates";
+import { EntryList } from "@/components/uiStates";
 import DashboardShell from "./DashboardShell";
+import { EntityMergeReviewRegister, EntityResolutionRunsRegister } from "./EntityRegisters";
 import { ClusteringReviewRegister, ClusteringRunsRegister, StoryMergeRegister } from "./ClusteringRegisters";
 import { IngestionConnectorsRegister, IngestionRunsRegister } from "./IngestionRegisters";
 import PromptVersionsRegister from "./PromptVersionsRegister";
@@ -93,16 +93,6 @@ function CorpusCountsRegister({ counts }: { counts: CorpusCounts }) {
   );
 }
 
-// A register whose routes belong to a later stage 01 ticket: it holds its place in the reference's order, so the page
-// reads as the finished console will, and names the ticket that fills it (the parity map lists the same owners).
-function PlaceholderRegister({ heading, ticket }: { heading: string; ticket: string }) {
-  return (
-    <DashboardRegister heading={heading} folio="not on the new stack yet">
-      <NoticeState>This register arrives with {ticket}.</NoticeState>
-    </DashboardRegister>
-  );
-}
-
 // The Admin surface (#36, #39, #49, #50, #52, #57, #66, #67): operator registers in four shapes, so they are told apart
 // before they are read — standing totals as plates, the connector fleet and the two review queues as registers an
 // operator acts on, ingestion, clustering and resolution history as ledgers of runs, the Story merge and prompt tuning
@@ -137,9 +127,9 @@ export default function AdminDashboard() {
           <IngestionConnectorsRegister connectors={data.connectors} />
           <IngestionRunsRegister runs={data.ingestionRuns} />
           <ClusteringRunsRegister runs={data.clusteringRuns} />
-          <PlaceholderRegister heading="Entity resolution runs" ticket="S01-22 (#141)" />
+          <EntityResolutionRunsRegister runs={data.entityResolutionRuns} />
           <ClusteringReviewRegister />
-          <PlaceholderRegister heading="Entity merge review" ticket="S01-22 (#141)" />
+          <EntityMergeReviewRegister />
           <StoryMergeRegister />
           <PromptVersionsRegister templates={data.promptTemplates} claimCountRange={data.promptClaimCountRange} />
 

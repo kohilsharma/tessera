@@ -1214,6 +1214,13 @@ export function runClustering(): Promise<ClusteringRunAccepted> {
   return sendJson("POST", "/api/v1/clustering/runs", undefined, "Could not run clustering");
 }
 
+// #66: the Admin resolution trigger, an enqueue for the same reason the two above it
+// are. `ClusteringRunAccepted` reused rather than a third identical alias: every
+// accepted enqueue on this surface answers the same one thing.
+export function runEntityResolution(): Promise<ClusteringRunAccepted> {
+  return sendJson("POST", "/api/v1/graph/resolution-runs", undefined, "Could not run entity resolution");
+}
+
 // #50: the review queue. CONTEXT.md "Story Assignment": a proposal in the band beneath the auto-accept threshold, invisible to every
 // reader until an Admin decides it. A row is the Article, the Story proposed for it, and the score behind the proposal.
 export type PendingAssignment = ArticleSummary & {
@@ -1232,6 +1239,63 @@ export function getPendingAssignments(params: { page?: number } = {}): Promise<L
 
 export function decidePendingAssignment(articleId: string, decision: AssignmentDecision): Promise<DecidedAssignment> {
   return sendJson("PATCH", `/api/v1/clustering/pending/${articleId}`, { decision }, "Could not record this decision");
+}
+
+// #67: the merge review queue (ported from frontend/src/api/client.ts): both surface names, the kind they share, and the reporting
+// behind each side. One `kind` on the proposal: candidate pairs are same-kind by construction.
+export type MergeProposalSide = {
+  id: string;
+  kind: EntityKind;
+  // The surface form GDELT reported, not the fold the similarity was measured over.
+  canonicalName: string;
+  articleCount: number;
+  // A sample, not the side's whole reporting: enough to recognise which name this is.
+  // `story` is the membership label the graph seam attaches, never a filter: reporting a
+  // reader can open as a record, against reporting they can only open at its Publisher.
+  articles: {
+    id: string;
+    title: string;
+    url: string;
+    publishedAt: string;
+    story: { id: string; slug: string; title: string } | null;
+  }[];
+};
+
+export type MergeProposal = {
+  id: string;
+  similarity: number;
+  kind: EntityKind;
+  survivor: MergeProposalSide;
+  merged: MergeProposalSide;
+};
+
+export type MergeProposalDecision = "accept" | "refuse";
+export type DecidedMergeProposal = {
+  proposalId: string;
+  decision: MergeProposalDecision;
+  survivorEntityId: string;
+  mergedEntityId: string;
+};
+
+// The corpus rides with the queue, as it rides with both reader surfaces: this list reads
+// the firehose through the graph's seam, and AGENTS.md exempts that seam on the condition
+// that a surface drawing it says so.
+export function getMergeProposals(
+  params: { page?: number } = {},
+): Promise<ListEnvelope<MergeProposal> & { retainedDays: number }> {
+  return getJson(`/api/v1/graph/merge-proposals${toQueryString(params)}`, "Could not load the merge review queue");
+}
+
+export function decideMergeProposal(
+  proposalId: string,
+  decision: MergeProposalDecision,
+): Promise<DecidedMergeProposal> {
+  return sendJson(
+    "PATCH",
+    `/api/v1/graph/merge-proposals/${proposalId}`,
+    { decision },
+    "Could not record this decision",
+  );
 }
 
 // #52: the merge. Unlike the run trigger this is not an enqueue: the Stories are corrected in the request.
