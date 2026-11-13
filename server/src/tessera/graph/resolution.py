@@ -312,9 +312,16 @@ def run_entity_resolution(engine: Engine, settings: Settings) -> dict[str, Any]:
         tally.update(promoted=counts.promoted, demoted=demoted, edgesBuilt=edges_built, merged=merged, proposed=proposed)
     except Exception as exc:  # noqa: BLE001  a failed pass is a row, not a crash
         log.exception("entity resolution pass failed")
-        status, error_summary = "failed", str(getattr(exc, "orig", None) or exc)  # the database message alone, as the reference stores it
+        status, error_summary = "failed", _failure_message(exc)
 
     return _finish_run(engine, run_id, status, ledger(), error_summary)
+
+
+def _failure_message(exc: Exception) -> str:
+    """What node-postgres puts in `err.message`: the server's primary message, without libpq's LINE/caret context."""
+    orig = getattr(exc, "orig", None)
+    primary = getattr(getattr(orig, "diag", None), "message_primary", None)
+    return primary or str(orig or exc)
 
 
 def _insert_run(engine: Engine) -> uuid.UUID:

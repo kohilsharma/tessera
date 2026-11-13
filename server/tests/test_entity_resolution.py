@@ -251,8 +251,8 @@ def test_a_database_failure_is_recorded_as_the_bare_database_message(g, monkeypa
     monkeypatch.setattr("tessera.graph.resolution.read_counts", break_sql)
     run = g.resolve()
     monkeypatch.undo()
-    assert run["status"] == "failed" and 'relation "no_such_table" does not exist' in run["errorSummary"]
-    assert "[SQL:" not in run["errorSummary"]
+    # node-postgres `err.message` is the primary message only: no LINE/caret context, no "[SQL:" wrapper.
+    assert (run["status"], run["errorSummary"]) == ("failed", 'relation "no_such_table" does not exist')
 
 
 def test_a_failed_pass_is_persisted_with_its_reason_and_leaves_the_graph_the_last_one_built(g, monkeypatch):
