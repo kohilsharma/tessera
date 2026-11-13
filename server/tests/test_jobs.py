@@ -198,7 +198,8 @@ def test_unresolved_crash_receipt_blocks_a_new_delivery_and_concurrent_work(h, r
         thread.join(5)
 
 
-def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r):
+@pytest.mark.parametrize("provider", ["openai", "gemini"])
+def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r, provider):
     import httpx
     from tessera.lib.openai_compatible import post_json_with_retry
 
@@ -208,7 +209,11 @@ def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r):
     def work():
         with httpx.Client(transport=httpx.MockTransport(unknown)) as client:
             with pytest.raises(httpx.ReadTimeout):
-                post_json_with_retry(client, "https://provider.example/chat/completions", "fake", {}, "naming")
+                if provider == "openai":
+                    post_json_with_retry(client, "https://provider.example/chat/completions", "fake", {}, "naming")
+                else:
+                    from tessera.embeddings import GeminiEmbeddingProvider
+                    GeminiEmbeddingProvider("fake", "model", client=client).embed_batch(["reporting"])
 
     run_delivery(h._engine, r, "paid", "timeout", work)
     assert h.sql('SELECT status FROM job_deliveries WHERE "taskId" = \'timeout\'') == [("unknown",)]

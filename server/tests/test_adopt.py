@@ -120,5 +120,5 @@ def test_an_adopted_database_upgrades_to_head_keeping_its_users(postgres, typeor
     adopt(typeorm_database)
     command.upgrade(alembic_config(typeorm_database), "head")
 
-    assert rows(typeorm_database, "SELECT version_num FROM alembic_version") == [("0002",)]
+    assert rows(typeorm_database, "SELECT version_num FROM alembic_version") == [("0003",)]
     assert rows(typeorm_database, 'SELECT email, role, "clerkUserId" FROM users') == [("a@example.com", "admin", None)]
