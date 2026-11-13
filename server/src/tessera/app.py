@@ -77,9 +77,9 @@ def create_app(
     app.state.synthesis = None  # built on first use by `routes.generation.synthesis_for`; tests may set it
     app.state.cache = Cache(cache_redis)
     celery = make_celery_app(settings.redis_url)
-    app.state.ingestion_queue = IngestionQueue(celery, lock_redis)  # the Admin trigger's only path to a run
-    app.state.clustering_queue = ClusteringQueue(celery, lock_redis)
-    app.state.graph_queue = GraphQueue(celery, lock_redis)
+    app.state.ingestion_queue = IngestionQueue(celery, lock_redis, engine)  # the Admin trigger's only path to a run
+    app.state.clustering_queue = ClusteringQueue(celery, lock_redis, engine)
+    app.state.graph_queue = GraphQueue(celery, lock_redis, engine)
     app.state.storage = LocalDiskFileStorageProvider(settings.uploads_dir)
     app.state.verifier = verifier or built_verifier  # None: every token is refused
     app.state.clerk = clerk or built_clerk

@@ -16,7 +16,8 @@ from sqlalchemy.engine import Engine
 
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
-from tessera.ingestion.queue import RUN_CONNECTOR_TASK, TICK_TASK, IngestionQueue
+from tessera.jobs import run_delivery
+from tessera.ingestion.queue import RUN_CONNECTOR_TASK, TICK_TASK, IngestionQueue, lock_key
 from tessera.ingestion.retention import prune_expired_gdelt_articles
 from tessera.ingestion.run_connector import ConnectorRow, RunConnectorDeps, run_connector
 from tessera.lib.cache import Cache
@@ -85,19 +86,27 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
 
     @app.task(name=RUN_CONNECTOR_TASK, bind=True)
     def run_connector_v1(task: Any, payload: dict[str, Any]) -> None:
-        handle_run_connector(task.app.worker_context, payload, task.request.id)
+        context = task.app.worker_context
+        connector_id = payload.get("connectorId") if isinstance(payload, dict) else None
+        if not connector_id or not is_uuid(str(connector_id)):
+            raise ValueError(f"{RUN_CONNECTOR_TASK} job has a malformed connectorId")
+        run_delivery(context.engine, context.queue.redis, lock_key(connector_id), task.request.id,
+                     lambda: handle_run_connector(context, payload, task.request.id))
 
     @app.task(name=TICK_TASK, bind=True)
     def tick_v1(task: Any) -> None:
-        handle_tick(task.app.worker_context)
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, "tessera:ingestion:tick", task.request.id,
+                     lambda: handle_tick(context))
 
 
 def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> WorkerContext:
     url = to_sqlalchemy_url(database_url)
     refuse_reference_database(url)
     redis = Redis.from_url(redis_url)
+    engine = create_engine(url, pool_pre_ping=True)
     return WorkerContext(
-        engine=create_engine(url, pool_pre_ping=True),
-        queue=IngestionQueue(celery, redis),
+        engine=engine,
+        queue=IngestionQueue(celery, redis, engine),
         deps=RunConnectorDeps(cache=Cache(Redis.from_url(redis_url, socket_timeout=0.5, socket_connect_timeout=0.5))),
     )

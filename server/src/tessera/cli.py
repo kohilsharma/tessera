@@ -115,6 +115,22 @@ def run_tick() -> int:
     return 0
 
 
+def run_beat() -> int:
+    from tessera.celery_app import make_celery_app
+    from tessera.jobs import broker_redis, refuse_bullmq_schedules
+
+    try:
+        settings = Settings()  # type: ignore[call-arg]
+        refuse_reference_database(to_sqlalchemy_url(settings.database_url))
+        with broker_redis(settings.redis_url) as redis:
+            refuse_bullmq_schedules(redis)
+        make_celery_app(settings.redis_url).Beat(loglevel="INFO").run()
+    except Refused as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tessera")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -135,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
     commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
+    commands.add_parser("beat", help="own the three UTC schedules; refuses another Beat or leftover BullMQ schedules")
     args = parser.parse_args(argv)
 
     if args.command == "worker":
@@ -145,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_graph_worker()
     if args.command == "tick":
         return run_tick()
+    if args.command == "beat":
+        return run_beat()
     if args.command == "verify-evidence":
         return verify_evidence(args.ts_selection)
     try:

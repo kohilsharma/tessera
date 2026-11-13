@@ -14,10 +14,11 @@ from redis import Redis
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
-from tessera.clustering.queue import RUN_TASK, TICK_TASK, ClusteringQueue
+from tessera.clustering.queue import LOCK_KEY, RUN_TASK, TICK_TASK, ClusteringQueue
 from tessera.clustering.run import ClusteringDeps, run_clustering
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
+from tessera.jobs import run_delivery
 from tessera.embeddings import create_embedding_provider
 from tessera.lib.cache import Cache
 from tessera.settings import Settings
@@ -80,19 +81,24 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
 
     @app.task(name=RUN_TASK, bind=True)
     def run_v1(task: Any) -> None:
-        handle_run(task.app.worker_context, task.request.id)
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, LOCK_KEY, task.request.id,
+                     lambda: handle_run(context, task.request.id))
 
     @app.task(name=TICK_TASK, bind=True)
     def tick_v1(task: Any) -> None:
-        handle_tick(task.app.worker_context)
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, "tessera:clustering:tick", task.request.id,
+                     lambda: handle_tick(context))
 
 
 def build_worker_context(settings: Settings, celery: Celery) -> WorkerContext:
     url = to_sqlalchemy_url(settings.database_url)
     refuse_reference_database(url)
+    engine = create_engine(url, pool_pre_ping=True)
     return WorkerContext(
-        engine=create_engine(url, pool_pre_ping=True),
-        queue=ClusteringQueue(celery, Redis.from_url(settings.redis_url)),
+        engine=engine,
+        queue=ClusteringQueue(celery, Redis.from_url(settings.redis_url), engine),
         settings=settings,
         cache=Cache(Redis.from_url(settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)),
     )

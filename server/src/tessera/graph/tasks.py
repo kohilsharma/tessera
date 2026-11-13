@@ -17,7 +17,8 @@ from sqlalchemy.engine import Engine
 
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
-from tessera.graph.queue import RUN_TASK, TICK_TASK, GraphQueue
+from tessera.jobs import run_delivery
+from tessera.graph.queue import LOCK_KEY, RUN_TASK, TICK_TASK, GraphQueue
 from tessera.graph.resolution import run_entity_resolution
 from tessera.settings import Settings
 
@@ -56,14 +57,19 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
 
     @app.task(name=RUN_TASK, bind=True)
     def run_v1(task: Any) -> None:
-        handle_run(task.app.worker_context, task.request.id)
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, LOCK_KEY, task.request.id,
+                     lambda: handle_run(context, task.request.id))
 
     @app.task(name=TICK_TASK, bind=True)
     def tick_v1(task: Any) -> None:
-        handle_tick(task.app.worker_context)
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, "tessera:graph:tick", task.request.id,
+                     lambda: handle_tick(context))
 
 
 def build_worker_context(settings: Settings, celery: Celery) -> WorkerContext:
     url = to_sqlalchemy_url(settings.database_url)
     refuse_reference_database(url)
-    return WorkerContext(engine=create_engine(url, pool_pre_ping=True), queue=GraphQueue(celery, Redis.from_url(settings.redis_url)), settings=settings)
+    engine = create_engine(url, pool_pre_ping=True)
+    return WorkerContext(engine=engine, queue=GraphQueue(celery, Redis.from_url(settings.redis_url), engine), settings=settings)

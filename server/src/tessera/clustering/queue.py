@@ -10,6 +10,7 @@ import uuid
 
 from celery import Celery
 from redis import Redis
+from sqlalchemy import Engine
 
 from tessera.celery_app import CLUSTERING_QUEUE
 from tessera.lib import run_lock
@@ -21,21 +22,21 @@ LOCK_KEY = "tessera:clustering:run:clustering-run"
 # Same reasoning as ingestion/queue.py: a queued job holds the id for as long as it waits (the reference's worker is often stopped),
 # and a worker that has the job lets it expire on its own if the worker is killed.
 QUEUED_TTL_SECONDS = 7 * 24 * 3600
-# shortcut: a worker killed mid-pass leaves the key for this long. A pass embeds the whole backlog and names each new Story
-# (<= 15 s each), so an hour is a generous ceiling today; heartbeat the key if a first run on a large backlog outlasts it.
+# Renewed during execution. A killed worker leaves a durable receipt that requires operator reconciliation.
 RUNNING_TTL_SECONDS = 3600
 
 
 class ClusteringQueue:
-    def __init__(self, celery: Celery, redis: Redis) -> None:
+    def __init__(self, celery: Celery, redis: Redis, engine: Engine | None = None) -> None:
         self.celery = celery
         self.redis = redis
+        self.engine = engine
 
     def enqueue_run(self) -> bool:
         """Publishes the pass unless one is already queued or in flight (then False, and nothing is added)."""
         return run_lock.publish_once(
             self.redis, LOCK_KEY, QUEUED_TTL_SECONDS,
-            lambda task_id: self.celery.send_task(RUN_TASK, args=[], queue=CLUSTERING_QUEUE, task_id=task_id),
+            lambda task_id: self.celery.send_task(RUN_TASK, args=[], queue=CLUSTERING_QUEUE, task_id=task_id), engine=self.engine,
         )
 
     def enqueue_tick(self) -> str:

@@ -167,16 +167,15 @@ cd server && uv run tessera worker   # own terminal; needs DATABASE_URL and REDI
 ```
 
 Run history is read from Postgres, so the console renders with the worker stopped. A second trigger for a connector whose job is
-queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (value: the Celery task id) plays the part of BullMQ's `jobId: connectorId`. It lives until the job ends (7 day backstop while queued; 1 hour once a worker has taken it), so delete it by hand if a purged queue or a killed worker left one. There is no Beat yet; the
-schedule arrives with S01-23.
+queued or running adds nothing: a Redis key `tessera:ingestion:run:<connectorId>` (value: the Celery task id) plays the part of BullMQ's `jobId: connectorId`. Postgres delivery receipts also guard queued and active work after Redis loss. Reconcile an abandoned receipt before deleting a leftover Redis key (see the jobs section below).
 
 The same worker runs the GDELT GKG and DOC connectors (S01-20) and the tick, task `ingestion.tick.v1`: it enqueues every enabled
 connector, then deletes expired GDELT rows (`ingestion/retention.py`, the reference's rule: `metadata_only`, stored over 7 days ago,
-discovered by a GDELT connector or by none, in no Story and in no frozen EvidenceSet). Until S01-23 schedules it, publish one by hand
+discovered by a GDELT connector or by none, in no Story and in no frozen EvidenceSet). Beat schedules it; publish an extra tick by hand
 with `cd server && uv run tessera tick` (needs `REDIS_URL`; a worker must be running to execute it). **The first tick on a restored
 corpus prunes every old firehose Article and the EntityEdges and annotations that cascade with them** (D87): run it on a clone first.
 
-An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get `0002`.
+An existing (adopted) database needs `uv run alembic upgrade head` after `tessera-db adopt` to get identity revision `0002` and delivery receipts `0003`.
 
 ## Clustering worker (S01-21)
 
@@ -189,7 +188,7 @@ cd server && uv run tessera clustering-worker   # needs DATABASE_URL and REDIS_U
 
 One Redis key, `tessera:clustering:run:clustering-run`, is the constant dedupe job id (7 day backstop while queued, 1 hour once a worker has the
 job; the same `lib/run_lock.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
-tick task `clustering.tick.v1` publishes through the same lock, so S01-23's Beat cannot create a duplicate. There is no Beat yet.
+tick task `clustering.tick.v1` publishes through the same lock, so scheduled and manual work share one guard.
 A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmerge does not restore a Story's span or clocks, on
 either stack.
 
@@ -204,7 +203,7 @@ cd server && uv run tessera graph-worker   # needs DATABASE_URL and REDIS_URL; c
 ```
 
 One Redis key, `tessera:graph:run:graph-run`, is the constant dedupe job id (same `lib/run_lock.py` and TTLs as clustering), and
-`graph.tick.v1` publishes through the same lock for S01-23's Beat. There is no Beat yet. A pass is one transaction: a failure leaves the
+`graph.tick.v1` publishes through the same lock for Beat. A pass is one transaction: a failure leaves the
 previous graph and writes a `failed` run row. A merge decision (`PATCH /graph/merge-proposals/:id`) is a synchronous Admin write. Merges and
 refusals are remembered by normalized name (`entity_aliases`, `entity_merge_refusals`), never by Entity id. The merge thresholds are
 `GRAPH_ENTITY_MERGE_AUTO_SIMILARITY` and `GRAPH_ENTITY_MERGE_REVIEW_SIMILARITY` (the review bar must stay below the automatic one) and the
@@ -233,3 +232,27 @@ Clerk outage or 429 stops the run, and re-running resumes. Output prints emails 
 
 `reconcile-identities` never changes a role, never reactivates a user and never points a mapping at a different
 local UUID. `web/parity/live/run-import.sh` is the live acceptance run: imported accounts sign in with their old password.
+
+## Scheduler ownership and recovery (S01-23)
+
+`cd server && uv run tessera beat` owns the UTC schedules: ingestion at second 0 of each quarter hour, clustering hourly at :05,
+and graph resolution hourly at :20. Start the three existing workers in separate terminals, each with concurrency 1. Beat
+refuses another owner; Beat and workers refuse remaining BullMQ repeatables in their Redis. A 30-second lease renews at most
+every five seconds. Beat exits on lease loss or Redis failure; restart it after inspecting the outage. Missed intervals are
+not replayed. GKG's cursor still heals its bounded gap on the next connector run.
+
+Upgrade a clone to Alembic `head` before starting workers or accepting Admin triggers. Revision `0003` adds `job_deliveries`;
+it does not change domain rows. Domain run history remains in Postgres and renders with workers stopped. Publication records
+`queued` before sending; execution changes it to `running` before writes or providers. Duplicate task IDs are consumed without
+repeating work. A session advisory lock serializes the subject even if Redis loses its keys. Redis active keys renew every ten
+seconds. Completed receipts are retained, so old deliveries cannot repeat after Redis loss.
+
+There are no automatic task or publish retries. A killed worker leaves an unresolved `running` receipt; an uncertain broker
+write or provider transport failure leaves `unknown`. Later triggers are accepted but cannot start that subject until an
+operator reconciles the receipt. Never clear it solely because its Redis key expired. The full per-pipeline retry contract,
+inspection commands and clone drain rehearsal are in `docs/verification/stage-01/jobs.md` (local verification record).
+
+Before switching: stop Node scheduling and consumers, inspect/reconcile waiting, active and delayed jobs against Postgres,
+then remove repeatables and start the new workers and Beat. `scripts/bullmq-jobs.cjs` scripts inspection, schedule removal and
+individual discards on isolated clone services only. It refuses reference Redis and the reference database. BullMQ IDs and
+run UUIDs are different; candidate run rows require operator review. An active locked job cannot be discarded.
