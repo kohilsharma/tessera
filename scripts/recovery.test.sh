@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Public CLI checks with two temporary restic repositories and an isolated database.
+set -euo pipefail
+umask 077
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+SCRIPT="$REPO/scripts/recovery.sh"
+VERIFY="$REPO/scripts/restore-verify.sh"
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/tessera-recovery-test.XXXXXX")
+export TESSERA_RECOVERY_CONFIG="$scratch/config.sh"
+mkdir "$scratch/uploads"
+printf 'upload fixture\n' > "$scratch/uploads/cover.txt"
+printf 'test-only password\n' > "$scratch/password"
+db="tessera_recovery_test_$$"
+restored="tessera_recovery_restored_$$"
+write_config() {
+  cat > "$TESSERA_RECOVERY_CONFIG" <<EOF
+BACKUP_DB=$db
+UPLOADS_SRC="$scratch/uploads"
+LOCAL_REPOSITORY="$scratch/local"
+REMOTE_REPOSITORY="$1"
+RESTIC_PASSWORD_FILE="$scratch/password"
+RECOVERY_ROOT="$scratch/staging"
+REMOTE_CONFIRMED=$2
+EOF
+}
+expect_fail() {
+  local log=$1 message=$2; shift 2
+  if "$@" > "$scratch/$log.log" 2>&1; then echo "FAIL expected refusal: $log"; exit 1; fi
+  grep -q "$message" "$scratch/$log.log"
+}
+write_config "$scratch/uploads/repository" no
+expect_fail remote-overlap 'overlap' "$SCRIPT" init remote
+[[ ! -e "$scratch/uploads/repository" ]]
+echo 'PASS remote repository cannot overlap source uploads'
+
+write_config 'rclone:unapproved:repository' no
+expect_fail unapproved 'founder must confirm' "$SCRIPT" init remote
+echo 'PASS unconfirmed off-host repository is refused before initialization'
+write_config "$scratch/remote" no
+chmod 644 "$scratch/password"
+expect_fail permissions 'mode 600' "$SCRIPT" init local
+chmod 600 "$scratch/password"
+sed -i 's/^BACKUP_DB=.*/BACKUP_DB=tessera/' "$TESSERA_RECOVERY_CONFIG"
+expect_fail reference 'never the reference' "$SCRIPT" backup
+write_config "$scratch/remote" no
+expect_fail directory 'already exists' "$SCRIPT" restore local latest "$scratch/uploads" "$restored"
+expect_fail database 'cannot restore over the source' "$SCRIPT" restore local latest "$scratch/drill" "$db"
+echo 'PASS unsafe password permissions, reference backup and restore destinations refused'
+
+# Different staging paths must still share one retention group.
+restic --quiet --repo "$scratch/retention" --password-file "$scratch/password" init
+for day in 01 02 03; do
+  mkdir "$scratch/day-$day"
+  printf '%s' "$day" > "$scratch/day-$day/record"
+  (cd "$scratch/day-$day" && restic --quiet --repo "$scratch/retention" --password-file "$scratch/password" backup --tag tessera-recovery --time "2020-01-$day 00:00:00" .)
+done
+restic --quiet --repo "$scratch/retention" --password-file "$scratch/password" forget --tag tessera-recovery --group-by host,tags --keep-daily 1 --keep-weekly 1 --prune
+restic --repo "$scratch/retention" --password-file "$scratch/password" snapshots --json > "$scratch/retained.json"
+python3 -c 'import json,sys; assert len(json.load(open(sys.argv[1]))) == 1' "$scratch/retained.json"
+echo 'PASS retention groups snapshots across changing staging directories'
+
+PG_CONTAINER=${PG_CONTAINER:-$(docker compose -f "$REPO/docker-compose.yml" ps -q postgres)}
+export PG_CONTAINER
+sql() { docker exec -i "$PG_CONTAINER" psql -U tessera -d "$1" -X -q -v ON_ERROR_STOP=1 -Atc "$2"; }
+created=0
+cleanup() {
+  if [[ "$created" == 1 ]]; then sql postgres "DROP DATABASE \"$db\";"; fi
+  TESSERA_SNAPSHOT_ROOT="$scratch/drill/database-restore" "$VERIFY" drop "$restored" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+sql postgres "CREATE DATABASE \"$db\";"
+created=1
+sql "$db" "CREATE EXTENSION vector;
+CREATE TABLE publishers (id uuid PRIMARY KEY, name text, detail jsonb, tags text[], embedding vector(1024));
+INSERT INTO publishers VALUES ('00000000-0000-0000-0000-000000000001', 'original', '{\"a\":1}', ARRAY['a'], array_fill(0.1::real,ARRAY[1024])::vector);"
+"$SCRIPT" init local > "$scratch/init-local.log" 2>&1
+"$SCRIPT" init remote > "$scratch/init-remote.log" 2>&1
+"$SCRIPT" backup > "$scratch/backup.log" 2>&1
+"$SCRIPT" check local > "$scratch/check-local.log" 2>&1
+"$SCRIPT" check remote > "$scratch/check-remote.log" 2>&1
+"$SCRIPT" restore remote latest "$scratch/drill" "$restored" > "$scratch/restore.log" 2>&1
+grep -q 'RESULT: fingerprints are equal' "$scratch/restore.log"
+cmp "$scratch/uploads/cover.txt" "$scratch/drill/files/snapshot/uploads/cover.txt"
+for record in AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch backend/.env server/.env web/.env.local; do
+  diff -r "$REPO/$record" "$scratch/drill/files/working/$record" > /dev/null
+done
+[[ ! -e "$scratch/drill/files/access/password" && ! -e "$scratch/drill/files/access/restic-password" ]]
+[[ -z $(find "$scratch/staging" -mindepth 1 -maxdepth 1 -type d -name 'backup.*' -print) ]]
+echo 'PASS both repositories checked; remote restore matches database, uploads and working records'
+
+# A failed copy must not report success or delete plaintext needed for retry.
+write_config "$scratch/missing-remote" no
+expect_fail failed-copy 'repository does not exist' "$SCRIPT" backup
+[[ -n $(find "$scratch/staging" -mindepth 1 -maxdepth 1 -type d -name 'backup.*' -print) ]]
+echo 'PASS failed remote delivery retains staging and reports failure'
+
+printf 'changed' >> "$scratch/drill/files/working/PRODUCT.md"
+expect_fail file-tamper 'FAIL files' "$VERIFY" check-files "$scratch/drill/files" "$scratch/drill/files.sha256"
+sql "$restored" "UPDATE publishers SET name='changed';"
+"$VERIFY" fingerprint "$restored" -o "$scratch/tampered" > "$scratch/tampered.log" 2>&1
+expect_fail database-tamper 'fingerprints DIFFER' "$VERIFY" compare "$scratch/drill/files/snapshot/fingerprint" "$scratch/tampered"
+echo 'PASS file and database tampering detected'
+echo "Regression artifacts: $scratch"
