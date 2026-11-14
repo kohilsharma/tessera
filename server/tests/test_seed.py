@@ -265,3 +265,16 @@ def test_fixture_articles_and_annotations_outlive_retention(seeded):
     before = database_snapshot(engine)
     assert prune_expired_gdelt_articles(engine) == 0
     assert database_snapshot(engine) == before
+
+
+def test_same_title_on_another_owners_brief_does_not_receive_the_seed_cover(seeded):
+    engine, clerk, settings = seeded
+    with engine.begin() as conn:
+        other = conn.execute(text("INSERT INTO users (email, role, \"passwordHash\") VALUES ('reader@example.com', 'student', 'preserved') RETURNING id")).scalar_one()
+        conn.execute(text('UPDATE intelligence_briefs SET "ownerId" = :owner, "coverImageKey" = NULL'), {"owner": other})
+        before = conn.execute(text('SELECT row_to_json(t)::text FROM intelligence_briefs t')).scalar_one()
+    seed_all(engine, clerk, settings, allow_non_fixture_users=True)
+    with engine.connect() as conn:
+        assert conn.execute(text('SELECT row_to_json(t)::text FROM intelligence_briefs t WHERE "ownerId" = :owner'), {"owner": other}).scalar_one() == before
+        assert conn.execute(text('''SELECT count(*) FROM intelligence_briefs b JOIN users u ON u.id = b."ownerId"
+            WHERE u.email = 'student+clerk_test@example.com' AND b."coverImageKey" IS NOT NULL''')).scalar_one() == 1

@@ -155,9 +155,9 @@ def seed_all(engine: Engine, clerk: ClerkGateway | None, settings: Settings, *, 
             else:
                 held.endpoint, held.feedProvidesFullText = fixture["endpoint"], fixture["feedProvidesFullText"]
 
-        brief = session.scalar(select(IntelligenceBrief).where(IntelligenceBrief.title == BRIEF_TITLE))
+        owner = session.scalar(select(User).where(User.email == "student+clerk_test@example.com"))
+        brief = session.scalar(select(IntelligenceBrief).where(IntelligenceBrief.title == BRIEF_TITLE, IntelligenceBrief.ownerId == owner.id))
         if brief is None:
-            owner = session.scalar(select(User).where(User.email == "student+clerk_test@example.com"))
             story = session.scalar(select(Story).where(Story.slug == "advanced-packaging-capacity-race"))
             now = truncate_ms(datetime.now(UTC))
             brief = IntelligenceBrief(title=BRIEF_TITLE, note="Tracking packaging capacity announcements across the AI-accelerator supply chain.",
