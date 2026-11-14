@@ -82,22 +82,27 @@ class GeminiEmbeddingProvider:
     def embed_batch(self, texts: list[str], kind: EmbeddingKind = "passage") -> list[list[float]]:
         if not texts:
             return []
-        res = self.client.post(
-            f"{self.api_base.removesuffix('/')}/{self.model}:batchEmbedContents",
-            follow_redirects=True,
-            headers={"x-goog-api-key": self.api_key},
-            json={
-                "requests": [
-                    {
-                        "model": f"models/{self.model}",
-                        "content": {"parts": [{"text": text}]},
-                        "taskType": "RETRIEVAL_QUERY" if kind == "query" else "RETRIEVAL_DOCUMENT",
-                        "outputDimensionality": EMBEDDING_DIMENSIONS,
-                    }
-                    for text in texts
-                ]
-            },
-        )
+        try:
+            res = self.client.post(
+                f"{self.api_base.removesuffix('/')}/{self.model}:batchEmbedContents",
+                follow_redirects=True,
+                headers={"x-goog-api-key": self.api_key},
+                json={
+                    "requests": [
+                        {
+                            "model": f"models/{self.model}",
+                            "content": {"parts": [{"text": text}]},
+                            "taskType": "RETRIEVAL_QUERY" if kind == "query" else "RETRIEVAL_DOCUMENT",
+                            "outputDimensionality": EMBEDDING_DIMENSIONS,
+                        }
+                        for text in texts
+                    ]
+                },
+            )
+        except httpx.TransportError as error:
+            from tessera.jobs import mark_provider_outcome_unknown
+            mark_provider_outcome_unknown(error)
+            raise
         if not res.is_success:
             raise RuntimeError(f"Gemini embedding request failed: {res.status_code} {res.text}")
         rows = res.json().get("embeddings") or []

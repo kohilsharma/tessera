@@ -213,7 +213,7 @@ class FakeCelery:
 
 def test_enqueue_tick_publishes_one_task_on_the_ingestion_queue_without_a_lock():
     celery = FakeCelery()
-    q = IngestionQueue(celery, SimpleNamespace())  # no Redis: a tick takes no dedupe key
+    q = IngestionQueue(celery, SimpleNamespace(), SimpleNamespace())  # no Redis: a tick takes no dedupe key
 
     first, second = q.enqueue_tick(), q.enqueue_tick()
 
@@ -238,9 +238,9 @@ def test_a_real_worker_executes_a_published_tick_runs_the_fanned_out_jobs_and_pr
     aged = rows.stored(gkg, EXPIRED())
     celery = make_celery_app(redis_url)
     tasks.register_tasks(celery, WorkerContext(
-        engine=world.engine, queue=IngestionQueue(celery, client), deps=gkg_deps("20260830190000", {"20260830190000": "ok"}),
+        engine=world.engine, queue=IngestionQueue(celery, client, world.engine), deps=gkg_deps("20260830190000", {"20260830190000": "ok"}),
     ))
-    IngestionQueue(celery, client).enqueue_tick()
+    IngestionQueue(celery, client, world.engine).enqueue_tick()
     with start_worker(celery, queues=[INGESTION_QUEUE], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):
         for _ in range(150):
             if world.sql("SELECT count(*) FROM ingestion_runs WHERE status = 'succeeded'")[0][0]:

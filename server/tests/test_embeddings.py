@@ -23,6 +23,25 @@ from tessera.settings import Settings
 TS_VECTORS = json.loads((Path(__file__).parent / "fixtures" / "ts_mock_vectors.json").read_text())
 
 
+def test_gemini_transport_failure_marks_the_paid_outcome_unknown():
+    from tessera.jobs import _UNKNOWN_PROVIDER
+
+    calls = []
+
+    def timeout(request):
+        calls.append(request)
+        raise httpx.ReadTimeout("response never arrived")
+
+    token = _UNKNOWN_PROVIDER.set(False)
+    try:
+        with httpx.Client(transport=httpx.MockTransport(timeout)) as client:
+            with pytest.raises(httpx.ReadTimeout):
+                GeminiEmbeddingProvider("fake", "model", client=client).embed_batch(["reporting"])
+        assert _UNKNOWN_PROVIDER.get() and len(calls) == 1
+    finally:
+        _UNKNOWN_PROVIDER.reset(token)
+
+
 @pytest.mark.parametrize("text", list(TS_VECTORS))
 def test_the_mock_gives_the_ts_mocks_vector_for_the_same_text(text):
     assert MockEmbeddingProvider().embed(text) == TS_VECTORS[text]

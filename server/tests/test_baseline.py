@@ -29,7 +29,7 @@ def test_bootstrap_creates_extensions_and_records_the_revision(empty_database):
     with create_engine(empty_database).connect() as conn:
         extensions = set(conn.execute(text("SELECT extname FROM pg_extension")).scalars())
         assert {"vector", "pg_trgm", "uuid-ossp"} <= extensions
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003"
         assert conn.execute(text("SELECT to_regclass('public.migrations')")).scalar_one() is None
 
 

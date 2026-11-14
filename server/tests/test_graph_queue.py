@@ -27,8 +27,8 @@ def r(redis_url):
 
 
 @pytest.fixture
-def queue(redis_url, r):
-    return GraphQueue(make_celery_app(redis_url), r)
+def queue(h, redis_url, r):  # noqa: F811
+    return GraphQueue(make_celery_app(redis_url), r, h._engine)
 
 
 def queued(r) -> int:
@@ -54,7 +54,7 @@ def test_the_tick_enqueues_through_the_same_lock_rather_than_running_a_pass(h, r
     assert h.sql("SELECT count(*) FROM entity_resolution_runs")[0][0] == 0  # the tick only enqueues
 
 
-def test_a_worker_taking_the_job_shortens_the_expiry_and_only_the_owner_can_free_it(queue, r):
+def test_a_worker_taking_the_job_shortens_the_expiry_and_only_the_owner_can_free_it(h, queue, r):  # noqa: F811
     queue.enqueue_run()
     task_id = r.get(LOCK_KEY).decode()
     queue.mark_running("someone-else")
@@ -64,14 +64,16 @@ def test_a_worker_taking_the_job_shortens_the_expiry_and_only_the_owner_can_free
     queue.release("an-older-job")
     assert r.exists(LOCK_KEY) == 1
     queue.release(task_id)
+    h.sql("UPDATE job_deliveries SET status = 'completed'")  # what the worker's run_delivery does when the job ends
     assert r.exists(LOCK_KEY) == 0 and queue.enqueue_run() is True
 
 
-def test_a_publish_that_fails_frees_the_lock(h, r):  # noqa: F811
-    broken = GraphQueue(make_celery_app("redis://127.0.0.1:1/0"), r)  # the lock is taken on a working Redis, the broker is unreachable
-    with pytest.raises(Exception):
+def test_a_publish_that_fails_leaves_an_unknown_receipt_that_blocks_a_second_press(h, r):  # noqa: F811
+    broken = GraphQueue(make_celery_app("redis://127.0.0.1:1/0"), r, h._engine)  # the broker is unreachable
+    with pytest.raises(Exception):  # noqa: B017
         broken.enqueue_run()
-    assert r.exists(LOCK_KEY) == 0
+    assert h.sql("SELECT status FROM job_deliveries") == [("unknown",)]  # the broker may have taken it: an operator reconciles
+    assert broken.enqueue_run() is False
 
 
 def test_the_run_job_resolves_records_the_run_and_frees_the_lock(h, redis_url, queue, r):  # noqa: F811
@@ -110,7 +112,7 @@ def test_a_real_worker_runs_the_tick_then_the_run_and_frees_the_lock(h, redis_ur
     g = Graph(h)
     g.co_mention(g.publisher("worker.example"), ["Ada Lovelace", "Grace Hopper"], FLOOR)
     celery = make_celery_app(redis_url)
-    register_tasks(celery, context(h, redis_url, GraphQueue(celery, r)))
+    register_tasks(celery, context(h, redis_url, GraphQueue(celery, r, h._engine)))
     queue.enqueue_tick()  # what S01-23's schedule publishes
     done = threading.Event()
     with start_worker(celery, queues=[GRAPH_QUEUE], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):
