@@ -29,13 +29,25 @@ def test_bootstrap_creates_extensions_and_records_the_revision(empty_database):
     with create_engine(empty_database).connect() as conn:
         extensions = set(conn.execute(text("SELECT extname FROM pg_extension")).scalars())
         assert {"vector", "pg_trgm", "uuid-ossp"} <= extensions
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
         assert conn.execute(text("SELECT to_regclass('public.migrations')")).scalar_one() is None
 
 
 def test_baseline_has_no_downgrade(migrated_database):
     with pytest.raises(NotImplementedError):
         command.downgrade(alembic_config(migrated_database), "base")
+
+
+def test_shipped_prompt_migration_preserves_existing_prompt_history(empty_database):
+    command.upgrade(alembic_config(empty_database), "0003")
+    engine = create_engine(empty_database)
+    with engine.begin() as conn:
+        conn.execute(text('INSERT INTO prompt_templates (version, params, "isCurrent") VALUES (\'operator-v1\', \'{}\'::jsonb, false)'))
+        before = conn.execute(text('SELECT row_to_json(t)::text FROM prompt_templates t')).scalars().all()
+    command.upgrade(alembic_config(empty_database), "head")
+    with engine.connect() as conn:
+        assert conn.execute(text('SELECT row_to_json(t)::text FROM prompt_templates t')).scalars().all() == before
+    engine.dispose()
 
 
 def test_upgrade_refuses_a_typeorm_built_database(typeorm_database):

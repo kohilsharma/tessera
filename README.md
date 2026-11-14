@@ -102,6 +102,84 @@ Student or an Investor, because Admin is assigned rather than self-served. Skip 
 after any migration; it also plants five graph-fixture reports and runs entity resolution, so
 `/graph` has cited nodes and edges on a clean deploy without waiting for live ingestion.
 
+### Clean demo on the Python/Next stack
+
+This path needs Python 3.13 and `uv`, plus Node 22/npm for Next and the Readability CLI. It uses
+no Express process or TypeORM migration command. Seeding creates a demo; restore existing data
+with the adoption procedure in `server/README.md` instead.
+
+Use an empty database and separate Redis database and uploads directory. The working reference
+database `tessera` and `backend/uploads/` must stay untouched until cutover. These commands create
+`tessera_demo`; if that name already exists, choose another empty database rather than deleting it.
+
+```bash
+docker compose up -d
+docker compose exec postgres createdb -U tessera tessera_demo
+cd server
+uv sync
+```
+
+Create `server/.env` with these values. Obtain the secret key, JWT public key and Frontend API
+URL from the same Clerk Hobby **development** instance. Paste the JWT public key as a quoted
+multiline PEM. The seed refuses production `sk_live_` keys and stops if an identity import fails.
+
+```dotenv
+DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_demo
+REDIS_URL=redis://localhost:6380/2
+UPLOADS_DIR=uploads
+CLERK_SECRET_KEY=sk_test_...
+CLERK_JWT_KEY="-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----"
+CLERK_ISSUER=https://YOUR-INSTANCE.clerk.accounts.dev
+CLERK_AUTHORIZED_PARTIES=http://localhost:3000
+EMBEDDING_PROVIDER=mock
+SYNTHESIS_PROVIDER=mock
+MARKET_PROVIDER=mock
+```
+
+Alembic reads `DATABASE_URL` from the shell; the application commands also read `server/.env`.
+
+```bash
+DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_demo uv run alembic upgrade head
+uv run tessera seed
+cd extract && npm ci && cd ..
+uv run uvicorn tessera.app:create_app --factory --port 8000
+```
+
+Run these in separate terminals, each from `server/`. There is one Beat and three workers, each
+at concurrency 1. They must use the same demo database and isolated Redis URL.
+
+```bash
+uv run tessera worker
+uv run tessera clustering-worker
+uv run tessera graph-worker
+uv run tessera beat
+```
+
+In `web/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...` and
+`CLERK_SECRET_KEY=sk_test_...` for the same development instance, then start Next:
+
+```bash
+cd web                                   # from the repository root
+npm ci
+npm run dev                              # http://localhost:3000; API on 8000
+```
+
+Sign in at `/login` with `student+clerk_test@example.com`, `investor+clerk_test@example.com`, or
+`admin+clerk_test@example.com`; new accounts use `tessera-demo`. Clerk rejects the reference's
+`.local` addresses, so this demo uses Clerk test addresses. Existing passwords, roles and active
+states are preserved. The seed imports these accounts through `import_users`, embeds only with
+the Mock, and creates 12 multi-source Stories, a covered Brief and a cited graph. An unchanged
+rerun preserves database rows, identity mappings and cover files and skips graph resolution.
+The shipped PromptTemplate is created by Alembic only when the prompt table is empty.
+
+`uv run tessera seed --allow-non-fixture-users` explicitly permits a database that also contains
+other users; those users are not imported or changed. This flag still refuses the reference
+database and production Clerk keys. The seed removes the retired `Meridian Wire RSS` placeholder
+and converges seed-owned connector endpoints and full-text flags, while preserving an Admin's
+`enabled` choices. Beat then schedules the enabled feeds, so workers will contact those sources.
+
 ### The worker
 
 Ingestion, clustering and entity resolution happen in a separate process. It needs its own

@@ -28,7 +28,7 @@ EXCERPT_CHARS = 1500  # UTF-16 code units, as JavaScript counts them
 MIN_SURVIVING_CLAIMS = 2
 # Repair, not escalation (ADR-0027): two more attempts, each re-prompting with the specific validation error.
 MAX_REPAIR_ATTEMPTS = 2
-# The shipped PromptTemplate's version label; recorded on every run and part of the reuse key. Express's migration seeds a row with it; an Alembic-only database has none until an Admin activates one (D56).
+# The shipped PromptTemplate's version label; recorded on every run and part of the reuse key. Both stacks seed it in a migration.
 PROMPT_VERSION = "2026-09-03"
 MAX_REQUESTED_CLAIMS = 8  # the ceiling on a tuned claim count
 TUNED_TEXT_MAX_LENGTH = 240  # UTF-16 code units per tuned free-text field

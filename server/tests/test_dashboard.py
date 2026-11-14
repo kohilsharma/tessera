@@ -210,6 +210,7 @@ def test_clustering_and_resolution_runs_are_served_whole(h, corpus):  # noqa: F8
 
 
 def test_prompt_templates_carry_how_many_generation_runs_they_wrote(h, corpus):  # noqa: F811
+    h.sql('DELETE FROM prompt_templates')
     story = corpus.story("Prompted")
     evidence_set = str(h.sql(
         'INSERT INTO evidence_sets ("storyId", "contentHash", "articleCount", "distinctPublisherCount") VALUES (:s, :h, 0, 0) RETURNING id',
