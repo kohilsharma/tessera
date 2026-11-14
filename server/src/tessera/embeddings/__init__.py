@@ -99,9 +99,9 @@ class GeminiEmbeddingProvider:
                     ]
                 },
             )
-        except httpx.TransportError:
-            from tessera.jobs import unknown_provider_outcome
-            unknown_provider_outcome()
+        except httpx.TransportError as error:
+            from tessera.jobs import mark_provider_outcome_unknown
+            mark_provider_outcome_unknown(error)
             raise
         if not res.is_success:
             raise RuntimeError(f"Gemini embedding request failed: {res.status_code} {res.text}")

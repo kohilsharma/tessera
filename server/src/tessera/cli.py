@@ -98,7 +98,7 @@ def run_graph_worker() -> int:
 
 def run_tick() -> int:
     """Publishes one ingestion tick (fan-out to the enabled connectors, then the GDELT retention prune) for a running worker to
-    execute. Until S01-23 schedules it, this is how a tick is started. Needs REDIS_URL; refuses the reference database."""
+    execute. Beat publishes one on the quarter hour (S01-23); this starts one by hand. Needs REDIS_URL; refuses the reference database."""
     from redis import Redis
 
     from tessera.celery_app import make_celery_app
@@ -110,7 +110,9 @@ def run_tick() -> int:
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
-    task_id = IngestionQueue(make_celery_app(settings.redis_url), Redis.from_url(settings.redis_url)).enqueue_tick()
+    # A tick takes no lock and writes no receipt, so the engine (lazy: it never connects here) is only the constructor's requirement.
+    engine = create_engine(to_sqlalchemy_url(settings.database_url))
+    task_id = IngestionQueue(make_celery_app(settings.redis_url), Redis.from_url(settings.redis_url), engine).enqueue_tick()
     print(f"published ingestion.tick.v1 {task_id}")
     return 0
 

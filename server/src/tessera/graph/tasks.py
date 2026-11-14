@@ -1,7 +1,7 @@
 """The worker side of the graph queue: `runGraphJob` in `backend/src/graph/jobs.ts`.
 
 Run it in its own process (`uv run tessera graph-worker`, concurrency 1): a pass over the whole annotation set has its own queue so it
-is not held behind a fleet of feeds or an embedding pass. The tick (S01-23 schedules it) only enqueues, through the same lock the
+is not held behind a fleet of feeds or an embedding pass. The tick (Beat publishes it, S01-23) only enqueues, through the same lock the
 Admin trigger uses. Resolution reads annotations that are already staged and needs no provider, so nothing is injected.
 """
 

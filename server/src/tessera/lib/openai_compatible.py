@@ -32,9 +32,9 @@ def post_json_with_retry(client: httpx.Client, url: str, api_key: str, body: Any
         # follow_redirects=False matches fetch's `redirect: "error"` closely enough: a 3xx is a non-retryable failure.
         try:
             res = client.post(url, json=body, headers={"Authorization": f"Bearer {api_key}"}, follow_redirects=False, **extra)
-        except httpx.TransportError:
-            from tessera.jobs import unknown_provider_outcome
-            unknown_provider_outcome()
+        except httpx.TransportError as error:
+            from tessera.jobs import mark_provider_outcome_unknown
+            mark_provider_outcome_unknown(error)
             raise
         if res.is_success:
             return res.json()

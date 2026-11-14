@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from threading import Event, Thread
 from typing import Any
 
+import httpx
 from celery.beat import Scheduler
 from redis import Redis
 from sqlalchemy import Engine, text
@@ -22,8 +23,14 @@ PIPELINES = ("ingestion", "clustering", "graph")
 _UNKNOWN_PROVIDER: ContextVar[bool] = ContextVar("unknown_provider_outcome", default=False)
 
 
-def unknown_provider_outcome() -> None:
-    _UNKNOWN_PROVIDER.set(True)
+# A request that never left this process (no connection, no pool slot) cannot have been executed or billed.
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
+def mark_provider_outcome_unknown(error: httpx.TransportError) -> None:
+    """Any other transport failure may have followed a request the provider executed, so the delivery blocks until reconciled."""
+    if not isinstance(error, _NEVER_SENT):
+        _UNKNOWN_PROVIDER.set(True)
 
 
 def broker_redis(redis_url: str) -> Redis:
@@ -134,6 +141,12 @@ def run_delivery(engine: Engine, redis: Redis, key: str, task_id: str, work: Cal
             conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": key})
             conn.commit()
 
+def publish_once(engine: Engine, redis: Redis, key: str, queued_ttl: int, publish: Callable[[str], None]) -> bool:
+    """Persists a receipt, then `publish(task_id)`s. False, publishing nothing, when the subject is queued, running or unresolved.
+    A publish that raises leaves the receipt `unknown` and the key held: the broker may have taken it, so an operator reconciles."""
+    return publish_delivery(engine, redis, key, str(uuid.uuid4()), queued_ttl, publish)
+
+
 def publish_delivery(engine: Engine, redis: Redis, key: str, task_id: str, ttl: int, publish: Callable[[str], None]) -> bool:
     """Persist before publication. An uncertain broker write stays blocked for reconciliation, even after Redis loss."""
     with engine.connect() as conn:
@@ -147,10 +160,15 @@ def publish_delivery(engine: Engine, redis: Redis, key: str, task_id: str, ttl: 
                 return False
             if not redis.set(key, task_id, nx=True, ex=ttl):
                 return False
-            conn.execute(text('INSERT INTO job_deliveries ("taskId", subject, status, "startedAt") '
-                              "VALUES (:task, :key, 'queued', :at)"),
-                         {"task": task_id, "key": key, "at": truncate_ms(datetime.now(UTC))})
-            conn.commit()
+            try:
+                conn.execute(text('INSERT INTO job_deliveries ("taskId", subject, status, "startedAt") '
+                                  "VALUES (:task, :key, 'queued', :at)"),
+                             {"task": task_id, "key": key, "at": truncate_ms(datetime.now(UTC))})
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                run_lock.release(redis, key, task_id)  # no receipt exists, so nothing may hold the key for its 7-day TTL
+                raise
             try:
                 publish(task_id)
             except Exception:

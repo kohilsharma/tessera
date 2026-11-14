@@ -1,7 +1,7 @@
 """The worker side of the ingestion queue: `runIngestionJob`'s run branch (`backend/src/ingestion/jobs.ts`).
 
-The tick (`runIngestionJob`'s tick branch: fan out to the enabled connectors, then GDELT retention) is S01-20. Its schedule is
-S01-23, so until then `uv run tessera tick` publishes it by hand.
+The tick (`runIngestionJob`'s tick branch: fan out to the enabled connectors, then GDELT retention) is S01-20. Beat publishes it
+on the quarter hour (S01-23); `uv run tessera tick` publishes one by hand.
 """
 
 import logging

@@ -347,7 +347,7 @@ export function IngestionRunsRegister({ runs }: { runs: IngestionRunSummary[] })
       {runs.length === 0 ? (
         <EmptyState>
           <p>
-            No connector has run yet. Press Run above to queue one now; nothing runs on a schedule yet.
+            No connector has run yet. The worker runs every enabled connector on the quarter hour; press Run above to queue one now.
           </p>
         </EmptyState>
       ) : (

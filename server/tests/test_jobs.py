@@ -8,7 +8,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import text
 
 from tessera.celery_app import make_celery_app
-from tessera.jobs import BEAT_KEY, BeatScheduler, refuse_bullmq_schedules, run_delivery
+from tessera.jobs import BEAT_KEY, BeatScheduler, publish_delivery, refuse_bullmq_schedules, run_delivery
 from tests.test_auth import h  # noqa: F401
 from tests.test_ingestion_queue import FEED, add_connector
 
@@ -218,6 +218,31 @@ def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r, provider)
     run_delivery(h._engine, r, "paid", "timeout", work)
     assert h.sql('SELECT status FROM job_deliveries WHERE "taskId" = \'timeout\'') == [("unknown",)]
     assert run_delivery(h._engine, r, "paid", "later", lambda: pytest.fail("blind paid repeat")) is None
+
+
+def test_a_transport_failure_before_the_request_left_does_not_block_paid_work(h, r):
+    import httpx
+    from tessera.lib.openai_compatible import post_json_with_retry
+
+    def refused(_request):
+        raise httpx.ConnectError("nothing listening")
+
+    def work():
+        with httpx.Client(transport=httpx.MockTransport(refused)) as client:
+            with pytest.raises(httpx.ConnectError):
+                post_json_with_retry(client, "https://provider.example/chat/completions", "fake", {}, "naming")
+
+    run_delivery(h._engine, r, "paid", "refused", work)
+    assert h.sql('SELECT status FROM job_deliveries WHERE "taskId" = \'refused\'') == [("completed",)]  # caught inside work, as in the timeout case, but not marked unknown
+    assert run_delivery(h._engine, r, "paid", "later", lambda: "ran") == "ran"
+
+
+def test_a_receipt_insert_that_fails_frees_the_redis_key(h, r):
+    h.sql("INSERT INTO job_deliveries (\"taskId\", subject, status, \"startedAt\") VALUES ('taken', 'other', 'completed', now())")
+    published = []
+    with pytest.raises(Exception):  # noqa: B017  (the task id is already a receipt: a primary-key violation)
+        publish_delivery(h._engine, r, "subject", "taken", 60, published.append)
+    assert published == [] and r.exists("subject") == 0
 
 
 def test_admin_history_reads_all_three_postgres_ledgers_with_workers_stopped(h, r):

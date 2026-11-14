@@ -31,8 +31,8 @@ def r(redis_url):
 
 
 @pytest.fixture
-def queue(redis_url, r):
-    return IngestionQueue(make_celery_app(redis_url), r)
+def queue(h, redis_url, r):  # noqa: F811
+    return IngestionQueue(make_celery_app(redis_url), r, h._engine)
 
 
 def queued(r) -> int:
@@ -86,20 +86,22 @@ def test_different_connectors_queue_independently(queue, r):
     assert queued(r) == 2
 
 
-def test_the_connector_can_be_triggered_again_once_its_job_ends(queue, r):
+def test_the_connector_can_be_triggered_again_once_its_job_ends(h, queue, r):  # noqa: F811
     connector = uuid.uuid4()
     queue.enqueue_connector_run(connector)
     queue.release(connector)
+    h.sql("UPDATE job_deliveries SET status = 'completed'")  # what the worker's run_delivery does when the job ends
     assert queue.enqueue_connector_run(connector) is True
     assert queued(r) == 2
 
 
-def test_a_publish_that_fails_frees_the_connector(r):
-    broken = IngestionQueue(make_celery_app("redis://127.0.0.1:1/0"), r)  # nothing listens on port 1
+def test_a_publish_that_fails_leaves_an_unknown_receipt_that_blocks_a_second_press(h, r):  # noqa: F811
+    broken = IngestionQueue(make_celery_app("redis://127.0.0.1:1/0"), r, h._engine)  # nothing listens on port 1
     connector = uuid.uuid4()
     with pytest.raises(Exception):  # noqa: B017  (kombu wraps the refused connection)
         broken.enqueue_connector_run(connector)
-    assert r.exists(lock_key(connector)) == 0
+    assert h.sql("SELECT status FROM job_deliveries") == [("unknown",)]  # the broker may have taken it: an operator reconciles
+    assert broken.enqueue_connector_run(connector) is False
 
 
 # --- the trigger route --------------------------------------------------------------------------
@@ -162,7 +164,7 @@ def test_a_real_worker_runs_the_job_records_the_run_and_frees_the_connector(h, r
     connector = add_connector(h)
     celery = make_celery_app(redis_url)
     context = WorkerContext(
-        engine=h._engine, queue=IngestionQueue(celery, r),
+        engine=h._engine, queue=IngestionQueue(celery, r, h._engine),
         deps=RunConnectorDeps(fetch_text=lambda _url: FEED.read_text(encoding="utf-8"), fetch_page=lambda _u: pytest.fail("no page fetch")),
     )
     register_tasks(celery, context)

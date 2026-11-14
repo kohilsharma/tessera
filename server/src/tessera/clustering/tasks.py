@@ -1,7 +1,7 @@
 """The worker side of the clustering queue: `runClusteringJob` in `backend/src/clustering/jobs.ts`.
 
 Run it in its own process (`uv run tessera clustering-worker`, concurrency 1): the pass has its own queue so an hourly run is not
-held behind a fleet of feeds. The tick (S01-23 schedules it) only enqueues, through the same lock the Admin trigger uses.
+held behind a fleet of feeds. The tick (Beat publishes it, S01-23) only enqueues, through the same lock the Admin trigger uses.
 """
 
 import logging

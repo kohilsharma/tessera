@@ -13,6 +13,7 @@ from redis import Redis
 from sqlalchemy import Engine
 
 from tessera.celery_app import CLUSTERING_QUEUE
+from tessera.jobs import publish_once
 from tessera.lib import run_lock
 
 RUN_TASK = "clustering.run.v1"
@@ -27,16 +28,16 @@ RUNNING_TTL_SECONDS = 3600
 
 
 class ClusteringQueue:
-    def __init__(self, celery: Celery, redis: Redis, engine: Engine | None = None) -> None:
+    def __init__(self, celery: Celery, redis: Redis, engine: Engine) -> None:
         self.celery = celery
         self.redis = redis
         self.engine = engine
 
     def enqueue_run(self) -> bool:
         """Publishes the pass unless one is already queued or in flight (then False, and nothing is added)."""
-        return run_lock.publish_once(
-            self.redis, LOCK_KEY, QUEUED_TTL_SECONDS,
-            lambda task_id: self.celery.send_task(RUN_TASK, args=[], queue=CLUSTERING_QUEUE, task_id=task_id), engine=self.engine,
+        return publish_once(
+            self.engine, self.redis, LOCK_KEY, QUEUED_TTL_SECONDS,
+            lambda task_id: self.celery.send_task(RUN_TASK, args=[], queue=CLUSTERING_QUEUE, task_id=task_id)
         )
 
     def enqueue_tick(self) -> str:
