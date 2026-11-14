@@ -484,6 +484,7 @@ restore-verify.sh COMMAND
   checks DB                        constraint/index validity, FK orphans, UUID shape, vector
                                    dimensions, EvidenceSet counts.
   check-files DIR MANIFEST         sha256sum comparison of an uploads directory.
+  manifest DIR                     print DIR's sha256 manifest (the check-files format).
   tamper DB                        change one value in an isolated database (used by selftest).
   selftest SNAP                    restore, prove equal, change one value, prove it is reported.
 
@@ -505,6 +506,7 @@ main() {
     compare) cmd_compare "$@" ;;
     checks) cmd_checks "$@" ;;
     check-files) cmd_check_files "$@" ;;
+    manifest) [ $# -eq 1 ] && [ -d "$1" ] || die "usage: manifest DIR"; manifest_of "$1" ;;
     tamper) cmd_tamper "$@" ;;
     selftest) cmd_selftest "$@" ;;
     help|-h|--help) usage ;;

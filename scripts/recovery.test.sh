@@ -3,9 +3,21 @@
 set -euo pipefail
 umask 077
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-SCRIPT="$REPO/scripts/recovery.sh"
-VERIFY="$REPO/scripts/restore-verify.sh"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/tessera-recovery-test.XXXXXX")
+# A fixture checkout: the scripts run from it, so the test never reads the real env files or records.
+FIX="$scratch/repo"
+mkdir -p "$FIX"
+cp -a "$REPO/scripts" "$FIX/scripts"
+git -C "$FIX" init -q && git -C "$FIX" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m fixture
+RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch backend/.env server/.env web/.env.local frontend/.env)
+for record in "${RECORDS[@]}"; do
+  case "$record" in
+    docs/agents|docs/repo-state|docs/verification|project-docs|.scratch) mkdir -p "$FIX/$record"; printf 'fixture %s\n' "$record" > "$FIX/$record/note" ;;
+    *) mkdir -p "$(dirname "$FIX/$record")"; printf 'fixture %s\n' "$record" > "$FIX/$record" ;;
+  esac
+done
+SCRIPT="$FIX/scripts/recovery.sh"
+VERIFY="$FIX/scripts/restore-verify.sh"
 export TESSERA_RECOVERY_CONFIG="$scratch/config.sh"
 mkdir "$scratch/uploads"
 printf 'upload fixture\n' > "$scratch/uploads/cover.txt"
@@ -49,12 +61,12 @@ write_config "$scratch/remote" no
 chmod 644 "$scratch/password"
 expect_fail permissions 'mode 600' "$SCRIPT" init local
 chmod 600 "$scratch/password"
-sed -i 's/^BACKUP_DB=.*/BACKUP_DB=tessera/' "$TESSERA_RECOVERY_CONFIG"
-expect_fail reference 'never the reference' "$SCRIPT" backup
+sed -i 's/^BACKUP_DB=.*/BACKUP_DB=postgres/' "$TESSERA_RECOVERY_CONFIG"
+expect_fail not-tessera 'must be tessera' "$SCRIPT" backup
 write_config "$scratch/remote" no
 expect_fail directory 'already exists' "$SCRIPT" restore local latest "$scratch/uploads" "$restored"
 expect_fail database 'cannot restore over the source' "$SCRIPT" restore local latest "$scratch/drill" "$db"
-echo 'PASS unsafe password permissions, reference backup and restore destinations refused'
+echo 'PASS unsafe password permissions, non-tessera backup and restore destinations refused'
 
 # Different staging paths must still share one retention group.
 restic --quiet --repo "$scratch/retention" --password-file "$scratch/password" init
@@ -76,7 +88,8 @@ cleanup() {
   if [[ "$created" == 1 ]]; then sql postgres "DROP DATABASE \"$db\";"; fi
   TESSERA_SNAPSHOT_ROOT="$scratch/drill/database-restore" "$VERIFY" drop "$restored" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+# Keep the scratch tree (logs) only when a check failed.
+trap 'status=$?; cleanup; [[ $status == 0 ]] && rm -rf "$scratch"' EXIT
 sql postgres "CREATE DATABASE \"$db\";"
 created=1
 sql "$db" "CREATE EXTENSION vector;
@@ -90,10 +103,11 @@ INSERT INTO publishers VALUES ('00000000-0000-0000-0000-000000000001', 'original
 "$SCRIPT" restore remote latest "$scratch/drill" "$restored" > "$scratch/restore.log" 2>&1
 grep -q 'RESULT: fingerprints are equal' "$scratch/restore.log"
 cmp "$scratch/uploads/cover.txt" "$scratch/drill/files/snapshot/uploads/cover.txt"
-for record in AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch backend/.env server/.env web/.env.local; do
-  diff -r "$REPO/$record" "$scratch/drill/files/working/$record" > /dev/null
+for record in "${RECORDS[@]}"; do
+  diff -r "$FIX/$record" "$scratch/drill/files/working/$record" > /dev/null
 done
 [[ ! -e "$scratch/drill/files/access/password" && ! -e "$scratch/drill/files/access/restic-password" ]]
+! grep -rqF "$(cat "$scratch/password")" "$scratch/drill/files"
 [[ -z $(find "$scratch/staging" -mindepth 1 -maxdepth 1 -type d -name 'backup.*' -print) ]]
 echo 'PASS both repositories checked; remote restore matches database, uploads and working records'
 
@@ -109,4 +123,4 @@ sql "$restored" "UPDATE publishers SET name='changed';"
 "$VERIFY" fingerprint "$restored" -o "$scratch/tampered" > "$scratch/tampered.log" 2>&1
 expect_fail database-tamper 'fingerprints DIFFER' "$VERIFY" compare "$scratch/drill/files/snapshot/fingerprint" "$scratch/tampered"
 echo 'PASS file and database tampering detected'
-echo "Regression artifacts: $scratch"
+echo "PASS recovery.test.sh"

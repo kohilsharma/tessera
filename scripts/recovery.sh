@@ -88,7 +88,6 @@ select_repository() {
   esac
 }
 restic_at() { restic --repo "$1" --password-file "$RESTIC_PASSWORD_FILE" "${@:2}"; }
-manifest() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum); }
 copy_record() {
   local source=$1 destination=$2
   [[ -e "$source" ]] || die "required backup source is missing: $source"
@@ -97,6 +96,8 @@ copy_record() {
   case $(realpath -m "$RESTIC_PASSWORD_FILE") in "$(realpath -m "$source")"|"$(realpath -m "$source")"/*) die "password must not be included in the backup" ;; esac
   mkdir -p "$(dirname "$destination")"
   cp -a "$source" "$destination"
+  # The manifest is taken from the staged copy, so prove the copy equals the source first.
+  diff -r "$source" "$destination" > /dev/null || die "staged copy differs from its source (changed while copying?): $source"
 }
 
 case "$command" in
@@ -112,7 +113,8 @@ case "$command" in
     ;;
   backup)
     [[ $# == 0 ]] || die "usage: backup"
-    [[ "$BACKUP_DB" =~ ^tessera_[a-z0-9_]{1,50}$ ]] || die "BACKUP_DB must name an isolated target database (tessera_*), never the reference"
+    # Backup only reads: the snapshot tool never writes the database, so the adopted `tessera` is allowed.
+    [[ "$BACKUP_DB" =~ ^tessera(_[a-z0-9_]{1,50})?$ ]] || die "BACKUP_DB must be tessera or tessera_*"
     select_repository remote
     mkdir -p "$RECOVERY_ROOT"
     exec 9>"$RECOVERY_ROOT/backup.lock"
@@ -129,8 +131,7 @@ case "$command" in
     case "$REMOTE_REPOSITORY" in rclone:*) copy_record "$RCLONE_CONFIG" "$stage/files/access/rclone.conf" ;; esac
     [[ -d "$UPLOADS_SRC" && -z $(find "$UPLOADS_SRC" -type l -print -quit) ]] || die "uploads must be a directory without symlinks"
     "$VERIFY" snapshot --db "$BACKUP_DB" --out "$stage/files/snapshot"
-    manifest "$stage/files" > "$stage/files.sha256"
-    "$VERIFY" check-files "$stage/files" "$stage/files.sha256"
+    "$VERIFY" manifest "$stage/files" > "$stage/files.sha256"
     (cd "$stage" && restic_at "$LOCAL_REPOSITORY" backup --tag "$TAG" --group-by host,tags .)
     restic_at "$REMOTE_REPOSITORY" copy --from-repo "$LOCAL_REPOSITORY" --from-password-file "$RESTIC_PASSWORD_FILE" --tag "$TAG"
     # Retention groups ignore the random staging path and leave unrelated snapshots alone.
