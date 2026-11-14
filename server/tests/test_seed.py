@@ -278,3 +278,22 @@ def test_same_title_on_another_owners_brief_does_not_receive_the_seed_cover(seed
         assert conn.execute(text('SELECT row_to_json(t)::text FROM intelligence_briefs t WHERE "ownerId" = :owner'), {"owner": other}).scalar_one() == before
         assert conn.execute(text('''SELECT count(*) FROM intelligence_briefs b JOIN users u ON u.id = b."ownerId"
             WHERE u.email = 'student+clerk_test@example.com' AND b."coverImageKey" IS NOT NULL''')).scalar_one() == 1
+
+
+def test_unchanged_reseed_still_applies_curated_tickers(seeded):
+    engine, clerk, settings = seeded
+    # The fixture graph holds no curated organization, so add one the way an earlier pass would have left it.
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO entities (kind, \"canonicalName\", \"normalizedName\") VALUES ('organization', 'Nvidia', 'nvidia')"))
+    seed_all(engine, clerk, settings)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT ticker FROM entities WHERE \"normalizedName\" = 'nvidia'")).scalar_one() == "NVDA"
+
+
+def test_a_deactivated_fixture_user_is_left_unimported_and_does_not_block_the_seed(seeded):
+    engine, clerk, settings = seeded
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET active = false, \"clerkUserId\" = NULL WHERE email = 'student+clerk_test@example.com'"))
+    seed_all(engine, clerk, settings)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT \"clerkUserId\" FROM users WHERE email = 'student+clerk_test@example.com'")).scalar_one() is None

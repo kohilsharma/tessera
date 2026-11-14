@@ -23,6 +23,7 @@ from tessera.ingestion.run_connector import stage_annotations
 from tessera.lib.cache import Cache
 from tessera.lib.encoding import utf16_len
 from tessera.lib.publisher_leaning import leaning_for
+from tessera.market.tickers import apply_curated_tickers
 from tessera.settings import Settings
 from tessera.storage import LocalDiskFileStorageProvider
 
@@ -69,7 +70,7 @@ def seed_all(engine: Engine, clerk: ClerkGateway | None, settings: Settings, *, 
     report = import_users(engine, clerk, secret_key=settings.clerk_secret_key.strip(), dry_run=False, include_fixtures=True,
                           include_inactive=False, allow_live_keys=False, only_user_ids=fixture_ids)
     with Session(engine) as session:
-        if report.stopped or session.scalar(select(User.id).where(User.id.in_(fixture_ids), User.clerkUserId.is_(None)).limit(1)):
+        if report.stopped or session.scalar(select(User.id).where(User.id.in_(fixture_ids), User.active.is_(True), User.clerkUserId.is_(None)).limit(1)):
             detail = "; ".join(f"{o.email}: {o.action} {o.detail}" for o in report.outcomes)
             raise Refused(f"Fixture identity import is incomplete; resolve it and rerun the seed. {detail}")
 
@@ -178,6 +179,9 @@ def seed_all(engine: Engine, clerk: ClerkGateway | None, settings: Settings, *, 
         resolution = run_entity_resolution(engine, settings)
         if resolution["status"] != "succeeded":
             raise RuntimeError(f"Graph resolution failed: {resolution['errorSummary'] or 'unknown error'}")
+    # The reference applies these on every run; a pass that is skipped above would otherwise never pick up a changed list.
+    with engine.begin() as conn:
+        apply_curated_tickers(conn)
     if settings.redis_url:
         with Redis.from_url(settings.redis_url) as redis:
             invalidate_comparable_stories_cache(Cache(redis))
