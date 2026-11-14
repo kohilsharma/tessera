@@ -32,6 +32,15 @@ write_config "$scratch/uploads/repository" no
 expect_fail remote-overlap 'overlap' "$SCRIPT" init remote
 [[ ! -e "$scratch/uploads/repository" ]]
 echo 'PASS remote repository cannot overlap source uploads'
+write_config "$scratch/remote" no
+sed -i "s|^RECOVERY_ROOT=.*|RECOVERY_ROOT=\"$scratch/uploads/staging\"|" "$TESSERA_RECOVERY_CONFIG"
+expect_fail recursive-staging 'overlap' "$SCRIPT" backup
+write_config "$scratch/remote" no
+cp "$scratch/password" "$scratch/uploads/password"
+sed -i "s|^RESTIC_PASSWORD_FILE=.*|RESTIC_PASSWORD_FILE=\"$scratch/uploads/password\"|" "$TESSERA_RECOVERY_CONFIG"
+expect_fail password-upload 'overlap' "$SCRIPT" backup
+rm "$scratch/uploads/password"
+echo 'PASS staging recursion and password inclusion through uploads refused'
 
 write_config 'rclone:unapproved:repository' no
 expect_fail unapproved 'founder must confirm' "$SCRIPT" init remote

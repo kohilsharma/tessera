@@ -8,9 +8,13 @@ CONFIG=${TESSERA_RECOVERY_CONFIG:-$HOME/.config/tessera/recovery/config.sh}
 TAG=tessera-recovery
 
 die() { echo "error: $*" >&2; exit 1; }
-outside_repo() {
-  case $(realpath -m "$1") in "$REPO"|"$REPO"/*) die "recovery paths must stay outside the checkout" ;; esac
+no_overlap() {
+  local a b
+  a=$(realpath -m "$1") b=$(realpath -m "$2")
+  case "$a/" in "$b/"*) die "recovery paths overlap: $a and $b" ;; esac
+  case "$b/" in "$a/"*) die "recovery paths overlap: $a and $b" ;; esac
 }
+outside_repo() { no_overlap "$1" "$REPO"; }
 usage() {
   cat <<'EOF'
 recovery.sh init local|remote
@@ -45,8 +49,12 @@ outside_repo "$RECOVERY_ROOT"
 outside_repo "$LOCAL_REPOSITORY"
 LOCAL_REPOSITORY=$(realpath -m "$LOCAL_REPOSITORY")
 RECOVERY_ROOT=$(realpath -m "$RECOVERY_ROOT")
-case "$LOCAL_REPOSITORY/" in "$RECOVERY_ROOT/"*|"$(realpath -m "$UPLOADS_SRC")/"*) die "local repository overlaps backup sources" ;; esac
-case "$RECOVERY_ROOT/" in "$LOCAL_REPOSITORY/"*) die "staging directory overlaps local repository" ;; esac
+no_overlap "$LOCAL_REPOSITORY" "$RECOVERY_ROOT"
+no_overlap "$LOCAL_REPOSITORY" "$UPLOADS_SRC"
+no_overlap "$RECOVERY_ROOT" "$UPLOADS_SRC"
+for protected in "$LOCAL_REPOSITORY" "$RECOVERY_ROOT" "$UPLOADS_SRC"; do
+  no_overlap "$RESTIC_PASSWORD_FILE" "$protected"
+done
 [[ "$REMOTE_REPOSITORY" != "$LOCAL_REPOSITORY" ]] || die "repositories must be different"
 case "$REMOTE_REPOSITORY" in
   rclone:*:*|s3:https://*) ;;
@@ -55,9 +63,9 @@ case "$REMOTE_REPOSITORY" in
     REMOTE_REPOSITORY=$(realpath -m "$REMOTE_REPOSITORY")
     [[ "$REMOTE_REPOSITORY" != "$LOCAL_REPOSITORY" ]] || die "repositories must be different"
     for protected in "$LOCAL_REPOSITORY" "$RECOVERY_ROOT" "$(realpath -m "$UPLOADS_SRC")"; do
-      case "$REMOTE_REPOSITORY/" in "$protected/"*) die "remote repository overlaps recovery or source paths" ;; esac
-      case "$protected/" in "$REMOTE_REPOSITORY/"*) die "remote repository overlaps recovery or source paths" ;; esac
+      no_overlap "$REMOTE_REPOSITORY" "$protected"
     done
+    no_overlap "$RESTIC_PASSWORD_FILE" "$REMOTE_REPOSITORY"
     ;;
   *) die "remote must be a restic rclone or HTTPS S3 URL (or a second local path)" ;;
 esac
@@ -141,7 +149,9 @@ case "$command" in
     [[ "$database" != "$BACKUP_DB" ]] || die "cannot restore over the source database"
     outside_repo "$destination"
     [[ ! -e "$destination" ]] || die "restore directory already exists"
-    case "$destination/" in "$LOCAL_REPOSITORY/"*|"$(realpath -m "$UPLOADS_SRC")/"*) die "restore directory overlaps backup sources or repository" ;; esac
+    no_overlap "$destination" "$LOCAL_REPOSITORY"
+    no_overlap "$destination" "$UPLOADS_SRC"
+    case "$REMOTE_REPOSITORY" in /*) no_overlap "$destination" "$REMOTE_REPOSITORY" ;; esac
     mkdir -p "$destination"
     restic_at "$SELECTED_REPOSITORY" restore "$snapshot" --tag "$TAG" --target "$destination" --verify
     "$VERIFY" check-files "$destination/files" "$destination/files.sha256"
