@@ -45,3 +45,12 @@ evidence, saved work, roles and provenance. The selected services are destinatio
 production eligibility, affordable coverage, performance, recoverability or startup demand.
 Source/evidence, quality/operating and complete engineering contracts remain open. No application
 change, provider setup, purchase, deployment or migration is authorized by this record.
+
+## Amendment: stage 01 recovery destination (2026-11-14, #144)
+
+The founder's 2026-11-05 decision defers OVH hosting and OVH Object Storage until the
+product is finished. Stage 01 uses restic encrypted backups to a local repository and a
+free rclone remote, with database, uploads, usable keys and local working records covered.
+The later OVH S3-compatible destination is selected by repository URL and credentials;
+existing snapshots must be copied and recovery verified before retiring the old repository.
+This amendment authorizes no purchase or deployment.
