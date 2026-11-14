@@ -1,0 +1,1652 @@
+{
+  "publishers": [
+    {
+      "name": "Meridian Wire",
+      "domain": "meridianwire.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Harbor Press",
+      "domain": "harborpress.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Lattice Daily",
+      "domain": "latticedaily.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Northfield Record",
+      "domain": "northfieldrecord.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Cascade Bulletin",
+      "domain": "cascadebulletin.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Verity News",
+      "domain": "veritynews.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Outpost Journal",
+      "domain": "outpostjournal.example",
+      "termsClass": "licensed"
+    },
+    {
+      "name": "Fielding Times",
+      "domain": "fieldingtimes.example",
+      "termsClass": "licensed"
+    }
+  ],
+  "connectors": [
+    {
+      "name": "GDELT GKG firehose",
+      "kind": "gdelt_gkg",
+      "endpoint": "https://data.gdeltproject.org/gdeltv2/lastupdate.txt",
+      "enabled": true,
+      "feedProvidesFullText": null
+    },
+    {
+      "name": "GDELT DOC API",
+      "kind": "gdelt_doc",
+      "endpoint": "http://api.gdeltproject.org/api/v2/doc/doc?query=%28%22artificial%20intelligence%22%20OR%20semiconductor%29%20sourcelang%3Aenglish&sort=datedesc&timespan=3h",
+      "enabled": true,
+      "feedProvidesFullText": null
+    },
+    {
+      "name": "NPR World (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.npr.org/1004/rss.xml",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "Ars Technica (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.arstechnica.com/arstechnica/index",
+      "enabled": true,
+      "feedProvidesFullText": true
+    },
+    {
+      "name": "NASA news releases (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.nasa.gov/news-release/feed/",
+      "enabled": true,
+      "feedProvidesFullText": true
+    },
+    {
+      "name": "WSJ World News (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+      "enabled": true,
+      "feedProvidesFullText": true
+    },
+    {
+      "name": "Krebs on Security (RSS)",
+      "kind": "rss",
+      "endpoint": "https://krebsonsecurity.com/feed/",
+      "enabled": true,
+      "feedProvidesFullText": true
+    },
+    {
+      "name": "BBC News World (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "The Guardian World (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.theguardian.com/world/rss",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "Al Jazeera (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.aljazeera.com/xml/rss/all.xml",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "ScienceDaily Top Science (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.sciencedaily.com/rss/top/science.xml",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "TechCrunch (RSS)",
+      "kind": "rss",
+      "endpoint": "https://techcrunch.com/feed/",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "NBC News Top Stories (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.nbcnews.com/nbcnews/public/news",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "CBS News World (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.cbsnews.com/latest/rss/world",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "New York Post World News (RSS)",
+      "kind": "rss",
+      "endpoint": "https://nypost.com/world-news/feed/",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "Fox News World (RSS)",
+      "kind": "rss",
+      "endpoint": "https://feeds.foxnews.com/foxnews/world",
+      "enabled": true,
+      "feedProvidesFullText": true
+    },
+    {
+      "name": "Breitbart News (RSS)",
+      "kind": "rss",
+      "endpoint": "https://www.breitbart.com/feed/",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "Daily Caller (RSS)",
+      "kind": "rss",
+      "endpoint": "https://dailycaller.com/feed/",
+      "enabled": true,
+      "feedProvidesFullText": false
+    },
+    {
+      "name": "Readability full-text extraction",
+      "kind": "readability",
+      "endpoint": "internal:readability",
+      "enabled": true,
+      "feedProvidesFullText": null
+    }
+  ],
+  "stories": [
+    {
+      "slug": "advanced-packaging-capacity-race",
+      "title": "Chipmakers race to expand advanced packaging capacity",
+      "summary": "Three chipmakers announce new advanced-packaging lines to ease an AI-accelerator supply crunch.",
+      "category": "technology",
+      "articles": [
+        {
+          "title": "Chipmaker breaks ground on new packaging plant",
+          "url": "https://meridianwire.example/articles/packaging-plant-groundbreaking",
+          "publisherDomain": "meridianwire.example",
+          "publishedAt": "2026-08-02T09:15:00Z",
+          "analysisText": "The company said the facility will add capacity for the advanced packaging techniques used in AI accelerators, with output expected in 2028. Halcyon Semiconductor broke ground at its Hsinchu site, where chief executive Dana Ilves said the line would supply accelerator customers directly."
+        },
+        {
+          "title": "Rival foundry accelerates packaging investment",
+          "url": "https://latticedaily.example/articles/foundry-packaging-investment",
+          "publisherDomain": "latticedaily.example",
+          "publishedAt": "2026-08-03T14:40:00Z",
+          "analysisText": "A competing foundry confirmed it is moving up its own packaging expansion timeline, citing sustained demand from AI accelerator customers. Tessellate Foundry said work at its Dresden campus would start a quarter early, a decision operations director Ana Ruiz described as demand-led."
+        },
+        {
+          "title": "Analysts flag packaging as the new bottleneck",
+          "url": "https://outpostjournal.example/articles/packaging-bottleneck-analysis",
+          "publisherDomain": "outpostjournal.example",
+          "publishedAt": "2026-08-05T11:00:00Z",
+          "analysisText": "Industry analysts said advanced packaging, not wafer fabrication, is now the tightest constraint on AI accelerator supply through 2027. Cardinal Research analyst Marisol Vance, briefing clients in Taipei, said Halcyon Semiconductor and Tessellate Foundry account for most of the planned capacity, with Northwind Cloud among the buyers competing for it."
+        }
+      ]
+    },
+    {
+      "slug": "cloud-ai-inference-spending-surge",
+      "title": "Cloud providers report surge in AI inference spending",
+      "summary": "Major cloud providers disclose sharply higher inference infrastructure spending in quarterly filings.",
+      "category": "technology",
+      "articles": [
+        {
+          "title": "Cloud provider lifts capital spending guidance",
+          "url": "https://harborpress.example/articles/cloud-capex-guidance",
+          "publisherDomain": "harborpress.example",
+          "publishedAt": "2026-08-06T13:00:00Z",
+          "analysisText": "The company raised its full-year capital spending guidance, attributing the increase to inference infrastructure for AI workloads. Northwind Cloud finance chief Peter Lindqvist gave the figure to analysts in Seattle, and said Halcyon Semiconductor had committed additional accelerator supply."
+        },
+        {
+          "title": "Second cloud provider echoes higher inference spend",
+          "url": "https://veritynews.example/articles/second-cloud-inference-spend",
+          "publisherDomain": "veritynews.example",
+          "publishedAt": "2026-08-07T10:20:00Z",
+          "analysisText": "A second major provider reported similar increases in inference-related spending during its earnings call, describing demand as durable. Aurora Compute chief executive Neve Halloran told analysts from Dublin that inference demand was outpacing the company's own build-out."
+        }
+      ]
+    },
+    {
+      "slug": "tariff-framework-talks",
+      "title": "Trade ministers meet to revise tariff framework",
+      "summary": "Trade ministers from several countries opened talks on revising a decade-old tariff framework.",
+      "category": "politics",
+      "articles": [
+        {
+          "title": "Ministers open tariff framework talks",
+          "url": "https://northfieldrecord.example/articles/tariff-talks-open",
+          "publisherDomain": "northfieldrecord.example",
+          "publishedAt": "2026-08-08T08:00:00Z",
+          "analysisText": "Trade ministers began a two-day session aimed at revising tariff schedules that have not been updated in over a decade. Ingrid Solberg, who chairs the Adriatic Economic Council, opened the session in Geneva as the bloc's lead negotiator."
+        },
+        {
+          "title": "Officials describe cautious optimism after first session",
+          "url": "https://cascadebulletin.example/articles/tariff-talks-first-session",
+          "publisherDomain": "cascadebulletin.example",
+          "publishedAt": "2026-08-08T19:30:00Z",
+          "analysisText": "Officials leaving the first session described the tone as cautiously optimistic, though several delegations flagged unresolved sticking points. Ingrid Solberg told reporters in Geneva that the Adriatic Economic Council would circulate a revised schedule in Brussels within the week."
+        }
+      ]
+    },
+    {
+      "slug": "election-disclosure-rules-proposal",
+      "title": "Election oversight body proposes new disclosure rules",
+      "summary": "An election oversight body proposed rules requiring faster disclosure of campaign spending.",
+      "category": "politics",
+      "articles": [
+        {
+          "title": "Oversight body unveils disclosure proposal",
+          "url": "https://fieldingtimes.example/articles/disclosure-proposal-unveiled",
+          "publisherDomain": "fieldingtimes.example",
+          "publishedAt": "2026-08-09T12:00:00Z",
+          "analysisText": "The proposal would shorten the window for disclosing large campaign expenditures from 30 days to 10. The Fairwater Electoral Commission published it in Wellington, where commissioner Priya Raman said the current window predates online fundraising."
+        },
+        {
+          "title": "Campaign finance groups split on proposed rules",
+          "url": "https://meridianwire.example/articles/disclosure-rules-reaction",
+          "publisherDomain": "meridianwire.example",
+          "publishedAt": "2026-08-10T09:45:00Z",
+          "analysisText": "Reaction from campaign finance advocacy groups was mixed, with some calling the timeline still too slow and others warning of compliance burdens. The Civic Ledger Project called the ten-day window inadequate, while Priya Raman said the Fairwater Electoral Commission would take comment in Wellington until October."
+        }
+      ]
+    },
+    {
+      "slug": "central-bank-holds-rates",
+      "title": "Central bank holds rates steady amid mixed inflation signals",
+      "summary": "The central bank held its benchmark rate steady, citing mixed signals in recent inflation data.",
+      "category": "business",
+      "articles": [
+        {
+          "title": "Central bank keeps rate unchanged",
+          "url": "https://harborpress.example/articles/central-bank-rate-hold",
+          "publisherDomain": "harborpress.example",
+          "publishedAt": "2026-08-11T15:00:00Z",
+          "analysisText": "The central bank left its benchmark interest rate unchanged, noting that recent inflation readings had been inconsistent month to month. Bank of Halden governor Kofi Mensah said in Frankfurt that the committee wanted two more months of data before moving."
+        },
+        {
+          "title": "Markets read rate hold as a dovish signal",
+          "url": "https://latticedaily.example/articles/rate-hold-market-reaction",
+          "publisherDomain": "latticedaily.example",
+          "publishedAt": "2026-08-11T21:10:00Z",
+          "analysisText": "Traders interpreted the decision and accompanying statement as a dovish signal, pushing short-term yields lower in after-hours trading. Desks in Zurich read Kofi Mensah's language as a shift, and Bank of Halden watchers moved their first-cut forecasts forward."
+        },
+        {
+          "title": "Economists split on how long the pause lasts",
+          "url": "https://outpostjournal.example/articles/rate-pause-economist-views",
+          "publisherDomain": "outpostjournal.example",
+          "publishedAt": "2026-08-12T10:00:00Z",
+          "analysisText": "Economists surveyed after the decision disagreed on whether the pause would extend through year-end or give way to a cut as soon as next quarter. Cardinal Research economist Marisol Vance, speaking at a Frankfurt conference, was among those expecting the Bank of Halden to hold into the fourth quarter."
+        }
+      ]
+    },
+    {
+      "slug": "retail-earnings-diverging-trends",
+      "title": "Retail earnings show diverging consumer spending trends",
+      "summary": "Retailers reported diverging results, with discount chains outperforming mid-market peers.",
+      "category": "business",
+      "articles": [
+        {
+          "title": "Discount retailer beats estimates on traffic growth",
+          "url": "https://veritynews.example/articles/discount-retailer-earnings-beat",
+          "publisherDomain": "veritynews.example",
+          "publishedAt": "2026-08-13T13:30:00Z",
+          "analysisText": "The discount retailer reported same-store sales growth well above estimates, citing increased foot traffic from higher-income shoppers. Bellmark Stores said traffic rose fastest in Chicago, and chief executive Rosa Aguilar credited trade-down from mid-market rivals such as the Ardenne Group."
+        },
+        {
+          "title": "Mid-market chain cuts full-year outlook",
+          "url": "https://northfieldrecord.example/articles/midmarket-chain-outlook-cut",
+          "publisherDomain": "northfieldrecord.example",
+          "publishedAt": "2026-08-13T18:00:00Z",
+          "analysisText": "A mid-market retail chain lowered its full-year sales outlook, pointing to softer demand for discretionary categories. The Ardenne Group, based in Atlanta, said the softness began in July; Cardinal Research analyst Marisol Vance called the gap with Bellmark Stores the widest in three years."
+        }
+      ]
+    },
+    {
+      "slug": "room-temperature-superconductor-candidate",
+      "title": "Researchers report progress on room-temperature superconductor candidate",
+      "summary": "A university lab reported partial replication of a contested room-temperature superconductor claim.",
+      "category": "science",
+      "articles": [
+        {
+          "title": "Lab reports partial replication of superconductor claim",
+          "url": "https://cascadebulletin.example/articles/superconductor-partial-replication",
+          "publisherDomain": "cascadebulletin.example",
+          "publishedAt": "2026-08-14T08:30:00Z",
+          "analysisText": "Researchers said they observed a resistance drop consistent with part of the original claim, but could not confirm the reported critical temperature. The measurements were made at the Meridian Institute of Technology in Uppsala by a group led by Amara Okonjo."
+        },
+        {
+          "title": "Independent physicists urge caution on new results",
+          "url": "https://fieldingtimes.example/articles/superconductor-caution-urged",
+          "publisherDomain": "fieldingtimes.example",
+          "publishedAt": "2026-08-15T11:15:00Z",
+          "analysisText": "Physicists not involved in the study cautioned that partial replication does not confirm room-temperature superconductivity and called for further review. Halvard Reyes, a condensed-matter physicist in Zurich, said the Meridian Institute of Technology data was too noisy to settle the question, and Amara Okonjo agreed further runs were needed."
+        }
+      ]
+    },
+    {
+      "slug": "lunar-resupply-mission-date",
+      "title": "Space agency sets date for next lunar resupply mission",
+      "summary": "A space agency confirmed the launch window for its next uncrewed lunar resupply mission.",
+      "category": "science",
+      "articles": [
+        {
+          "title": "Agency confirms lunar resupply launch window",
+          "url": "https://meridianwire.example/articles/lunar-resupply-launch-window",
+          "publisherDomain": "meridianwire.example",
+          "publishedAt": "2026-08-16T07:00:00Z",
+          "analysisText": "The agency confirmed a two-week launch window for its next uncrewed resupply mission to the lunar surface outpost. The Continental Space Agency set the window from its Kourou launch site, with mission director Elena Marchetti confirming the vehicle had cleared review."
+        },
+        {
+          "title": "Mission will carry expanded science payload",
+          "url": "https://harborpress.example/articles/lunar-mission-science-payload",
+          "publisherDomain": "harborpress.example",
+          "publishedAt": "2026-08-16T16:45:00Z",
+          "analysisText": "Beyond routine resupply cargo, the mission will carry an expanded set of science instruments for surface radiation monitoring. The instruments were built by the Meridian Institute of Technology and integrated in Toulouse, where mission director Elena Marchetti said the Continental Space Agency had added a second dosimeter."
+        }
+      ]
+    },
+    {
+      "slug": "vaccine-formulation-review",
+      "title": "Health regulators review updated vaccine formulation",
+      "summary": "Health regulators opened a review of an updated seasonal vaccine formulation ahead of the fall season.",
+      "category": "health",
+      "articles": [
+        {
+          "title": "Regulators open review of updated formulation",
+          "url": "https://latticedaily.example/articles/vaccine-formulation-review-opens",
+          "publisherDomain": "latticedaily.example",
+          "publishedAt": "2026-08-17T09:00:00Z",
+          "analysisText": "The review will assess updated strain targeting ahead of the fall vaccination season, with a decision expected within six weeks. The Federal Medicines Board opened it in Basel, where medical director Yusuf Haddad said Vantis Biologics had met the filing deadline."
+        },
+        {
+          "title": "Manufacturer submits updated trial data",
+          "url": "https://outpostjournal.example/articles/vaccine-manufacturer-trial-data",
+          "publisherDomain": "outpostjournal.example",
+          "publishedAt": "2026-08-18T13:20:00Z",
+          "analysisText": "The manufacturer submitted additional trial data on the updated formulation's immune response in older adults as part of the review. Vantis Biologics filed the data from Amsterdam, and the Federal Medicines Board asked its clinical reviewers for an opinion by October; Yusuf Haddad said no advisory meeting was scheduled."
+        }
+      ]
+    },
+    {
+      "slug": "coastal-flood-defense-investment",
+      "title": "Coastal cities accelerate flood-defense investment",
+      "summary": "Several coastal cities announced accelerated timelines for flood-defense infrastructure projects.",
+      "category": "world",
+      "articles": [
+        {
+          "title": "City accelerates seawall construction timeline",
+          "url": "https://veritynews.example/articles/seawall-construction-accelerated",
+          "publisherDomain": "veritynews.example",
+          "publishedAt": "2026-08-19T10:00:00Z",
+          "analysisText": "City officials moved up the completion date for a seawall project by two years, citing updated flood-risk modeling. The Harborline Water Authority set the new date for Rotterdam, and city engineer Lena Brandt said the revised model added half a metre to the design surge."
+        },
+        {
+          "title": "Neighboring city commits new flood-defense funding",
+          "url": "https://northfieldrecord.example/articles/flood-defense-funding-commitment",
+          "publisherDomain": "northfieldrecord.example",
+          "publishedAt": "2026-08-19T20:10:00Z",
+          "analysisText": "A neighboring coastal city separately committed new funding toward flood-defense infrastructure, following similar risk-modeling updates. Hamburg approved the funding after the Harborline Water Authority shared its data, and city engineer Lena Brandt said the two cities would tender the works jointly."
+        }
+      ]
+    },
+    {
+      "slug": "regional-ceasefire-talks-resume",
+      "title": "Regional ceasefire talks resume after weeks of stalemate",
+      "summary": "Mediators announced that stalled regional ceasefire talks had resumed after several weeks.",
+      "category": "world",
+      "articles": [
+        {
+          "title": "Mediators announce resumed ceasefire talks",
+          "url": "https://cascadebulletin.example/articles/ceasefire-talks-resume",
+          "publisherDomain": "cascadebulletin.example",
+          "publishedAt": "2026-08-20T07:30:00Z",
+          "analysisText": "Mediators said both delegations had agreed to resume talks after a five-week stalemate, without disclosing what changed. Tomas Weller, the mediator appointed by the Levant Contact Group, convened the ceasefire round in Geneva and declined to say which side moved first."
+        },
+        {
+          "title": "Delegations offer differing accounts of the breakthrough",
+          "url": "https://fieldingtimes.example/articles/ceasefire-breakthrough-accounts",
+          "publisherDomain": "fieldingtimes.example",
+          "publishedAt": "2026-08-21T12:00:00Z",
+          "analysisText": "The two delegations offered differing public accounts of what prompted the resumption, though both confirmed talks were ongoing. One delegation briefed reporters in Doha, the other through the Levant Contact Group, and Tomas Weller would not reconcile the accounts."
+        },
+        {
+          "title": "Regional bloc welcomes resumption of talks",
+          "url": "https://meridianwire.example/articles/regional-bloc-welcomes-talks",
+          "publisherDomain": "meridianwire.example",
+          "publishedAt": "2026-08-21T18:40:00Z",
+          "analysisText": "A regional bloc issued a statement welcoming the resumption of talks and offered to host a further round if requested. The Adriatic Economic Council issued it from Brussels and said its own diplomats had informed Tomas Weller of the offer."
+        }
+      ]
+    },
+    {
+      "slug": "championship-venues-finalized",
+      "title": "Host city finalizes venues ahead of international championship",
+      "summary": "The host city confirmed its final venue lineup for next year's international championship.",
+      "category": "sports",
+      "articles": [
+        {
+          "title": "Host city confirms final venue lineup",
+          "url": "https://harborpress.example/articles/championship-venue-lineup-confirmed",
+          "publisherDomain": "harborpress.example",
+          "publishedAt": "2026-08-22T09:00:00Z",
+          "analysisText": "Organizers confirmed the final list of venues for next year's championship, including two newly built arenas. Officials in Lisbon named the two arenas, and Lisbon Organizing Committee president Sofia Duarte said no further venue changes were planned."
+        },
+        {
+          "title": "Ticket sales open for confirmed venues",
+          "url": "https://latticedaily.example/articles/championship-ticket-sales-open",
+          "publisherDomain": "latticedaily.example",
+          "publishedAt": "2026-08-23T14:00:00Z",
+          "analysisText": "Ticket sales opened for the confirmed venues, with organizers reporting high early demand for the two newly built arenas. The Lisbon Organizing Committee said sales in Porto opened fastest, and Sofia Duarte confirmed a second release for the arenas in November."
+        }
+      ]
+    }
+  ],
+  "annotations": {
+    "https://meridianwire.example/articles/packaging-plant-groundbreaking": [
+      {
+        "kind": "organization",
+        "surfaceName": "Halcyon Semiconductor",
+        "charOffset": 141,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Dana Ilves",
+        "charOffset": 219,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Hsinchu",
+        "charOffset": 183,
+        "locationDetail": {
+          "featureId": "-1729911",
+          "countryCode": "TW",
+          "latitude": 24.8039,
+          "longitude": 120.9647
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_CHIEF_EXECUTIVE",
+        "charOffset": 203,
+        "locationDetail": null
+      }
+    ],
+    "https://latticedaily.example/articles/foundry-packaging-investment": [
+      {
+        "kind": "organization",
+        "surfaceName": "Tessellate Foundry",
+        "charOffset": 139,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Ana Ruiz",
+        "charOffset": 250,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Dresden",
+        "charOffset": 175,
+        "locationDetail": {
+          "featureId": "-2935022",
+          "countryCode": "GM",
+          "latitude": 51.0504,
+          "longitude": 13.7373
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_DIRECTOR",
+        "charOffset": 241,
+        "locationDetail": null
+      }
+    ],
+    "https://outpostjournal.example/articles/packaging-bottleneck-analysis": [
+      {
+        "kind": "organization",
+        "surfaceName": "Cardinal Research",
+        "charOffset": 136,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Halcyon Semiconductor",
+        "charOffset": 210,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Tessellate Foundry",
+        "charOffset": 236,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Northwind Cloud",
+        "charOffset": 302,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Marisol Vance",
+        "charOffset": 162,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Taipei",
+        "charOffset": 197,
+        "locationDetail": {
+          "featureId": "-1668341",
+          "countryCode": "TW",
+          "latitude": 25.033,
+          "longitude": 121.5654
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ANALYSTS",
+        "charOffset": 9,
+        "locationDetail": null
+      }
+    ],
+    "https://harborpress.example/articles/cloud-capex-guidance": [
+      {
+        "kind": "organization",
+        "surfaceName": "Northwind Cloud",
+        "charOffset": 131,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Halcyon Semiconductor",
+        "charOffset": 226,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Peter Lindqvist",
+        "charOffset": 161,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Seattle",
+        "charOffset": 208,
+        "locationDetail": {
+          "featureId": "5809844",
+          "countryCode": "US",
+          "latitude": 47.6062,
+          "longitude": -122.3321
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ANALYSTS",
+        "charOffset": 196,
+        "locationDetail": null
+      }
+    ],
+    "https://veritynews.example/articles/second-cloud-inference-spend": [
+      {
+        "kind": "organization",
+        "surfaceName": "Aurora Compute",
+        "charOffset": 137,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Neve Halloran",
+        "charOffset": 168,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Dublin",
+        "charOffset": 201,
+        "locationDetail": {
+          "featureId": "-2964574",
+          "countryCode": "EI",
+          "latitude": 53.3498,
+          "longitude": -6.2603
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_CHIEF_EXECUTIVE",
+        "charOffset": 152,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ANALYSTS",
+        "charOffset": 187,
+        "locationDetail": null
+      }
+    ],
+    "https://northfieldrecord.example/articles/tariff-talks-open": [
+      {
+        "kind": "organization",
+        "surfaceName": "Adriatic Economic Council",
+        "charOffset": 151,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Ingrid Solberg",
+        "charOffset": 120,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Geneva",
+        "charOffset": 200,
+        "locationDetail": {
+          "featureId": "-2660646",
+          "countryCode": "SZ",
+          "latitude": 46.2044,
+          "longitude": 6.1432
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_MINISTERS",
+        "charOffset": 6,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "ECON_TRADE_DISPUTE",
+        "charOffset": 58,
+        "locationDetail": null
+      }
+    ],
+    "https://cascadebulletin.example/articles/tariff-talks-first-session": [
+      {
+        "kind": "organization",
+        "surfaceName": "Adriatic Economic Council",
+        "charOffset": 193,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Ingrid Solberg",
+        "charOffset": 144,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Geneva",
+        "charOffset": 177,
+        "locationDetail": {
+          "featureId": "-2660646",
+          "countryCode": "SZ",
+          "latitude": 46.2044,
+          "longitude": 6.1432
+        }
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Brussels",
+        "charOffset": 257,
+        "locationDetail": {
+          "featureId": "-2800866",
+          "countryCode": "BE",
+          "latitude": 50.8503,
+          "longitude": 4.3517
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_OFFICIALS",
+        "charOffset": 0,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_REPORTERS",
+        "charOffset": 164,
+        "locationDetail": null
+      }
+    ],
+    "https://fieldingtimes.example/articles/disclosure-proposal-unveiled": [
+      {
+        "kind": "organization",
+        "surfaceName": "Fairwater Electoral Commission",
+        "charOffset": 105,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Priya Raman",
+        "charOffset": 183,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Wellington",
+        "charOffset": 152,
+        "locationDetail": {
+          "featureId": "-2179537",
+          "countryCode": "NZ",
+          "latitude": -41.2866,
+          "longitude": 174.7756
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_COMMISSIONER",
+        "charOffset": 170,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "ELECTION",
+        "charOffset": 115,
+        "locationDetail": null
+      }
+    ],
+    "https://meridianwire.example/articles/disclosure-rules-reaction": [
+      {
+        "kind": "organization",
+        "surfaceName": "Civic Ledger Project",
+        "charOffset": 150,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Fairwater Electoral Commission",
+        "charOffset": 236,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Priya Raman",
+        "charOffset": 215,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Wellington",
+        "charOffset": 289,
+        "locationDetail": {
+          "featureId": "-2179537",
+          "countryCode": "NZ",
+          "latitude": -41.2866,
+          "longitude": 174.7756
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ADVOCATES",
+        "charOffset": 31,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "ELECTION",
+        "charOffset": 246,
+        "locationDetail": null
+      }
+    ],
+    "https://harborpress.example/articles/central-bank-rate-hold": [
+      {
+        "kind": "organization",
+        "surfaceName": "Bank of Halden",
+        "charOffset": 137,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Kofi Mensah",
+        "charOffset": 161,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Frankfurt",
+        "charOffset": 181,
+        "locationDetail": {
+          "featureId": "-2925533",
+          "countryCode": "GM",
+          "latitude": 50.1109,
+          "longitude": 8.6821
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "ECON_INTEREST_RATES",
+        "charOffset": 36,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "ECON_INFLATION",
+        "charOffset": 80,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_GOVERNOR",
+        "charOffset": 152,
+        "locationDetail": null
+      }
+    ],
+    "https://latticedaily.example/articles/rate-hold-market-reaction": [
+      {
+        "kind": "organization",
+        "surfaceName": "Bank of Halden",
+        "charOffset": 196,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Kofi Mensah",
+        "charOffset": 157,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Zurich",
+        "charOffset": 145,
+        "locationDetail": {
+          "featureId": "-2657896",
+          "countryCode": "SZ",
+          "latitude": 47.3769,
+          "longitude": 8.5417
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_TRADERS",
+        "charOffset": 0,
+        "locationDetail": null
+      }
+    ],
+    "https://outpostjournal.example/articles/rate-pause-economist-views": [
+      {
+        "kind": "organization",
+        "surfaceName": "Cardinal Research",
+        "charOffset": 146,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Bank of Halden",
+        "charOffset": 255,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Marisol Vance",
+        "charOffset": 174,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Frankfurt",
+        "charOffset": 203,
+        "locationDetail": {
+          "featureId": "-2925533",
+          "countryCode": "GM",
+          "latitude": 50.1109,
+          "longitude": 8.6821
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ECONOMISTS",
+        "charOffset": 0,
+        "locationDetail": null
+      }
+    ],
+    "https://veritynews.example/articles/discount-retailer-earnings-beat": [
+      {
+        "kind": "organization",
+        "surfaceName": "Bellmark Stores",
+        "charOffset": 136,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Ardenne Group",
+        "charOffset": 278,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Rosa Aguilar",
+        "charOffset": 210,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Chicago",
+        "charOffset": 181,
+        "locationDetail": {
+          "featureId": "4887398",
+          "countryCode": "US",
+          "latitude": 41.8781,
+          "longitude": -87.6298
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_CHIEF_EXECUTIVE",
+        "charOffset": 194,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_SHOPPERS",
+        "charOffset": 126,
+        "locationDetail": null
+      }
+    ],
+    "https://northfieldrecord.example/articles/midmarket-chain-outlook-cut": [
+      {
+        "kind": "organization",
+        "surfaceName": "Ardenne Group",
+        "charOffset": 123,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Cardinal Research",
+        "charOffset": 189,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Bellmark Stores",
+        "charOffset": 249,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Marisol Vance",
+        "charOffset": 215,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Atlanta",
+        "charOffset": 147,
+        "locationDetail": {
+          "featureId": "4180439",
+          "countryCode": "US",
+          "latitude": 33.749,
+          "longitude": -84.388
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ANALYST",
+        "charOffset": 207,
+        "locationDetail": null
+      }
+    ],
+    "https://cascadebulletin.example/articles/superconductor-partial-replication": [
+      {
+        "kind": "organization",
+        "surfaceName": "Meridian Institute of Technology",
+        "charOffset": 184,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Amara Okonjo",
+        "charOffset": 246,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Uppsala",
+        "charOffset": 220,
+        "locationDetail": {
+          "featureId": "-2666199",
+          "countryCode": "SW",
+          "latitude": 59.8586,
+          "longitude": 17.6389
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_RESEARCHERS",
+        "charOffset": 0,
+        "locationDetail": null
+      }
+    ],
+    "https://fieldingtimes.example/articles/superconductor-caution-urged": [
+      {
+        "kind": "organization",
+        "surfaceName": "Meridian Institute of Technology",
+        "charOffset": 219,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Halvard Reyes",
+        "charOffset": 155,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Amara Okonjo",
+        "charOffset": 299,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Zurich",
+        "charOffset": 202,
+        "locationDetail": {
+          "featureId": "-2657896",
+          "countryCode": "SZ",
+          "latitude": 47.3769,
+          "longitude": 8.5417
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_PHYSICISTS",
+        "charOffset": 0,
+        "locationDetail": null
+      }
+    ],
+    "https://meridianwire.example/articles/lunar-resupply-launch-window": [
+      {
+        "kind": "organization",
+        "surfaceName": "Continental Space Agency",
+        "charOffset": 119,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Elena Marchetti",
+        "charOffset": 210,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Kourou",
+        "charOffset": 168,
+        "locationDetail": {
+          "featureId": "-3381538",
+          "countryCode": "FG",
+          "latitude": 5.1594,
+          "longitude": -52.6503
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_DIRECTOR",
+        "charOffset": 201,
+        "locationDetail": null
+      }
+    ],
+    "https://harborpress.example/articles/lunar-mission-science-payload": [
+      {
+        "kind": "organization",
+        "surfaceName": "Meridian Institute of Technology",
+        "charOffset": 161,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Continental Space Agency",
+        "charOffset": 270,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Elena Marchetti",
+        "charOffset": 245,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Toulouse",
+        "charOffset": 212,
+        "locationDetail": {
+          "featureId": "-2972315",
+          "countryCode": "FR",
+          "latitude": 43.6047,
+          "longitude": 1.4442
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_DIRECTOR",
+        "charOffset": 236,
+        "locationDetail": null
+      }
+    ],
+    "https://latticedaily.example/articles/vaccine-formulation-review-opens": [
+      {
+        "kind": "organization",
+        "surfaceName": "Federal Medicines Board",
+        "charOffset": 133,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Vantis Biologics",
+        "charOffset": 218,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Yusuf Haddad",
+        "charOffset": 200,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Basel",
+        "charOffset": 170,
+        "locationDetail": {
+          "featureId": "-2661604",
+          "countryCode": "SZ",
+          "latitude": 47.5596,
+          "longitude": 7.5886
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "MEDICAL",
+        "charOffset": 183,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_DIRECTOR",
+        "charOffset": 191,
+        "locationDetail": null
+      }
+    ],
+    "https://outpostjournal.example/articles/vaccine-manufacturer-trial-data": [
+      {
+        "kind": "organization",
+        "surfaceName": "Vantis Biologics",
+        "charOffset": 133,
+        "locationDetail": null
+      },
+      {
+        "kind": "organization",
+        "surfaceName": "Federal Medicines Board",
+        "charOffset": 189,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Yusuf Haddad",
+        "charOffset": 269,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Amsterdam",
+        "charOffset": 170,
+        "locationDetail": {
+          "featureId": "-2759794",
+          "countryCode": "NL",
+          "latitude": 52.3676,
+          "longitude": 4.9041
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "MEDICAL",
+        "charOffset": 223,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_REVIEWERS",
+        "charOffset": 232,
+        "locationDetail": null
+      }
+    ],
+    "https://veritynews.example/articles/seawall-construction-accelerated": [
+      {
+        "kind": "organization",
+        "surfaceName": "Harborline Water Authority",
+        "charOffset": 120,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Lena Brandt",
+        "charOffset": 197,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Rotterdam",
+        "charOffset": 168,
+        "locationDetail": {
+          "featureId": "-2747891",
+          "countryCode": "NL",
+          "latitude": 51.9244,
+          "longitude": 4.4777
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "NATURAL_DISASTER_FLOOD",
+        "charOffset": 95,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_OFFICIALS",
+        "charOffset": 5,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ENGINEER",
+        "charOffset": 188,
+        "locationDetail": null
+      }
+    ],
+    "https://northfieldrecord.example/articles/flood-defense-funding-commitment": [
+      {
+        "kind": "organization",
+        "surfaceName": "Harborline Water Authority",
+        "charOffset": 177,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Lena Brandt",
+        "charOffset": 239,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Hamburg",
+        "charOffset": 138,
+        "locationDetail": {
+          "featureId": "-2911298",
+          "countryCode": "GM",
+          "latitude": 53.5511,
+          "longitude": 9.9937
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "NATURAL_DISASTER_FLOOD",
+        "charOffset": 67,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ENGINEER",
+        "charOffset": 230,
+        "locationDetail": null
+      }
+    ],
+    "https://cascadebulletin.example/articles/ceasefire-talks-resume": [
+      {
+        "kind": "organization",
+        "surfaceName": "Levant Contact Group",
+        "charOffset": 165,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Tomas Weller",
+        "charOffset": 121,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Geneva",
+        "charOffset": 219,
+        "locationDetail": {
+          "featureId": "-2660646",
+          "countryCode": "SZ",
+          "latitude": 46.2044,
+          "longitude": 6.1432
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "CEASEFIRE",
+        "charOffset": 200,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_MEDIATORS",
+        "charOffset": 0,
+        "locationDetail": null
+      }
+    ],
+    "https://fieldingtimes.example/articles/ceasefire-breakthrough-accounts": [
+      {
+        "kind": "organization",
+        "surfaceName": "Levant Contact Group",
+        "charOffset": 193,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Tomas Weller",
+        "charOffset": 219,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Doha",
+        "charOffset": 165,
+        "locationDetail": {
+          "featureId": "-290030",
+          "countryCode": "QA",
+          "latitude": 25.2854,
+          "longitude": 51.531
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_REPORTERS",
+        "charOffset": 152,
+        "locationDetail": null
+      }
+    ],
+    "https://meridianwire.example/articles/regional-bloc-welcomes-talks": [
+      {
+        "kind": "organization",
+        "surfaceName": "Adriatic Economic Council",
+        "charOffset": 123,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Tomas Weller",
+        "charOffset": 213,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Brussels",
+        "charOffset": 164,
+        "locationDetail": {
+          "featureId": "-2800866",
+          "countryCode": "BE",
+          "latitude": 50.8503,
+          "longitude": 4.3517
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_DIPLOMATS",
+        "charOffset": 190,
+        "locationDetail": null
+      }
+    ],
+    "https://harborpress.example/articles/championship-venue-lineup-confirmed": [
+      {
+        "kind": "organization",
+        "surfaceName": "Lisbon Organizing Committee",
+        "charOffset": 156,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Sofia Duarte",
+        "charOffset": 194,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Lisbon",
+        "charOffset": 123,
+        "locationDetail": {
+          "featureId": "-2267057",
+          "countryCode": "PO",
+          "latitude": 38.7223,
+          "longitude": -9.1393
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ORGANIZERS",
+        "charOffset": 0,
+        "locationDetail": null
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_PRESIDENT",
+        "charOffset": 184,
+        "locationDetail": null
+      }
+    ],
+    "https://latticedaily.example/articles/championship-ticket-sales-open": [
+      {
+        "kind": "organization",
+        "surfaceName": "Lisbon Organizing Committee",
+        "charOffset": 126,
+        "locationDetail": null
+      },
+      {
+        "kind": "person",
+        "surfaceName": "Sofia Duarte",
+        "charOffset": 194,
+        "locationDetail": null
+      },
+      {
+        "kind": "location",
+        "surfaceName": "Porto",
+        "charOffset": 168,
+        "locationDetail": {
+          "featureId": "-2735943",
+          "countryCode": "PO",
+          "latitude": 41.1579,
+          "longitude": -8.6291
+        }
+      },
+      {
+        "kind": "theme",
+        "surfaceName": "TAX_FNCACT_ORGANIZERS",
+        "charOffset": 51,
+        "locationDetail": null
+      }
+    ]
+  },
+  "graphArticles": [
+    {
+      "title": "Graph demonstration report 1",
+      "url": "https://tessera.example/graph-fixture/1",
+      "publisherDomain": "meridianwire.example",
+      "publishedAt": "2026-08-01T12:00:00.000Z",
+      "analysisText": "Atlas Relay reported alongside Cobalt Systems reported alongside Lumen Works reported alongside Mira Sen reported alongside Jonas Vale reported alongside Rhea Moss",
+      "annotations": [
+        {
+          "kind": "organization",
+          "surfaceName": "Atlas Relay"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Cobalt Systems"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Lumen Works"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Mira Sen"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Jonas Vale"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Rhea Moss"
+        }
+      ]
+    },
+    {
+      "title": "Graph demonstration report 2",
+      "url": "https://tessera.example/graph-fixture/2",
+      "publisherDomain": "meridianwire.example",
+      "publishedAt": "2026-08-02T12:00:00.000Z",
+      "analysisText": "Atlas Relay reported alongside Cobalt Systems reported alongside Lumen Works reported alongside Mira Sen reported alongside Jonas Vale reported alongside Rhea Moss",
+      "annotations": [
+        {
+          "kind": "organization",
+          "surfaceName": "Atlas Relay"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Cobalt Systems"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Lumen Works"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Mira Sen"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Jonas Vale"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Rhea Moss"
+        }
+      ]
+    },
+    {
+      "title": "Graph demonstration report 3",
+      "url": "https://tessera.example/graph-fixture/3",
+      "publisherDomain": "meridianwire.example",
+      "publishedAt": "2026-08-03T12:00:00.000Z",
+      "analysisText": "Atlas Relay reported alongside Cobalt Systems reported alongside Lumen Works reported alongside Mira Sen reported alongside Jonas Vale reported alongside Rhea Moss",
+      "annotations": [
+        {
+          "kind": "organization",
+          "surfaceName": "Atlas Relay"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Cobalt Systems"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Lumen Works"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Mira Sen"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Jonas Vale"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Rhea Moss"
+        }
+      ]
+    },
+    {
+      "title": "Graph demonstration report 4",
+      "url": "https://tessera.example/graph-fixture/4",
+      "publisherDomain": "meridianwire.example",
+      "publishedAt": "2026-08-04T12:00:00.000Z",
+      "analysisText": "Atlas Relay reported alongside Cobalt Systems reported alongside Lumen Works reported alongside Mira Sen reported alongside Jonas Vale reported alongside Rhea Moss",
+      "annotations": [
+        {
+          "kind": "organization",
+          "surfaceName": "Atlas Relay"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Cobalt Systems"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Lumen Works"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Mira Sen"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Jonas Vale"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Rhea Moss"
+        }
+      ]
+    },
+    {
+      "title": "Graph demonstration report 5",
+      "url": "https://tessera.example/graph-fixture/5",
+      "publisherDomain": "meridianwire.example",
+      "publishedAt": "2026-08-05T12:00:00.000Z",
+      "analysisText": "Atlas Relay reported alongside Cobalt Systems reported alongside Lumen Works reported alongside Mira Sen reported alongside Jonas Vale reported alongside Rhea Moss",
+      "annotations": [
+        {
+          "kind": "organization",
+          "surfaceName": "Atlas Relay"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Cobalt Systems"
+        },
+        {
+          "kind": "organization",
+          "surfaceName": "Lumen Works"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Mira Sen"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Jonas Vale"
+        },
+        {
+          "kind": "person",
+          "surfaceName": "Rhea Moss"
+        }
+      ]
+    }
+  ],
+  "coverImagePng": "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"
+}

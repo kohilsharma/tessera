@@ -154,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
     commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
     commands.add_parser("beat", help="own the three UTC schedules; refuses another Beat or leftover BullMQ schedules")
+    seed = commands.add_parser("seed", help="converge demo fixtures and import their accounts into Clerk development (Mock embeddings)")
+    seed.add_argument("--allow-non-fixture-users", action="store_true", help="allow seeding a database that also holds non-fixture users")
     args = parser.parse_args(argv)
 
     if args.command == "worker":
@@ -175,6 +177,16 @@ def main(argv: list[str] | None = None) -> int:
         _, clerk = build_identity(settings, Throttle().wait)
         engine = create_engine(url)
         key = settings.clerk_secret_key
+        if args.command == "seed":
+            from tessera.seed import seed_all
+
+            try:
+                seed_all(engine, clerk, settings, allow_non_fixture_users=args.allow_non_fixture_users)
+            finally:
+                engine.dispose()
+            print("Demo seeded. Fixture logins: student+clerk_test@example.com, investor+clerk_test@example.com, admin+clerk_test@example.com.")
+            print("New fixture accounts use password tessera-demo; existing passwords are unchanged. Embeddings: Mock.")
+            return 0
         if args.command == "import-users":
             report = import_users(
                 engine, clerk, secret_key=key, dry_run=args.dry_run, include_fixtures=args.include_fixtures,

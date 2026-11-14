@@ -6,6 +6,7 @@ a mapping at a different local UUID.
 """
 
 import re
+import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy import Engine, select
@@ -18,6 +19,8 @@ from tessera.routes.auth import normalize_email
 
 # The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`).
 FIXTURE_DOMAIN = "@tessera.local"
+# #143's Clerk-compatible demo accounts, still closed to production import.
+FIXTURE_EMAILS = {f"{role}+clerk_test@example.com": role for role in ("student", "investor", "admin")}
 BCRYPT = re.compile(r"^\$2[abxy]\$\d{2}\$.{53}$")
 
 
@@ -52,6 +55,7 @@ def import_users(
     include_fixtures: bool,
     include_inactive: bool,
     allow_live_keys: bool,
+    only_user_ids: set[uuid.UUID] | None = None,
 ) -> ImportReport:
     clerk = require_clerk(clerk, secret_key, allow_live_keys)
     if include_fixtures and secret_key.startswith("sk_live_"):
@@ -72,11 +76,11 @@ def import_users(
         def record(user: User, action: str, detail: str = "") -> None:
             report.outcomes.append(Outcome(user.email, str(user.id), action, detail))
 
-        for user in (u for u in users if u.clerkUserId is None):
+        for user in (u for u in users if u.clerkUserId is None and (only_user_ids is None or u.id in only_user_ids)):
             email = user.email.strip()
             if spellings[normalize_email(email)] > 1:
                 record(user, "duplicate-case", "another local user has this email in a different case; resolve by hand")
-            elif normalize_email(email).endswith(FIXTURE_DOMAIN) and not include_fixtures:
+            elif (normalize_email(email).endswith(FIXTURE_DOMAIN) or normalize_email(email) in FIXTURE_EMAILS) and not include_fixtures:
                 record(user, "skipped-fixture", "course fixture account; pass --include-fixtures on a dev instance")
             elif not user.active and not include_inactive:
                 record(user, "skipped-inactive", "inactive; pass --include-inactive (it stays refused locally)")

@@ -61,7 +61,6 @@ def publishable(lens=STUDENT, ids=("A1", "A2")):
 class Gen:
     def __init__(self, h, corpus) -> None:  # noqa: F811
         self.h, self.corpus = h, corpus
-        h.sql('INSERT INTO prompt_templates (version, params, "isCurrent") VALUES (:v, CAST(:p AS jsonb), true)', v=PROMPT_VERSION, p=json.dumps(SHIPPED_PARAMS))
         self.n = 0
 
     def use(self, provider, provider_name="mock", model="mock") -> None:
