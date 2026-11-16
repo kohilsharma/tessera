@@ -4,7 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { ROUTES, WIDTHS } from "./routes";
-import { ClerkTestUser, referenceToken, resolvePath, setAccountMode } from "./sessions";
+import { ClerkTestUser, prepareInvestorBrief, removeInvestorBrief, referenceToken, resolvePath, setAccountMode } from "./sessions";
 import type { UserRole } from "../src/api/client";
 
 // Reference: Vite on 5173 against Express on 4000. New: Next on 3000 against FastAPI on
@@ -26,6 +26,9 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await Promise.all([...clerkUsers.values()].map((user) => user.remove()));
+});
+test.afterEach(({}, testInfo) => {
+  if (ROUTES.some((route) => route.investorBrief && testInfo.title.startsWith(`${route.name} `))) removeInvestorBrief();
 });
 
 // Gives the context the session the route asks for, the way each app keeps one.
@@ -86,8 +89,15 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
   }
   await page.goto(base + resolvePath(route.path), { waitUntil: "load" });
   await page.waitForSelector(route.ready);
+  if (route.session && route.path !== "/status") await page.waitForSelector(".identity-menu");
+  if (!route.region) await expect(page.locator("main .state-pending")).toHaveCount(0);
   expect(problems, `${route.name}: console errors on load`).toEqual([]);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.evaluate(async () => {
+    // Navigation creates a new FontFaceSet; cached files alone do not load its faces.
+    await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   // Not waitUntil "networkidle": Next prefetches the routes a <Link> points at, and some
   // are not ported yet, so the network is never quiet. The ready selector is what says
   // the data has arrived.
@@ -127,6 +137,7 @@ for (const route of ROUTES) {
         const themes: (string | null)[] = [];
         const dark: boolean[] = [];
         if (route.session) setAccountMode(route.session, mode);
+        if (route.investorBrief) prepareInvestorBrief();
         for (const base of [REFERENCE, NEXT]) {
           const context = await browser.newContext({ colorScheme: mode });
           if (route.session) await signIn(context, base, route.session);

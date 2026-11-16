@@ -1,9 +1,11 @@
 import React, { type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Select } from "@base-ui-components/react";
+import { Popover } from "@base-ui-components/react/popover";
 import { LockKey } from "@phosphor-icons/react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { PUBLISHER_LEANINGS, type CoverageSpectrum, type LeaningRating, type LeaningSource } from "@/api/client";
 import styles from "./primitives.module.css";
+import evidenceStyles from "./analysisRegister.module.css";
 
 // Ported from frontend/src/components/primitives.tsx (S01-08). Only what a ported page reads is here;
 // each page ticket brings the rest of the file across unchanged (S01-09: Leaning and CoverageSpectrum).
@@ -33,7 +35,7 @@ export function RefusedState({ role = "your role", children }: { role?: string; 
 // (§2 rule 3 — remove all colour and the reading survives). The rater's name is
 // inside the component, not beside it, so there is no arrangement of these parts
 // that shows a verdict about a real publisher with nobody's name on it.
-export function Leaning({ leaning }: { leaning: LeaningRating | null }) {
+export function Leaning({ leaning, credit = false }: { leaning: LeaningRating | null; credit?: boolean }) {
   // Not a blank: raters cover nationally prominent outlets, so most publishers
   // carry no rating and the honest answer is words, not an empty cell. It names
   // no rater, because there is no rating here and therefore nobody whose
@@ -48,7 +50,22 @@ export function Leaning({ leaning }: { leaning: LeaningRating | null }) {
         ))}
       </span>
       <span className={styles.leaningLabel}>{leaning.label}</span>
-      <a
+      {credit ? (
+        <Popover.Root>
+          <Popover.Trigger nativeButton={false} render={<a style={{ textDecoration: "underline" }} />} className={styles.leaningSource} aria-label={`${leaning.source.name} media bias ratings`}>
+            {leaning.source.name}
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner sideOffset={8} className={evidenceStyles.positioner}>
+              <Popover.Popup className={evidenceStyles.popup}>
+                <Popover.Title>Publisher Leaning source</Popover.Title>
+                <LeaningAttribution sources={[leaning.source]} />
+                <Popover.Close>Close source credit</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ) : <a
         className={styles.leaningSource}
         href={leaning.source.url}
         target="_blank"
@@ -56,7 +73,7 @@ export function Leaning({ leaning }: { leaning: LeaningRating | null }) {
         aria-label={`${leaning.source.name} media bias ratings`}
       >
         {leaning.source.name}
-      </a>
+      </a>}
     </span>
   );
 }

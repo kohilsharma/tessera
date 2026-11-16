@@ -37,6 +37,8 @@ export type ParityRoute = {
   cleanConsole?: boolean;
   /** Signed-in routes: the role whose session both apps are given (the first such user on each clone). */
   session?: "student" | "investor" | "admin";
+  /** A temporary Investor-owned Brief on both clones, removed after this case. */
+  investorBrief?: boolean;
 };
 
 export const WIDTHS = [560, 1050, 1440] as const;
@@ -464,4 +466,29 @@ ROUTES.push(
     ready: 'section.record-section:has(> h2:text-is("Analysis")) .record-actions:has(> button:text-is("Make flashcards"))',
     region: '.record-actions:has(> button:text-is("Make flashcards"):not(:has(svg)))', isolate: true,
   },
+);
+
+// S01-26 compares complete pages as well as the earlier ticket regions.
+for (const [suffix, session, palettes] of ROLE_PALETTES) {
+  const completed = ROUTES.find((route) => route.name === `story-analysis${suffix}`)!;
+  ROUTES.push(
+    { name: `status-signed-in${suffix}`, path: "/status", palettes, session, ready: "main h1", mask: ["main dl time"] },
+    { name: `story-full${suffix}`, path: STORY_WITH_MOST_MEMBERS, palettes, session, ready: "#timeline .entry" },
+    { name: `story-completed-full${suffix}`, path: completed.path, palettes, session, ready: `body:has(${completed.ready}) #timeline .entry` },
+    { name: `dashboard-redirect${suffix}`, path: "/dashboard", palettes, session,
+      ready: session === "admin" ? `${adminRegister("Entity merge review")} .entry` : ".dash-register" },
+    { name: `timeline-redirect${suffix}`, path: "/search/timeline?q=said&lanes=1", palettes, session, ready: ".timeline-lane" },
+  );
+  if (session !== "student") {
+    for (const name of ["graph", "graph-entity"]) {
+      const route = ROUTES.find((candidate) => candidate.name === name)!;
+      ROUTES.push({ ...route, name: `${name}${suffix}`, session, palettes });
+    }
+  }
+}
+ROUTES.push(
+  { name: "dashboard-admin-full", path: "/dashboard/admin", palettes: ROLE_PALETTES[2][2], session: "admin", ready: `${adminRegister("Entity merge review")} .entry` },
+  { name: "brief-full", path: `/briefs/${STUDENT_BRIEF}`, palettes: ROLE_PALETTES[0][2], session: "student", ready: ".record-plate img" },
+  { name: "brief-full-investor", path: "/briefs/00000000-0000-4000-8000-000000000145", palettes: ROLE_PALETTES[1][2], session: "investor", ready: ".record-note", investorBrief: true },
+  { name: "brief-edit-investor", path: "/briefs/00000000-0000-4000-8000-000000000145/edit", palettes: ROLE_PALETTES[1][2], session: "investor", ready: "form", investorBrief: true },
 );

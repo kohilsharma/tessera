@@ -22,6 +22,30 @@ function psql(database: string, sql: string): string {
 
 const userSql = (role: UserRole) => `select id from users where role = '${role}' and active order by "createdAt", id limit 1`;
 
+export const INVESTOR_BRIEF_ID = "00000000-0000-4000-8000-000000000145";
+const investorBriefDatabases = new Set<string>();
+
+export function prepareInvestorBrief(): void {
+  for (const database of [process.env.PARITY_CLONE_A!, process.env.PARITY_CLONE_B!]) {
+    const inserted = psql(database, `INSERT INTO intelligence_briefs (id, title, note, category, "ownerId", "storyId", "generationRunId", "createdAt", "updatedAt")
+      SELECT '${INVESTOR_BRIEF_ID}', 'Investor parity Brief', 'Saved market reporting', s.category,
+        (SELECT id FROM users WHERE role = 'investor' AND active ORDER BY "createdAt", id LIMIT 1),
+        s.id, g.id, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z'
+      FROM generation_runs g JOIN stories s ON s.id = g."storyId"
+      WHERE g.status = 'completed' AND g.lens = 'investor_implication' ORDER BY g.id LIMIT 1
+      RETURNING id`);
+    if (!inserted.startsWith(INVESTOR_BRIEF_ID)) throw new Error(`No completed Investor analysis in ${database}`);
+    investorBriefDatabases.add(database);
+  }
+}
+
+export function removeInvestorBrief(): void {
+  for (const database of investorBriefDatabases) {
+    psql(database, `DELETE FROM intelligence_briefs WHERE id = '${INVESTOR_BRIEF_ID}'`);
+    investorBriefDatabases.delete(database);
+  }
+}
+
 /**
  * `{user:<role>}` in a route path is that role's first active user, the same on both clones.
  * `{sql:SELECT ...}` is the first column of the first row, read from clone A (the clones hold the same rows).

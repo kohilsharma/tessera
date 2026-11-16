@@ -33,6 +33,7 @@ function stubPrefersDark(matches: boolean) {
 
 beforeEach(() => {
   html().removeAttribute("data-theme");
+  html().removeAttribute("data-color-mode");
   html().classList.remove("dark");
   // Leaves no sweep — and no unsettled promise — running into the next test.
   cancelThemeTransition();
@@ -243,6 +244,13 @@ describe("the first-paint mode hint", () => {
     localStorage.setItem("tessera_color_mode", "sepia");
     expect(readModeHint()).toBe("system");
   });
+
+  it("keeps mode hints optional when browser storage is blocked", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+    expect(readModeHint()).toBe("system");
+    expect(() => writeModeHint("dark")).not.toThrow();
+  });
 });
 
 // The role the first paint uses, before /auth/me has answered. Theming only: Clerk's token
@@ -287,6 +295,46 @@ describe("the browser chrome", () => {
 describe("ThemeSync", () => {
   beforeEach(() => {
     clerkState.isSignedIn = true;
+  });
+
+  it("preserves the server palette while identity is pending and storage is blocked", () => {
+    applyTheme("investor", "dark");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Blocked", "SecurityError"); });
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<ThemeSync />);
+    expect(html().dataset.theme).toBe("terminal");
+    expect(html()).toHaveClass("dark");
+  });
+
+  it("preserves the server palette when stale hints can be read but not replaced", () => {
+    writeRoleHint("student");
+    writeModeHint("light");
+    applyTheme("investor", "dark");
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("Full", "QuotaExceededError"); });
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<ThemeSync />);
+    expect(html().dataset.theme).toBe("terminal");
+    expect(html()).toHaveClass("dark");
+  });
+
+  it("follows the OS while preserving a pending session's server palette", () => {
+    const listeners: Array<() => void> = [];
+    let osIsDark = false;
+    vi.stubGlobal("matchMedia", vi.fn(() => ({
+      get matches() { return osIsDark; },
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      removeEventListener: vi.fn(),
+    })));
+    applyTheme("investor", "system");
+    writeRoleHint("student");
+    writeModeHint("light");
+    vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<ThemeSync />);
+    osIsDark = true;
+    listeners.forEach((listener) => listener());
+    expect(html().dataset.theme).toBe("terminal");
+    expect(html()).toHaveClass("dark");
   });
 
   it("themes from the server's answer, which outranks the role hint and the mode hint", async () => {

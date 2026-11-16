@@ -35,7 +35,7 @@ def test_readers_file_loads_with_sql_placeholders_and_setup():
     cases = {c.id: c for c in load_all()}
     assert "{sql:" in cases["article-detail-student"].path
     assert cases["story-detail-admin-merge-history"].writes and cases["story-detail-admin-merge-history"].setup
-    assert cases["story-detail-investor"].pending.startswith("S01-16")
+    assert cases["story-detail-investor"].pending is None
 
 
 def test_briefs_file_loads_uploads_and_four_write_cases():

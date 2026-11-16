@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { nav } from "@/test/navigation";
 import ArticlesPage from "./page";
 import { jsonResponse, listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
@@ -56,7 +57,7 @@ describe("Articles index", () => {
     expect(asked).toContain("dateFrom=2026-01-01");
   });
 
-  it("credits the ratings' licence once for a page with multiple rated Articles", async () => {
+  it("opens the full rating credit by keyboard without a page-level paragraph", async () => {
     const publisherLeaning = {
       rating: "left", label: "Left", band: "left",
       source: {
@@ -69,6 +70,11 @@ describe("Articles index", () => {
       { ...article, publisherLeaning }, { ...article, id: "a2", publisherLeaning },
     ])));
     renderWithProviders(<ArticlesPage />);
+    const triggers = await screen.findAllByRole("button", { name: "AllSides media bias ratings" });
+    expect(triggers).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: publisherLeaning.source.licence })).not.toBeInTheDocument();
+    triggers[0].focus();
+    await userEvent.keyboard("{Enter}");
     expect(await screen.findByRole("link", { name: publisherLeaning.source.licence })).toHaveAttribute("href", publisherLeaning.source.licenceUrl);
     expect(screen.getAllByRole("link", { name: publisherLeaning.source.attribution })).toHaveLength(1);
   });

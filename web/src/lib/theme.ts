@@ -48,17 +48,26 @@ export const MODE_HINT_KEY = "tessera_color_mode";
 
 export function readModeHint(): ColorMode {
   if (typeof window === "undefined") return "system"; // server render: no storage
-  const hint = localStorage.getItem(MODE_HINT_KEY);
-  return COLOR_MODES.includes(hint as ColorMode) ? (hint as ColorMode) : "system";
+  try {
+    const hint = localStorage.getItem(MODE_HINT_KEY);
+    return COLOR_MODES.includes(hint as ColorMode) ? (hint as ColorMode) : "system";
+  } catch {
+    return "system";
+  }
 }
 
 export function writeModeHint(mode: ColorMode): void {
-  localStorage.setItem(MODE_HINT_KEY, mode);
+  try {
+    localStorage.setItem(MODE_HINT_KEY, mode);
+  } catch {
+    // The account mode remains authoritative when browser storage is blocked.
+  }
 }
 
 export function applyTheme(role: string | null | undefined, mode: ColorMode): void {
   const html = document.documentElement;
   html.dataset.theme = themeForRole(role);
+  html.dataset.colorMode = mode;
   html.classList.toggle("dark", isDark(mode));
 
   // The browser chrome cannot be set from CSS, and media-scoped <meta>s stop
