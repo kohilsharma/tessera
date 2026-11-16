@@ -3,7 +3,7 @@
 # `{sql:SELECT ...}` in a path is the first column of the first row, read from the clone after `setup`; SQL
 # quotes use $$...$$ so the TOML literal strings can hold "double quoted" identifiers. The template has no
 # non-licensed Publisher and no merge record, so the three cases that need them carry `setup` (and so get
-# their own clone pair). The investor's Story detail is pending until S01-16 ports the market panel.
+# their own clone pair). The Investor Story detail includes the ported market panel (S01-16).
 
 # --- stories: list -----------------------------------------------------------------------------
 
@@ -394,7 +394,6 @@ id = "story-detail-investor"
 method = "GET"
 path = '/api/v1/stories/{sql:SELECT id FROM stories ORDER BY "lastUpdatedAt" DESC, id LIMIT 1}'
 session = "investor"
-pending = "S01-16 (#135): the investor's market, marketStatus and marketTotal fields"
 
 [[case]]
 id = "story-detail-signed-out-401"

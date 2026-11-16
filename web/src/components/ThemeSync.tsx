@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getMe } from "@/api/client";
 import { useAuth } from "@clerk/nextjs";
 import { readRoleHint, writeRoleHint } from "@/lib/session";
-import { applyTheme, writeModeHint, readModeHint } from "@/lib/theme";
+import { applyTheme, writeModeHint, readModeHint, ROLE_THEMES } from "@/lib/theme";
 
 /**
  * Renders nothing; keeps <html> wearing the signed-in reader's theme (#75).
@@ -33,18 +33,25 @@ export function ThemeSync() {
   }, [data?.role]);
 
   useEffect(() => {
-    writeModeHint(mode);
-    applyTheme(role, mode);
-    if (mode !== "system") return;
+    // The head already painted the session palette; stored hints may belong to the previous account.
+    const pending = isSignedIn !== false && !data;
+    const html = document.documentElement;
+    const activeRole = pending ? Object.entries(ROLE_THEMES).find(([, theme]) => theme === html.dataset.theme)?.[0] : role;
+    const activeMode = pending ? html.dataset.colorMode : mode;
+    if (!pending) {
+      writeModeHint(mode);
+      applyTheme(role, mode);
+    }
+    if (activeMode !== "system") return;
 
     // Only 'system' tracks the OS. The listener is the whole reason this is a
     // component and not a one-shot call in the theme script.
     const media = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!media) return;
-    const onChange = () => applyTheme(role, mode);
+    const onChange = () => applyTheme(activeRole, "system");
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, [role, mode]);
+  }, [role, mode, data, isSignedIn]);
 
   return null;
 }

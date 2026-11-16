@@ -67,7 +67,12 @@ why `tailwind.css` leaves preflight out).
     `sk_live_` key), links it to the same first active user of that role on clone B, signs in with a one-time ticket, and
    deletes the user afterwards. `run.sh` adopts clone B and runs the Alembic revisions first, and starts
    FastAPI with the real Clerk keys from `server/.env` and `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`.
-4. Run `web/parity/run.sh`, read the diff images of any failure, fix the page (or, if the difference cannot be
+4. A route that needs an Investor-owned Brief sets `investorBrief: true`. `sessions.ts` inserts one fixed row
+   (`INVESTOR_BRIEF_ID`) on both clones and removes it after the case only on a clone where this run inserted it (the insert fails if the id
+   already exists). `brief-full*` routes are captured with the viewport resized to the full page height, after
+   fonts load, and the spec asserts every `main` rectangle and the page size equal the 900px layout before
+   comparing. No crop, mask or tolerance is added.
+5. Run `web/parity/run.sh`, read the diff images of any failure, fix the page (or, if the difference cannot be
    avoided, record it in `docs/verification/stage-01/discrepancies.md` with the screenshots), and set the
    route's row in `docs/verification/stage-01/parity-map.md` to `parity verified` with the run's output as
    evidence.

@@ -40,6 +40,7 @@ describe("the first-paint theme script", () => {
     reset();
     run();
     expect(state()).toEqual(expected);
+    expect(html().dataset.colorMode).toBe(mode);
   });
 
   it("themes a signed-out visitor as newsroom, light, when the OS has no preference", () => {

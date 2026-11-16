@@ -33,6 +33,7 @@ async function load(page: Page, route: string) {
     .waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, undefined, { timeout: 15_000 })
     .catch(() => {});
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForSelector("next-route-announcer", { state: "attached" });
 }
 
 const dump = (page: Page): Promise<Dump> =>

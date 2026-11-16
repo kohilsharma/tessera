@@ -35,3 +35,16 @@ describe("shared primitives", () => {
     expect(screen.queryByText(/CC BY-NC/)).not.toBeInTheDocument();
   });
 });
+
+it("opens the full rating credit without adding it to the Article row", async () => {
+  const { default: userEvent } = await import("@testing-library/user-event");
+  const source = { name: "AllSides", attribution: "AllSides Media Bias Ratings credit", url: "https://a.example", licence: "CC BY-NC 4.0", licenceUrl: "https://l.example" };
+  render(<Leaning leaning={{ rating: "lean_left", label: "Lean Left", band: "left", source }} credit />);
+  expect(screen.queryByText(source.attribution)).not.toBeInTheDocument();
+  const trigger = screen.getByRole("button", { name: "AllSides media bias ratings" });
+  expect(trigger).not.toHaveAttribute("href");
+  trigger.focus();
+  await userEvent.keyboard(" ");
+  expect(await screen.findByText(source.attribution)).toBeVisible();
+  expect(screen.getByRole("link", { name: source.licence })).toHaveAttribute("href", source.licenceUrl);
+});
