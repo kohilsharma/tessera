@@ -119,6 +119,23 @@ async function shoot(page: Page, base: string, route: (typeof ROUTES)[number], w
     await panel.evaluate(isolateRegion);
   }
   if (route.isolate && route.region) await page.locator(route.region).first().evaluate(isolateRegion);
+  // Paint Brief rules inside the viewport; Chromium can round offscreen borders differently.
+  if (route.name.startsWith("brief-full")) {
+    const layout = () => ({
+      width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight,
+      boxes: [...document.querySelectorAll("main, main *")].map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x, y, width, height];
+      }),
+    });
+    const before = await page.evaluate(layout);
+    await page.setViewportSize({ width, height: before.height });
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    const after = await page.evaluate(layout);
+    expect(after, "Full-page paint must preserve the 900px viewport layout").toEqual(before);
+  }
   return target.screenshot({
     ...(route.region ? {} : { fullPage: true }),
     animations: "disabled",
