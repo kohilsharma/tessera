@@ -52,7 +52,7 @@ export function Leaning({ leaning, credit = false }: { leaning: LeaningRating | 
       <span className={styles.leaningLabel}>{leaning.label}</span>
       {credit ? (
         <Popover.Root>
-          <Popover.Trigger nativeButton={false} render={<a style={{ textDecoration: "underline" }} />} className={styles.leaningSource} aria-label={`${leaning.source.name} media bias ratings`}>
+          <Popover.Trigger nativeButton={false} render={<a />} className={styles.leaningSource} aria-label={`${leaning.source.name} media bias ratings`}>
             {leaning.source.name}
           </Popover.Trigger>
           <Popover.Portal>

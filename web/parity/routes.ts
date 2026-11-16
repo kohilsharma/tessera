@@ -1,3 +1,5 @@
+import { INVESTOR_BRIEF_ID } from "./sessions";
+
 // The routes the visual parity check covers. A page ticket adds one entry per route it
 // ports (README.md, "Adding a route").
 //
@@ -489,6 +491,6 @@ for (const [suffix, session, palettes] of ROLE_PALETTES) {
 ROUTES.push(
   { name: "dashboard-admin-full", path: "/dashboard/admin", palettes: ROLE_PALETTES[2][2], session: "admin", ready: `${adminRegister("Entity merge review")} .entry` },
   { name: "brief-full", path: `/briefs/${STUDENT_BRIEF}`, palettes: ROLE_PALETTES[0][2], session: "student", ready: ".record-plate img" },
-  { name: "brief-full-investor", path: "/briefs/00000000-0000-4000-8000-000000000145", palettes: ROLE_PALETTES[1][2], session: "investor", ready: ".record-note", investorBrief: true },
-  { name: "brief-edit-investor", path: "/briefs/00000000-0000-4000-8000-000000000145/edit", palettes: ROLE_PALETTES[1][2], session: "investor", ready: "form", investorBrief: true },
+  { name: "brief-full-investor", path: `/briefs/${INVESTOR_BRIEF_ID}`, palettes: ROLE_PALETTES[1][2], session: "investor", ready: ".record-note", investorBrief: true },
+  { name: "brief-edit-investor", path: `/briefs/${INVESTOR_BRIEF_ID}/edit`, palettes: ROLE_PALETTES[1][2], session: "investor", ready: "form", investorBrief: true },
 );

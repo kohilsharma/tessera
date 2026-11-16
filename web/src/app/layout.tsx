@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import Providers from "@/components/Providers";
+import { getMeOnServer } from "@/api/serverMe";
 import { themeScriptForSession } from "@/lib/themeScript";
 import "@/styles/tokens.css";
 import "@/styles/styles.css";
@@ -25,17 +26,8 @@ const FONTS_HREF =
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { getToken } = await auth();
   const token = await getToken();
-  let palette: { role: string; colorMode: string } | null | undefined = token ? undefined : null;
-  if (token) {
-    try {
-      const response = await fetch(`${process.env.API_ORIGIN ?? "http://localhost:8000"}/api/v1/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) palette = await response.json();
-    } catch {
-      // Let the route's existing request/error state handle an unavailable API.
-    }
-  }
+  // null: signed out. undefined: signed in but the API did not answer, so the stored hints stand.
+  const palette = token ? ((await getMeOnServer(token)) ?? undefined) : null;
   return (
     // The head script applies the session palette before paint. suppressHydrationWarning: it changes
     // data-theme and class before React hydrates, on purpose.

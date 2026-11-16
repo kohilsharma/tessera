@@ -46,6 +46,7 @@
 .leaningLabel { color: var(--ink); font-weight: 700; }
 .leaningSource,
 .leaningAttribution a { color: var(--quiet); text-underline-offset: 3px; }
+.leaningSource { text-decoration: underline; }
 .leaningSource:hover,
 .leaningAttribution a:hover { color: var(--ink); }
 .leaningUnrated { color: var(--quiet); }
