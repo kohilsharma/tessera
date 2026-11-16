@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Read queue/run state before the scheduler switch. Mutations require an isolated Redis and database.
+// Read queue/run state before the scheduler switch. Mutations require an isolated Redis and database,
+// except in the founder-run switch (S01-27), which opts in to the reference with TESSERA_ALLOW_REFERENCE=1.
 const { Queue } = require("../backend/node_modules/bullmq");
 const { Client } = require("../backend/node_modules/pg");
 const { parse } = require("../backend/node_modules/dotenv");
@@ -14,15 +15,17 @@ async function main() {
   if (!["inspect", "remove-schedules", "discard"].includes(command)) {
     throw new Error("Usage: DATABASE_URL=<clone> REDIS_URL=<isolated> node scripts/bullmq-jobs.cjs inspect|remove-schedules|discard <queue> <job-id>");
   }
+  const allowReference = process.env.TESSERA_ALLOW_REFERENCE === "1";
   const database = new URL(process.env.DATABASE_URL);
   const redis = new URL(process.env.REDIS_URL);
-  if (!/^\/tessera_[a-z0-9_]+$/.test(database.pathname) || database.search) {
+  const isolated = /^\/tessera_[a-z0-9_]+$/.test(database.pathname) || (allowReference && database.pathname === "/tessera");
+  if (!isolated || database.search) {
     throw new Error("DATABASE_URL must name an isolated tessera_* clone without routing parameters");
   }
   const reference = parse(readFileSync(resolve(__dirname, "../backend/.env")));
   const referenceRedis = new URL(reference.REDIS_URL);
   const endpoint = (url) => `${["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) ? "local" : url.hostname}:${url.port || "6379"}${url.pathname || "/0"}`;
-  if (endpoint(redis) === endpoint(referenceRedis)) throw new Error("Refusing the reference Redis; use a separate clone Redis");
+  if (!allowReference && endpoint(redis) === endpoint(referenceRedis)) throw new Error("Refusing the reference Redis; use a separate clone Redis");
   const client = new Client({ connectionString: database.href });
   await client.connect();
   try {
