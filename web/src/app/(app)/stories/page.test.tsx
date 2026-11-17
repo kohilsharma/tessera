@@ -118,6 +118,7 @@ describe("Stories index — the two empty states", () => {
     renderWithProviders(<StoriesPage />);
 
     expect(await screen.findByText(/The corpus is empty/)).toBeInTheDocument();
+    expect(screen.getByText("uv run tessera seed")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
   });
 

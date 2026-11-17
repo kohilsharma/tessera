@@ -128,7 +128,7 @@ function StoriesIndex() {
             </>
           ) : (
             <p>
-              The corpus is empty — run <code>npm run seed</code> in <code>backend/</code> to load the demo
+              The corpus is empty — run <code>uv run tessera seed</code> in <code>server/</code> to load the demo
               Stories.
             </p>
           )}
