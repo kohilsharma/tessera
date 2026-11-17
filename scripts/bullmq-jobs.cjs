@@ -26,7 +26,7 @@ async function main() {
   }
   const reference = parse(readFileSync(resolve(__dirname, "../backend/.env")));
   const referenceRedis = new URL(reference.REDIS_URL);
-  const endpoint = (url) => `${["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) ? "local" : url.hostname}:${url.port || "6379"}${url.pathname || "/0"}`;
+  const endpoint = (url) => `${["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) ? "local" : url.hostname}:${url.port || "6379"}${url.pathname.replace(/^\/?$/, "/0")}`;
   const isReferenceRedis = endpoint(redis) === endpoint(referenceRedis);
   if (isReferenceRedis && !allowReference) throw new Error("Refusing the reference Redis; use a separate clone Redis");
   // A mixed pair would reconcile one installation's jobs against another's run rows.

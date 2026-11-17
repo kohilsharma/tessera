@@ -406,6 +406,7 @@ def test_bullmq_drain_rehearsal_on_an_isolated_clone(h, redis_url, r, tmp_path):
         ("", "/tessera_clone", "reference", "Refusing the reference Redis"),
         ("1", "/tessera_clone", "reference", "Pair the reference database"),
         ("1", "/tessera", "redis://localhost:1", "Pair the reference database"),
+        ("", "/tessera_clone", "reference/", "Refusing the reference Redis"),
     ],
 )
 def test_bullmq_script_reference_opt_in_refusals(opt_in, database, redis, refusal):
@@ -419,7 +420,7 @@ def test_bullmq_script_reference_opt_in_refusals(opt_in, database, redis, refusa
     root = Path(__file__).resolve().parents[2]
     reference_redis = dotenv_values(root / "backend/.env")["REDIS_URL"]
     env = {"PATH": os.environ["PATH"], "TESSERA_ALLOW_REFERENCE": opt_in, "DATABASE_URL": f"postgres://u:p@localhost:1{database}",
-           "REDIS_URL": reference_redis if redis == "reference" else redis}
+           "REDIS_URL": reference_redis + redis.removeprefix("reference") if redis.startswith("reference") else redis}
     run = subprocess.run(["node", str(root / "scripts/bullmq-jobs.cjs"), "inspect"], env=env, capture_output=True, text=True, timeout=30)
     assert run.returncode == 1
     assert refusal in run.stderr
