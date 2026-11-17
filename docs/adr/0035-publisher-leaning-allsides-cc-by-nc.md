@@ -65,9 +65,11 @@ it is a licensing decision rather than a code tweak. This is the one requirement
 cannot discover from the code alone, which is why it is written down.
 
 **Attribution is a product surface, not a footnote.** The rater's name is *inside* the rating's
-value, so it cannot be dropped without deleting the rating. The licence line is a separate component
-rendered once per surface, and that half is a convention rather than a constraint: a future surface
-could render the mark and forget the licence. Both existing surfaces render both and are tested for
+value, so it cannot be dropped without deleting the rating. The licence line is a separate component.
+Most surfaces render it once below their ratings. The Articles index, since stage 01's discrepancy
+D98, puts it in a popover on each rating's rater name instead, so the page keeps its height. That
+half is a convention rather than a constraint: a future surface could render the mark and forget the
+licence. Both existing surfaces render both and are tested for
 it, but the residual is real and is named here rather than papered over — removing an attribution is
 a licence breach, not a style change.
 
