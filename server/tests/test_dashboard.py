@@ -112,6 +112,17 @@ def test_publishers_page_size_is_20_and_the_widest_row_is_corpus_wide(h, corpus)
     assert (only["items"][0]["id"], only["items"][0]["articleCount"]) == (widest, 12)
 
 
+def test_publishers_search_matches_the_text_literally_not_as_a_pattern(h, corpus):  # noqa: F811
+    for n, name in enumerate(["100% Press", "A_B Wire", "AxB Wire", "Back\\Slash"]):
+        corpus.publisher(f"lit{n}.example", name=name)
+    names = lambda q: sorted(p["name"] for p in get(h, "/admin/publishers", sub="user_a", q=q).json()["items"])  # noqa: E731
+    assert names("%") == ["100% Press"]
+    assert names("_") == ["A_B Wire"]
+    assert names("a_b") == ["A_B Wire"]
+    assert names("\\") == ["Back\\Slash"]
+    assert names("axb wire") == ["AxB Wire"]  # case-insensitive as before
+
+
 def test_publishers_serves_the_rating_with_its_source_and_null_for_the_unrated(h, corpus):  # noqa: F811
     rated = corpus.publisher("foxnews.com", name="Fox News", leaning="right")
     plain = corpus.publisher("operator-press.example", name="Operator Press")

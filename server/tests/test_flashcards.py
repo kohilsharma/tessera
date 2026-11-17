@@ -502,6 +502,22 @@ def test_the_full_list_filters_sorts_searches_and_paginates_privately(world):
     assert world.call("GET", "/flashcards/all", OTHER_STUDENT).json()["total"] == len(cards)
 
 
+def test_the_full_list_searches_the_text_literally_not_as_a_pattern_and_only_the_callers_cards(world):
+    _, run = world.analysis()
+    cards = world.deck(run)["cards"]
+    other = world.deck(run, OTHER_STUDENT)["cards"]
+    assert len(cards) >= 2 and other
+    edits = [{"question": "Is it 100% AxB?"}, {"question": "A_B question", "answer": "a back\\slash answer"}]
+    for card, body in zip(cards, edits):
+        assert world.call("PATCH", f"/flashcards/{card['id']}", json=body).status_code == 200
+    world.call("PATCH", f"/flashcards/{other[0]['id']}", OTHER_STUDENT, json={"question": "Theirs: 100% and A_B and back\\slash"})
+    ids = lambda q: sorted(c["id"] for c in world.call("GET", "/flashcards/all", params={"q": q}).json()["cards"])  # noqa: E731
+    assert ids("%") == [cards[0]["id"]]
+    assert ids("_") == [cards[1]["id"]]
+    assert ids("a_b") == [cards[1]["id"]]  # not "AxB" in the other card
+    assert ids("\\") == [cards[1]["id"]]
+
+
 def test_the_status_filter_and_search_validate_after_the_list_contract(world):
     for params, message in (
         ({"status": "soon"}, "status must be all, due, or upcoming"), ({"status": ""}, "status must be all, due, or upcoming"),

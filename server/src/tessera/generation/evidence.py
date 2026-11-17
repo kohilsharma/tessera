@@ -7,7 +7,9 @@ bytes by `tests/test_evidence.py` (expected values written by `tests/ts/evidence
 Where JavaScript and Python differ, and what this module does about it:
 - `\\s` and `trim()`: JS_WHITESPACE, the exact set (Python's `\\s` adds \\x1c-\\x1f and \\x85 and lacks \\ufeff).
 - `length` and `slice`: UTF-16 code units. `utf16_len` and `utf16_prefix` measure and cut the same way, so a cut can leave
-  a lone high surrogate exactly as it does in JS (such a row hashes as a `\\ud83d` escape; Postgres would store U+FFFD).
+  a lone high surrogate exactly as it does in JS. `excerpt_of` is the one place that departs (#182): it drops a dangling high
+  half, because the freeze refuses such a row (it would hash as a `\\ud83d` escape; Postgres would store U+FFFD) and so no
+  stored set holds one. The reference's excerpt for that Story differs from ours in that one code unit.
 - Dates: a `Date` has millisecond precision, so every timestamp is truncated to it on the way in (never rounded).
 - `JSON.stringify` and `hash.update(string)`: `dumps` and `utf8` in `lib/encoding.py`.
 """
@@ -98,6 +100,8 @@ def excerpt_of(analysis_text: str) -> str:
     if utf16_len(collapsed) <= EXCERPT_CHARS:
         return collapsed
     cut = utf16_prefix(collapsed, EXCERPT_CHARS)
+    if "\ud800" <= cut[-1] <= "\udbff":
+        cut = cut[:-1]  # the cut split a surrogate pair; 1499 units, before the space search and the ellipsis
     last_space = cut.rfind(" ")  # a code-point index; the unit index is measured below
     at_space = cut[:last_space] if last_space >= 0 and utf16_len(cut[:last_space]) > EXCERPT_CHARS - 200 else cut
     return f"{at_space}…"

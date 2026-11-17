@@ -8,6 +8,7 @@ import json
 import uuid
 
 import pytest
+from tessera.generation.comparable import COMPARABLE_STORIES_CACHE_KEY, invalidate_comparable_stories_cache
 from tessera.lib.cache import Cache
 from tessera.synthesis import MockSynthesisProvider, SynthesisIdentity
 from tests.test_auth import h  # noqa: F401
@@ -271,8 +272,50 @@ def test_stories_are_ranked_by_coverage_balance_and_never_filtered_on_it(h, corp
     member(corpus, unrated, plain_two, "Unrated filing two", plane=13)
     listed = request(h, "GET", "/dashboard/investor").json()["comparableStories"]
     assert [s["id"] for s in listed] == [balanced, single, unrated]
-    assert listed[0]["coverageSpectrum"] == {"left": 1, "centre": 0, "right": 1, "unrated": 0, "total": 2, "blindspot": None}
+    # counted over accepted Articles (D70), as the Story page counts them: three left filings and one right, not one Publisher each
+    assert listed[0]["coverageSpectrum"] == {"left": 3, "centre": 0, "right": 1, "unrated": 0, "total": 4, "blindspot": None}
     assert listed[1]["coverageSpectrum"]["left"] == 2 and listed[2]["coverageSpectrum"]["unrated"] == 2
+
+
+def test_a_row_shows_the_story_pages_spectrum_over_articles_while_ranking_stays_on_publishers(h, corpus):  # noqa: F811
+    left = corpus.publisher("spectrum-left.example", leaning="left")
+    right = corpus.publisher("spectrum-right.example", leaning="right")
+    plain, plain_two = corpus.publisher("spectrum-plain.example"), corpus.publisher("spectrum-plain-two.example")
+    # 2 Publishers, 5 Articles: one outlet files four of them, one of the four is not embedded so ranking cannot see it
+    heavy = corpus.story("One outlet files most of it", updated="2026-01-01T00:00:00.000Z")
+    for plane, title in enumerate(("Left one", "Left two", "Left three"), 1):
+        member(corpus, heavy, left, title, plane=plane)
+    member(corpus, heavy, left, "Left unembedded")
+    member(corpus, heavy, right, "Right one", plane=4)
+    # ranking is per eligible Publisher: two rated sides beat the newer Story with none, whatever the Article counts say
+    other = corpus.story("Two unrated outlets", updated="2026-01-09T00:00:00.000Z")
+    member(corpus, other, plain, "Unrated one", plane=5)
+    member(corpus, other, plain_two, "Unrated two", plane=6)
+    listed = request(h, "GET", "/dashboard/investor").json()["comparableStories"]
+    assert [s["id"] for s in listed] == [heavy, other]
+    assert listed[0]["publisherCount"] == 2
+    assert listed[0]["coverageSpectrum"] == {"left": 4, "centre": 0, "right": 1, "unrated": 0, "total": 5, "blindspot": "left"}
+    for row in listed:
+        assert row["coverageSpectrum"] == request(h, "GET", f"/stories/{row['id']}").json()["coverageSpectrum"]
+
+
+def test_a_register_cached_under_the_old_key_is_not_served(h, corpus):  # noqa: F811
+    assert COMPARABLE_STORIES_CACHE_KEY == "comparable-stories:v3"
+    one, two = corpus.publisher("stale-one.example"), corpus.publisher("stale-two.example")
+    story = corpus.story("Fresh story")
+    member(corpus, story, one, "Stale one", plane=1)
+    member(corpus, story, two, "Stale two", plane=2)
+    stale = {"id": "x", "title": "t", "category": "science", "publisherCount": 2, "lastSeenAt": "2026-01-01T00:00:00.000Z",
+             "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 2, "total": 2, "blindspot": None}}
+    h.client.app.state.cache.set("comparable-stories:v2", [stale], 60)
+    assert [s["id"] for s in request(h, "GET", "/dashboard/investor").json()["comparableStories"]] == [story]
+
+
+def test_a_membership_writer_invalidates_the_current_key(h, corpus):  # noqa: F811
+    cache = h.client.app.state.cache
+    cache.set(COMPARABLE_STORIES_CACHE_KEY, [], 60)
+    invalidate_comparable_stories_cache(cache)
+    assert cache.get(COMPARABLE_STORIES_CACHE_KEY) is None
 
 
 def test_the_register_is_capped_at_ten_and_cached_briefly(h, corpus):  # noqa: F811
@@ -286,7 +329,7 @@ def test_the_register_is_capped_at_ten_and_cached_briefly(h, corpus):  # noqa: F
     # served from the cache for its 30 seconds, as the reference does: a Story removed meanwhile is still listed
     h.sql("DELETE FROM stories WHERE title = 'Capped story 11'")
     assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == first
-    h.client.app.state.cache.delete("comparable-stories:v2")
+    h.client.app.state.cache.delete(COMPARABLE_STORIES_CACHE_KEY)
     assert request(h, "GET", "/dashboard/investor").json()["comparableStories"][0]["title"] == "Capped story 10"
 
 
@@ -294,15 +337,15 @@ def test_a_cached_register_of_the_wrong_shape_is_a_miss(h, corpus):  # noqa: F81
     cache = h.client.app.state.cache
     for bad in ([{"id": "x"}], {"not": "a list"}, [{"id": "x", "title": "t", "category": "cooking", "publisherCount": 2, "lastSeenAt": "2026-01-01T00:00:00.000Z",
                                                         "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 0, "total": 0, "blindspot": None}}]):
-        cache.set("comparable-stories:v2", bad, 60)
+        cache.set(COMPARABLE_STORIES_CACHE_KEY, bad, 60)
         assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == []
     no_key = {"id": "x", "title": "t", "category": "science", "publisherCount": 2, "lastSeenAt": "2026-01-01T00:00:00.000Z",
               "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 2, "total": 2}}
-    cache.set("comparable-stories:v2", [no_key], 60)  # `blindspot` absent is not `null`: a miss
+    cache.set(COMPARABLE_STORIES_CACHE_KEY, [no_key], 60)  # `blindspot` absent is not `null`: a miss
     assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == []
     good = {"id": "x", "title": "t", "category": "science", "publisherCount": 2, "lastSeenAt": "2026-01-01",
             "coverageSpectrum": {"left": 0, "centre": 0, "right": 0, "unrated": 2, "total": 2, "blindspot": None}}
-    cache.set("comparable-stories:v2", [good], 60)
+    cache.set(COMPARABLE_STORIES_CACHE_KEY, [good], 60)
     assert request(h, "GET", "/dashboard/investor").json()["comparableStories"] == [{**good, "lastSeenAt": "2026-01-01T00:00:00.000Z"}]
 
 

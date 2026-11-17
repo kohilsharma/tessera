@@ -4,9 +4,11 @@ about, which the Investor dashboard routes into.
 Candidate discovery is one cheap aggregate; the final gate calls `select_evidence` itself, so wire-copy collapse and every
 future eligibility rule have one implementation. Candidates are *ranked* by coverage balance, never filtered on it: leaning
 comes from AllSides, which rates nationally prominent outlets, and the curated corpus publishers are unrated by definition, so
-a strict balance filter would empty the dashboard. The spectrum is over each candidate's distinct Publishers (who is
-reporting, not how much), through the one `build_coverage_spectrum`. It reports no Article count: the members eligible here are
-a subset of the accepted members `/stories` counts, and one word for two numbers would be a defect.
+a strict balance filter would empty the dashboard. Ranking scores the leaning balance of each candidate's distinct *eligible*
+Publishers (who is reporting, not how much), bucketed by the one `build_coverage_spectrum`; that score is not a Coverage
+Spectrum, which counts Articles. The Coverage Spectrum a row *displays* is the
+Story page's (`spectra`: every accepted member, counted per Article, as CONTEXT.md defines Coverage Spectrum), so the row equals
+`/stories/:id` (D70). The Node reference displayed the Publisher count; the founder chose the glossary at stage exit.
 """
 
 import unicodedata
@@ -22,10 +24,10 @@ from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.encoding import is_number, iso_ms
 from tessera.lib.list_query import parse_date
 from tessera.lib.story_membership import accepted_membership_sql
-from tessera.routes.stories import STORY_CATEGORIES
+from tessera.routes.stories import STORY_CATEGORIES, spectra
 
 COMPARABLE_STORY_LIMIT = 10
-COMPARABLE_STORIES_CACHE_KEY = "comparable-stories:v2"  # the writers of membership (#138, #140) delete it, as the reference's do
+COMPARABLE_STORIES_CACHE_KEY = "comparable-stories:v3"  # the writers of membership (#138, #140) delete it, as the reference's do
 DEFAULT_TTL_SECONDS = 30
 
 
@@ -91,27 +93,30 @@ def comparable_stories(session: Session, cache: Cache, settings) -> list[dict[st
          WHERE a."storyId" = ANY(CAST(:ids AS uuid[])) AND {accepted_membership_sql("a")}
            AND a."analysisText" ~ :non_space AND a."embedding" IS NOT NULL
     """), {"ids": [str(c["id"]) for c in candidates], "non_space": NON_SPACE}).mappings().all() if candidates else []
-    spectrum = {
+    ranking = {
         c["id"]: build_coverage_spectrum([(r["leaning"], 1) for r in leaning_rows if r["storyId"] == c["id"]]) for c in candidates
     }
 
     def rated_sides(story_id) -> int:
-        return sum(1 for band in ("left", "centre", "right") if spectrum[story_id][band] > 0)
+        return sum(1 for band in ("left", "centre", "right") if ranking[story_id][band] > 0)
 
     ordered = sorted(
         candidates,
-        key=lambda c: (-rated_sides(c["id"]), -spectrum[c["id"]]["total"], -epoch_ms(c["lastUpdatedAt"]), _title_key(c["title"])),
+        key=lambda c: (-rated_sides(c["id"]), -ranking[c["id"]]["total"], -epoch_ms(c["lastUpdatedAt"]), _title_key(c["title"])),
     )
-    comparable: list[dict[str, Any]] = []
+    selected: list[tuple[Any, int]] = []
     for story in ordered:
         publisher_count = distinct_publisher_count(select_evidence(session, str(story["id"])))
         if publisher_count < MIN_DISTINCT_PUBLISHERS:
             continue
-        comparable.append({
-            "id": str(story["id"]), "title": story["title"], "category": story["category"], "publisherCount": publisher_count,
-            "lastSeenAt": iso_ms(story["lastSeenAt"]), "coverageSpectrum": spectrum[story["id"]],
-        })
-        if len(comparable) == COMPARABLE_STORY_LIMIT:
+        selected.append((story, publisher_count))
+        if len(selected) == COMPARABLE_STORY_LIMIT:
             break
+    # The displayed spectrum is the Story page's, read once for the rows kept (D70); `ranking` above never reaches the wire.
+    displayed = spectra(session, [story["id"] for story, _ in selected]) if selected else {}
+    comparable = [{
+        "id": str(story["id"]), "title": story["title"], "category": story["category"], "publisherCount": publisher_count,
+        "lastSeenAt": iso_ms(story["lastSeenAt"]), "coverageSpectrum": displayed[story["id"]][1],
+    } for story, publisher_count in selected]
     cache.set(COMPARABLE_STORIES_CACHE_KEY, comparable, ttl_from_env(settings.comparable_stories_cache_ttl_seconds, DEFAULT_TTL_SECONDS))
     return comparable

@@ -2,13 +2,10 @@
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
 from tessera.lib.encoding import JSONResponse
-
-_ESCAPES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
 
 
 class ApiError(Exception):
@@ -33,20 +30,6 @@ def validation_message(exc: RequestValidationError) -> str:
     return f"{where}: {first['msg']}" if where else first["msg"]
 
 
-def express_404_page(method: str, path: str) -> HTMLResponse:
-    """What Express's default handler sends for an unmatched route (reference behavior, recorded as D14)."""
-    escaped = "".join(_ESCAPES.get(ch, ch) for ch in f"Cannot {method} {path}")
-    body = (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n'
-        f"<body>\n<pre>{escaped}</pre>\n</body>\n</html>\n"
-    )
-    return HTMLResponse(
-        body,
-        status_code=404,
-        headers={"Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff"},
-    )
-
-
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
@@ -61,9 +44,8 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse({"error": validation_message(exc)}, status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
-    async def http_error(request: Request, exc: StarletteHTTPException):
-        # Express has no 405: a path that exists under another method is just "Cannot POST ...".
+    async def http_error(_request: Request, exc: StarletteHTTPException):
+        # No 405: a path that exists under another method answers like an unknown one (founder decision, D14).
         if exc.status_code in (404, 405):
-            original = request.scope.get("state", {}).get("original_path", request.url.path)
-            return express_404_page(request.method, original)
+            return JSONResponse({"error": "Not found"}, status_code=404)
         return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)

@@ -51,7 +51,7 @@ Conventions every route follows (they are what the Express reference does):
   with microseconds before ours runs. Ours prints `Date.toISOString()` form (UTC, three digits,
   truncated, `Z`) and numbers as JavaScript does (`1`, not `1.0`).
 - Raise `tessera.lib.errors.ApiError(status, message, error_code=None)` for a 4xx. Do not raise
-  `HTTPException`: a 404 or 405 from it is read as "no such route" and answers with Express's HTML page.
+  `HTTPException`: a 404 or 405 from it is read as "no such route" and answers `404 {"error": "Not found"}`.
 - A validation failure is 422 `{"error": "<message>"}`. Use `ApiError(422, "<the reference's text>")`
   where the frontend shows the message; the default message is the first Pydantic error.
 - Sessions come from `tessera.db.session.get_session`.
@@ -64,7 +64,8 @@ Conventions every route follows (they are what the Express reference does):
 
 Tests that port a reference behavior read expected values from `tests/fixtures/ts_*.json`. They were recorded by running the
 Node reference's own code (generators in `server/tests/ts/` at `43ce581`, run with that commit's `backend/`) and are never
-recomputed. To record again, check out `43ce581` and read the generator's header. The Express/FastAPI request-level parity
+recomputed. One deliberate departure: #182 changed `excerpt_of`, so `tests/test_evidence.py` derives the "text" Story's
+expected excerpt from its recording by hand and says so. To record again, check out `43ce581` and read the generator's header. The Express/FastAPI request-level parity
 harness (`-m parity`, `server/parity/`) was removed with the reference; `server/parity/dev_keys.py` stays because the live Clerk
 acceptance scripts in `web/parity/live/` use it. Its record of what was compared is `docs/verification/stage-01/` (local).
 

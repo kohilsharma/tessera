@@ -27,7 +27,8 @@ def make_app(migrated_database: URL, redis_url: str):
 
     def factory(**overrides) -> TestClient:
         settings = Settings(
-            **{"database_url": migrated_database.render_as_string(hide_password=False), "redis_url": redis_url, **overrides}
+            **{"database_url": migrated_database.render_as_string(hide_password=False), "redis_url": redis_url, **overrides},
+            _env_file=None,  # server/.env may hold the founder's dev Clerk keys
         )
         app = create_app(settings)
         probe = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
@@ -198,7 +199,6 @@ def test_head_and_case_insensitive_routes_preserve_parameter_case(make_app):
     client = make_app()
     res = client.head("/API/V1/HEALTH/")
     assert res.status_code == 200 and res.content == b""
-    assert res.headers["x-powered-by"] == "Express"
     assert client.get("/API/V1/PROBE/RECORD/MixedCase").json() == {"id": "MixedCase"}
 
 
@@ -217,30 +217,35 @@ def test_json_etags_match_express_and_support_conditional_gets(make_app):
     assert client.post("/api/v1/probe/validated", json={"name": "reader"}, headers={"if-none-match": "*"}).status_code == 200
 
 
-def test_an_unknown_route_gets_the_express_404_page(make_app):
+def test_an_unknown_route_answers_the_json_404(make_app):
     res = make_app().get("/api/v1/nope?a=1")
 
     assert res.status_code == 404
-    assert res.headers["content-type"] == "text/html; charset=utf-8"
-    assert res.headers["content-security-policy"] == "default-src 'none'"
-    assert res.headers["x-content-type-options"] == "nosniff"
-    assert res.text == (
-        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n'
-        "<body>\n<pre>Cannot GET /api/v1/nope</pre>\n</body>\n</html>\n"
-    )
+    assert res.headers["content-type"].split(";")[0] == "application/json"
+    assert res.json() == {"error": "Not found"}
+    assert res.headers["x-request-id"]
 
 
-def test_a_known_path_with_the_wrong_method_is_also_the_404_page(make_app):
+def test_a_known_path_with_the_wrong_method_is_the_same_json_404(make_app):
     res = make_app().post("/api/v1/health")
 
     assert res.status_code == 404
-    assert "<pre>Cannot POST /api/v1/health</pre>" in res.text
+    assert res.headers["content-type"].split(";")[0] == "application/json"
+    assert res.json() == {"error": "Not found"}
+    assert res.headers["x-request-id"]
 
 
-def test_the_404_page_escapes_html(make_app):
-    res = make_app().get("/api/v1/a&b")
-
-    assert "<pre>Cannot GET /api/v1/a&amp;b</pre>" in res.text
+def test_no_response_carries_x_powered_by(make_app):
+    client = make_app()
+    responses = [
+        client.get("/api/v1/health"),  # 200
+        client.get("/api/v1/nope"),  # 404
+        client.post("/api/v1/health"),  # wrong method
+        client.post("/api/v1/probe/validated", json={}),  # 422
+        client.post("/api/v1/probe/validated", content=b"{bad", headers={"content-type": "application/json"}),  # 500
+    ]
+    assert {r.status_code for r in responses} >= {200, 404, 422, 500}
+    assert all("x-powered-by" not in r.headers for r in responses)
 
 
 def test_login_is_limited_without_consuming_quota_on_other_routes(make_app):
