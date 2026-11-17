@@ -254,5 +254,6 @@ inspection commands and clone drain rehearsal are in `docs/verification/stage-01
 
 Before switching: stop Node scheduling and consumers, inspect/reconcile waiting, active and delayed jobs against Postgres,
 then remove repeatables and start the new workers and Beat. `scripts/bullmq-jobs.cjs` scripts inspection, schedule removal and
-individual discards on isolated clone services only. It refuses reference Redis and the reference database. BullMQ IDs and
+individual discards on isolated clone services; it refuses reference Redis and the reference database unless
+`TESSERA_ALLOW_REFERENCE=1` (the founder-run switch, S01-27), and refuses a reference/clone mix. BullMQ IDs and
 run UUIDs are different; candidate run rows require operator review. An active locked job cannot be discarded.

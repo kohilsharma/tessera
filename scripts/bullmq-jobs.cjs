@@ -13,19 +13,24 @@ const [command, queueName, jobId] = process.argv.slice(2);
 
 async function main() {
   if (!["inspect", "remove-schedules", "discard"].includes(command)) {
-    throw new Error("Usage: DATABASE_URL=<clone> REDIS_URL=<isolated> node scripts/bullmq-jobs.cjs inspect|remove-schedules|discard <queue> <job-id>");
+    throw new Error("Usage: DATABASE_URL=<clone> REDIS_URL=<isolated> (or the reference pair with TESSERA_ALLOW_REFERENCE=1) node scripts/bullmq-jobs.cjs inspect|remove-schedules|discard <queue> <job-id>");
   }
   const allowReference = process.env.TESSERA_ALLOW_REFERENCE === "1";
   const database = new URL(process.env.DATABASE_URL);
   const redis = new URL(process.env.REDIS_URL);
-  const isolated = /^\/tessera_[a-z0-9_]+$/.test(database.pathname) || (allowReference && database.pathname === "/tessera");
-  if (!isolated || database.search) {
-    throw new Error("DATABASE_URL must name an isolated tessera_* clone without routing parameters");
+  // "/tessera" and the env name mirror REFERENCE_DATABASE and ALLOW_REFERENCE_ENV in server/src/tessera/db/guards.py.
+  const referenceDatabase = database.pathname === "/tessera";
+  const allowedDatabase = /^\/tessera_[a-z0-9_]+$/.test(database.pathname) || (allowReference && referenceDatabase);
+  if (!allowedDatabase || database.search) {
+    throw new Error("DATABASE_URL must name an isolated tessera_* clone without routing parameters (the reference needs TESSERA_ALLOW_REFERENCE=1)");
   }
   const reference = parse(readFileSync(resolve(__dirname, "../backend/.env")));
   const referenceRedis = new URL(reference.REDIS_URL);
   const endpoint = (url) => `${["localhost", "127.0.0.1", "::1", "[::1]"].includes(url.hostname) ? "local" : url.hostname}:${url.port || "6379"}${url.pathname || "/0"}`;
-  if (!allowReference && endpoint(redis) === endpoint(referenceRedis)) throw new Error("Refusing the reference Redis; use a separate clone Redis");
+  const isReferenceRedis = endpoint(redis) === endpoint(referenceRedis);
+  if (isReferenceRedis && !allowReference) throw new Error("Refusing the reference Redis; use a separate clone Redis");
+  // A mixed pair would reconcile one installation's jobs against another's run rows.
+  if (isReferenceRedis !== referenceDatabase) throw new Error("Pair the reference database with the reference Redis, or a clone with a separate Redis");
   const client = new Client({ connectionString: database.href });
   await client.connect();
   try {
