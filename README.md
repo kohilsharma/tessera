@@ -248,7 +248,7 @@ rather than cron. Model ids always come from environment config. The reasoning f
 ## Tests
 
 ```bash
-cd server && uv run pytest
+cd server && uv run ruff check . && uv run pytest
 cd web && npm run typecheck && npm run build && npm test
 ```
 
@@ -260,7 +260,9 @@ Library over the components that carry real state logic, asserting the four UI s
 `fetch`. `web` needs `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `web/.env.local` to
 build.
 
-There is no lint script in either package yet, so don't claim lint passes.
+`server/` lints with ruff (default rules; it does not format). `web/` has no lint yet. CI
+(`.github/workflows/ci.yml`) runs both lines above on every pull request and push to `main`, with
+placeholder Clerk keys, since the build and tests never reach Clerk.
 
 The one check that reaches a provider is opt-in: `SYNTHESIS_LIVE_SMOKE=1 uv run pytest tests/test_synthesis_live.py`
 (ADR-0033; it reads `server/.env` and costs money). The GDELT and extraction live smokes belonged

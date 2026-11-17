@@ -5,7 +5,6 @@ values are theirs. `parity/cases/market.toml` compared the same handlers with Ex
 """
 
 import json
-import uuid
 
 import pytest
 from tessera.generation.comparable import COMPARABLE_STORIES_CACHE_KEY, invalidate_comparable_stories_cache

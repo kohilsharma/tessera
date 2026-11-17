@@ -27,6 +27,7 @@ tessera = "tessera.cli:main"
 [dependency-groups]
 dev = [
     "pytest==9.0.2",
+    "ruff==0.14.5",
     "testcontainers[postgres]==4.14.1",
 ]
 
@@ -40,3 +41,7 @@ packages = ["src/tessera"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixtures are imported at module top and then named as test parameters, which F811 reads as a redefinition.
+"tests/**" = ["F811"]

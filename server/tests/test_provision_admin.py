@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
-from tessera.auth.clerk import ClerkUser, InMemoryClerk
+from tessera.auth.clerk import InMemoryClerk
 from tessera.auth.provision import provision_admin
 from tessera.db.guards import Refused
 from tessera.db.models import User  # noqa: F401  (mapping is checked in test_models)

@@ -26,7 +26,7 @@ def url_origin(value: str) -> str:
         raise ValueError(f"Unsupported URL for an origin: {value!r}")
     host = match.group("host").lower()
     labels = host.rstrip(".").split(".")
-    if labels[-1].isdigit() and not (len(labels) == 4 and all(l.isdigit() and int(l) <= 255 and str(int(l)) == l for l in labels)):
+    if labels[-1].isdigit() and not (len(labels) == 4 and all(part.isdigit() and int(part) <= 255 and str(int(part)) == part for part in labels)):
         raise ValueError(f"Unsupported numeric host: {value!r}")  # Node would rewrite it as an IPv4 address
     port = int(match.group("port")) if match.group("port") else None
     if port is not None and port > 65535:
