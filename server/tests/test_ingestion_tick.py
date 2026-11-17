@@ -8,10 +8,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL
 
-from tessera.db.engine import to_sqlalchemy_url
 from tessera.ingestion import queue as queue_module
 from tessera.ingestion import tasks
 from tessera.ingestion.queue import INGESTION_QUEUE, TICK_TASK, IngestionQueue

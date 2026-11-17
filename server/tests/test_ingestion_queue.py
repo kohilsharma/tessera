@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 import redis
 from celery.contrib.testing.worker import start_worker
-from fastapi.testclient import TestClient
 
 from tessera.celery_app import INGESTION_QUEUE, make_celery_app
 from tessera.ingestion.queue import IngestionQueue, lock_key

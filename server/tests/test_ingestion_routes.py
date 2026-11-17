@@ -85,7 +85,7 @@ def test_changing_the_kind_away_from_rss_clears_the_feed_policy(admin):
 @pytest.mark.parametrize(("body", "message"), [
     ({}, "Provide at least one connector field"),
     ({"id": "x"}, "id is not an accepted connector field"),
-    ({"kind": 7}, f"kind must be one of: gdelt_gkg, gdelt_doc, rss, readability"),
+    ({"kind": 7}, "kind must be one of: gdelt_gkg, gdelt_doc, rss, readability"),
 ])
 def test_an_update_with_nothing_valid_to_apply_is_422(admin, body, message):
     cid = connector_id(admin)

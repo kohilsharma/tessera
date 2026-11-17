@@ -15,7 +15,6 @@ Where JavaScript and Python differ, and what this module does about it:
 """
 
 import hashlib
-import re
 import uuid
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
