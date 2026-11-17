@@ -191,8 +191,9 @@ def nearest_story(engine: Engine, vector: list[float], seen_since: datetime, exc
 
 
 def assign_to_story(engine: Engine, candidate: Candidate, story: NearestStory, status: str) -> bool:
-    """The one writer of a Story Assignment onto an existing Story, for both outcomes the band produces: an accepted assignment,
-    which grows the Story, and a proposal held for review, which does not touch it at all (#50)."""
+    """The clustering pass's writer of a Story Assignment onto an existing Story, for both outcomes the band produces: an accepted
+    assignment, which grows the Story, and a proposal held for review, which does not touch it at all (#50). Review
+    (`review.py`), Story merge (`merge.py`) and Enrichment (`run_connector`) write assignments too, each under its own locks."""
     with engine.begin() as conn:
         # Lock and revalidate the exact vectors used for scoring. Enrichment may run beside clustering and NULL a vector after
         # candidates and centroids were read; membership must never commit from that stale snapshot.
