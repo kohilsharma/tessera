@@ -42,9 +42,9 @@ def test_number_overflow_is_infinity_as_in_javascript(raw):
 
 
 def test_number_and_string_query_coercion_matches_express():
-    # Expected values were recorded from Express 4's query parser and the reference `parsePositiveInt` before Node was retired (S01-28).
+    # Expected values were recorded from Express 4's query parser and the reference `parsePositiveInt`; the header names the generator.
     recorded = json.loads((Path(__file__).parent / "fixtures" / "ts_list_query_coercion.json").read_text())
-    for case in recorded:
+    for case in recorded["cases"]:
         query, expected = case["query"], case["expected"]
         params, errors = QueryParams(query), []
         actual = {"page": positive_int(params, 7, errors, "page"), "errors": errors, "single": single(params, "page")}

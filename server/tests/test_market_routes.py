@@ -1,7 +1,7 @@
 """The Investor dashboard, watchlist, Story market panel and market read (S01-16, #135).
 
 Ports of `backend/tests/{watchlist,marketPanel,marketReadRoute}.test.ts` and the Investor parts of `dashboard.test.ts`; expected
-values are theirs. `parity/cases/market.toml` compares the same handlers with Express on a restored copy of the corpus.
+values are theirs. `parity/cases/market.toml` compared the same handlers with Express until 43ce581 on a restored copy of the corpus.
 """
 
 import json

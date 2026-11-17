@@ -43,9 +43,9 @@ def test_clean_seed_creates_role_accounts_and_an_embedded_multi_publisher_corpus
         assert conn.execute(text('SELECT count(*) FROM (SELECT "storyId" FROM articles WHERE "storyId" IS NOT NULL '
                                  'GROUP BY "storyId" HAVING count(DISTINCT "publisherId") >= 2) s')).scalar_one() == 12
         assert conn.execute(text('SELECT count(*) FROM publishers WHERE leaning IS NOT NULL OR "leaningSource" IS NOT NULL')).scalar_one() == 0
-    # DEMO_DIGEST was checked once against "tessera-demo" with bcryptjs (the reference's library) before Node was retired.
-    # Pinned literal, so editing the seed's constant alone fails here.
-    assert DEMO_DIGEST == "$2b$10$UvCQSc53i2yxcm3a2BPyzOoHzW7G6gaaZNG09CgX2tg.ZAzl0LRSC"
+    # Recorded with bcryptjs (the reference's library), so editing the seed's constant alone fails here.
+    recorded = json.loads((Path(__file__).parent / "fixtures" / "ts_seed_digest.json").read_text())
+    assert recorded["compareSync"] and DEMO_DIGEST == recorded["digest"]
     assert set(clerk.digests.values()) == {DEMO_DIGEST}
 
 

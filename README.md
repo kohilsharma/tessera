@@ -127,9 +127,14 @@ then schedules the enabled feeds, so workers will contact those sources.
 For a database made by the old TypeORM migrations (a restored clone of the founder's data, or a
 backup restored with `scripts/recovery.sh restore`, usage in `scripts/recovery.sh help`):
 
+To make an isolated clone from a snapshot, run `scripts/restore-verify.sh template SNAP` and then
+`scripts/restore-verify.sh clone tessera_ref_<timestamp> tessera_clone`. Create `server/.env` from
+`.env.example` with the Clerk development keys as in Setup A; set the database and Redis in the shell:
+
 ```bash
 cd server
 export DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clone
+export REDIS_URL=redis://localhost:6380/2
 uv run tessera-db adopt                    # checks the schema, stamps Alembic 0001, changes no table
 uv run alembic upgrade head                # identity, delivery receipts, the shipped PromptTemplate
 uv run tessera import-users --dry-run      # then without --dry-run; maps accounts to Clerk
@@ -222,9 +227,10 @@ a live health check if you want to confirm the API is actually up.
 ```
 server/
   src/tessera/ingestion/    run_connector         RSS/Atom, GKG firehose, DOC, Readability
-  src/tessera/clustering/   run (runClustering)   embed, centroid, nearest Story
-  src/tessera/generation/   run (runGeneration)   freeze evidence, then cited claims
-  src/tessera/graph/        resolution, view      entity resolution, the bounded graph read
+  src/tessera/clustering/   run_clustering        embed, centroid, nearest Story
+  src/tessera/generation/   run_generation        freeze evidence, then cited claims
+  src/tessera/graph/        run_entity_resolution, load_graph_view
+                                                  entity resolution, the bounded graph read
   src/tessera/timeline/     build_timeline        takes a set of Articles, never a query
   src/tessera/market/       quotes and in-house indicators behind one provider seam
   src/tessera/celery_app.py, jobs.py              three Celery queues and one Beat

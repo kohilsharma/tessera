@@ -1,7 +1,7 @@
 """Briefs and cover images (S01-17, #136).
 
 Ports of `backend/tests/briefs.test.ts`, plus the refusals the reference's tests never reach (multer's order, the owner guard on
-each handler, `updatedAt`). Uploads go to a temp directory, never to `backend/uploads/`. `parity/cases/briefs.toml` compares the
+each handler, `updatedAt`). Uploads go to a temp directory, never to `backend/uploads/`. `parity/cases/briefs.toml` (until 43ce581) compared the
 same handlers with Express on a restored copy of the corpus.
 """
 

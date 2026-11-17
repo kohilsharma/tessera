@@ -4,7 +4,7 @@ Ports of `backend/tests/graphView.test.ts` and `entityNeighbourhood.test.ts`; ex
 generates its graph by running the resolution pass (`runEntityResolution`), which is #141's. Here the pass's OUTPUT is
 planted instead: an `entities` row per promoted name and one `entity_edges` row per (pair, Article), as the pass writes
 them. What that leaves untested here is the pass, not the reader: promotion floor, folding and the pass's own edge bound
-are #141's, and the cross-stack cases in `parity/cases/graph.toml` read the real corpus through both seams.
+are #141's, and the cross-stack cases in `parity/cases/graph.toml` (until 43ce581) read the real corpus through both seams.
 """
 
 import itertools

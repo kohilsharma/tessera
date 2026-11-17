@@ -26,7 +26,8 @@ Config: ~/.config/tessera/recovery/config.sh (or TESSERA_RECOVERY_CONFIG).
 Required: BACKUP_DB, UPLOADS_SRC, LOCAL_REPOSITORY, REMOTE_REPOSITORY,
 RESTIC_PASSWORD_FILE. REMOTE_CONFIRMED=yes records the founder's upload approval.
 Optional: RECOVERY_ROOT (default ~/tessera-recovery), PG_CONTAINER, PG_USER,
-RCLONE_CONFIG (default ~/.config/rclone/rclone.conf).
+RCLONE_CONFIG (default ~/.config/rclone/rclone.conf), STACK_ENV (the live stack's env,
+default ~/.config/tessera/stack.env; backed up when present).
 Runbook: docs/verification/stage-01/recovery.md (private working record).
 EOF
 }
@@ -41,6 +42,7 @@ source "$CONFIG"
   "${RESTIC_PASSWORD_FILE:?set RESTIC_PASSWORD_FILE}"
 RECOVERY_ROOT=${RECOVERY_ROOT:-$HOME/tessera-recovery}
 RCLONE_CONFIG=${RCLONE_CONFIG:-$HOME/.config/rclone/rclone.conf}
+STACK_ENV=${STACK_ENV:-$HOME/.config/tessera/stack.env}
 outside_repo "$RESTIC_PASSWORD_FILE"
 outside_repo "$RECOVERY_ROOT"
 [[ -f "$RESTIC_PASSWORD_FILE" && -s "$RESTIC_PASSWORD_FILE" && ! -L "$RESTIC_PASSWORD_FILE" ]] || die "password file must be a nonempty regular file"
@@ -128,6 +130,7 @@ case "$command" in
       if [[ -e "$REPO/$record" ]]; then copy_record "$REPO/$record" "$stage/files/working/$record"; else echo "Absent optional env file: $record"; fi
     done
     copy_record "$CONFIG" "$stage/files/access/config.sh"
+    if [[ -f "$STACK_ENV" ]]; then copy_record "$STACK_ENV" "$stage/files/access/stack.env"; else echo "Absent optional env file: $STACK_ENV"; fi
     case "$REMOTE_REPOSITORY" in rclone:*) copy_record "$RCLONE_CONFIG" "$stage/files/access/rclone.conf" ;; esac
     [[ -d "$UPLOADS_SRC" && -z $(find "$UPLOADS_SRC" -type l -print -quit) ]] || die "uploads must be a directory without symlinks"
     "$VERIFY" snapshot --db "$BACKUP_DB" --out "$stage/files/snapshot"

@@ -1,7 +1,7 @@
 """Flashcards and the study session (S01-18, #137).
 
 Ports of `backend/tests/flashcards.test.ts`. SM-2 expected values come from the reference: `fixtures/ts_sm2.json`, written by
-`cd backend && NODE_ENV=test npx tsx ../server/tests/ts/sm2_fixtures.ts`. `parity/cases/flashcards.toml` compares the handlers
+`cd backend && NODE_ENV=test npx tsx ../server/tests/ts/sm2_fixtures.ts`. `parity/cases/flashcards.toml` (until 43ce581) compared the handlers
 with Express on a restored copy of the corpus.
 """
 
