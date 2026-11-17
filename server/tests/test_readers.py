@@ -154,7 +154,7 @@ def test_story_filters(h, corpus):  # noqa: F811
     ids = lambda **q: sorted(i["title"] for i in get(h, "/stories", **q).json()["items"])  # noqa: E731
     assert ids(category="technology") == ["Alpha Tech"]
     assert ids(q=" beta ") == ["Beta World"]
-    assert ids(q="%") == ["Alpha Tech", "Beta World"]  # LIKE wildcards stay live, as in the reference
+    assert ids(q="%") == [] and ids(q="_") == [] and ids(q="alpha%") == []  # a title with none of these in it: they are literal
     assert ids(leaning="left") == ["Alpha Tech"] and ids(leaning="right") == ["Beta World"] and ids(leaning="centre") == []
     assert ids(publisher=unrated) == ["Beta World"]
     assert ids(hasAnalysis="true") == ["Beta World"] and ids(hasAnalysis="false") == ["Alpha Tech"]
@@ -164,6 +164,16 @@ def test_story_filters(h, corpus):  # noqa: F811
     assert ids(dateTo="2026-01-01T11:00:00Z") == [] and ids(dateTo="2026-01-01T12:00:00.000Z") == ["Alpha Tech"]
     assert ids(dateFrom="2026-01-01", dateTo="2026-01-04") == ["Alpha Tech", "Beta World"]  # a date-only dateTo keeps the whole day
     assert get(h, "/stories", category="technology", leaning="left", q="alpha").json()["total"] == 1
+
+
+def test_story_title_search_matches_the_text_literally_not_as_a_pattern(h, corpus):  # noqa: F811
+    for title in ("100% Rally", "A_B Summit", "AxB Summit", "Back\\Slash Talks"):
+        corpus.story(title)
+    ids = lambda q: sorted(i["title"] for i in get(h, "/stories", q=q).json()["items"])  # noqa: E731
+    assert ids("%") == ["100% Rally"]
+    assert ids("_") == ["A_B Summit"]
+    assert ids("a_b") == ["A_B Summit"]
+    assert ids("\\") == ["Back\\Slash Talks"]
 
 
 def test_story_count_and_spectrum_count_only_accepted_members(h, corpus):  # noqa: F811
@@ -461,6 +471,17 @@ def test_an_unclustered_article_is_404(h, corpus):  # noqa: F811
 
 
 # --- publishers ---------------------------------------------------------------------------------
+
+def test_publishers_typeahead_matches_the_text_literally_not_as_a_pattern(h, corpus):  # noqa: F811
+    s = corpus.story("Covered")
+    for n, name in enumerate(["100% Press", "A_B Wire", "AxB Wire", "Back\\Slash"]):
+        corpus.article(corpus.publisher(f"lit{n}.example", name=name), s)
+    names = lambda q: sorted(i["name"] for i in get(h, "/publishers", q=q).json()["items"])  # noqa: E731
+    assert names("%") == ["100% Press"]
+    assert names("_") == ["A_B Wire"]
+    assert names("a_b") == ["A_B Wire"]
+    assert names("\\") == ["Back\\Slash"]
+
 
 def test_publishers_typeahead_ranks_by_accepted_count_then_name_and_stops_at_ten(h, corpus):  # noqa: F811
     s = corpus.story("Covered")

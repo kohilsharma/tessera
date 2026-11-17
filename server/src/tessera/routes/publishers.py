@@ -12,6 +12,7 @@ from tessera.auth.deps import current_user
 from tessera.db.models import Article, Publisher, User
 from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
+from tessera.lib.like_pattern import LIKE_ESCAPE, like_contains
 from tessera.lib.list_query import JS_WHITESPACE, joined
 from tessera.lib.publisher_leaning import to_public_leaning
 from tessera.lib.routing import ExpressRoute
@@ -27,7 +28,7 @@ def list_publishers(request: Request, _user: User = Depends(current_user), sessi
     rows = session.execute(
         select(Publisher, accepted.label("accepted"))
         .join(Article, (Article.publisherId == Publisher.id) & Article.storyId.is_not(None) & accepted_membership(Article))
-        .where(Publisher.name.ilike(f"%{q}%"))
+        .where(Publisher.name.ilike(like_contains(q), escape=LIKE_ESCAPE))
         .group_by(Publisher.id)
         .order_by(accepted.desc(), Publisher.name.asc())
         .limit(10)

@@ -17,6 +17,7 @@ from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.last_admin_guard import LAST_ADMIN_REFUSAL, NextUserState, would_strand_the_install
+from tessera.lib.like_pattern import LIKE_ESCAPE, like_contains
 from tessera.lib.list_query import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, UUID_RE, positive_int, single, to_envelope
 from tessera.lib.routing import ExpressRoute
 from tessera.routes.auth import REGISTRABLE_ROLES, remove_user, to_public_user
@@ -66,7 +67,7 @@ def list_users(request: Request, _admin: User = Depends(admin_only), session: Se
     if active is not None:
         filters.append(User.active.is_(active))
     if q:
-        filters.append(User.email.ilike(f"%{q}%"))
+        filters.append(User.email.ilike(like_contains(q), escape=LIKE_ESCAPE))
     total = session.scalar(select(func.count()).select_from(User).where(*filters))
     users = session.scalars(
         select(User).where(*filters).order_by(User.createdAt.desc(), User.id).offset((page - 1) * page_size).limit(page_size)

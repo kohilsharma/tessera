@@ -69,6 +69,19 @@ def test_list_filters_by_role_active_and_email_text(h, admin):  # noqa: F811
     assert "passwordHash" not in res.json()["items"][0]
 
 
+def test_email_search_matches_the_text_literally_not_as_a_pattern(h, admin):  # noqa: F811
+    h.add_user("u1", email="a%b@example.com")
+    h.add_user("u2", email="a_b@example.com")
+    h.add_user("u3", email="axb@example.com")
+    h.add_user("u4", email="back\\slash@example.com")
+    emails = lambda q: sorted(u["email"] for u in get(h, q=q).json()["items"])  # noqa: E731
+    assert emails("%") == ["a%b@example.com"]
+    assert emails("_") == ["a_b@example.com"]
+    assert emails("a_b") == ["a_b@example.com"]
+    assert emails("\\") == ["back\\slash@example.com"]
+    assert emails("AXB") == ["axb@example.com"]  # case-insensitive as before
+
+
 def test_list_pages_and_reports_total_pages(h, admin):  # noqa: F811
     for n in range(4):
         h.add_user(f"user_{n}")
