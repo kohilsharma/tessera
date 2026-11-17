@@ -17,6 +17,7 @@ from tessera.flashcards.questions import write_questions
 from tessera.flashcards.sm2 import ReviewSchedule, due_after, reschedule
 from tessera.generation.evidence import truncate_ms
 from tessera.lib.encoding import utf8, without_lone_surrogates
+from tessera.lib.like_pattern import LIKE_ESCAPE, like_contains
 from tessera.lib.list_query import js_trim
 from tessera.synthesis import SynthesisProvider
 
@@ -146,8 +147,9 @@ def load_all_cards(session: Session, owner_id: uuid.UUID, *, page: int, page_siz
     if status == "upcoming":
         conditions.append('f."dueAt" > now()')
     if query is not None and js_trim(query):
-        params["like"] = f"%{js_trim(query).lower()}%"
-        conditions.append('(LOWER(f."question") LIKE :like OR LOWER(f."answer") LIKE :like)')
+        params["like"] = like_contains(js_trim(query).lower())
+        like = f"LIKE :like ESCAPE '{LIKE_ESCAPE}'"
+        conditions.append(f'(LOWER(f."question") {like} OR LOWER(f."answer") {like})')
     where = " AND ".join(conditions)
     total = session.execute(text(f'SELECT COUNT(*)::int AS "total" FROM "flashcards" f WHERE {where}'), params).scalar_one()
     rows = card_rows(
