@@ -4,13 +4,14 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ApiError, deleteBrief, getBrief, uploadBriefCoverImage, COVER_IMAGE_ACCEPT, type BriefSummary } from "@/api/client";
+import { deleteBrief, getBrief, uploadBriefCoverImage, COVER_IMAGE_ACCEPT, type BriefSummary } from "@/api/client";
 import { useBriefCoverImage } from "@/components/coverImage";
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
-import { CoverageAttribution, CoverageSpectrum, RefusedState } from "@/components/primitives";
-import { EmptyState, ErrorState, PendingState, RetryableError } from "@/components/uiStates";
+import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
+import { queryState } from "@/components/queryState";
+import { ErrorState, PendingState } from "@/components/uiStates";
 
 // The Brief's cover: the plate beside its identity, and the control that puts an
 // image on it. The plate is always drawn, at a fixed ratio, so the mast holds the
@@ -82,21 +83,15 @@ export default function BriefDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["brief", id] }),
   });
 
-  if (query.isPending) return <PendingState>Loading Brief…</PendingState>;
-  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
-    return <RefusedState>{query.error.message}</RefusedState>;
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load this Brief: ${(query.error as Error).message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+  const record = queryState(query, {
+    pending: "Loading Brief…",
+    failure: "Could not load this Brief",
+    refused: true,
+    notFound: <><p>Brief not found.</p><Link href="/briefs">Back to My Briefs</Link></>,
+  });
+  if (!record.ready) return record.state;
 
-  if (!query.data) return <EmptyState><p>Brief not found.</p><Link href="/briefs">Back to My Briefs</Link></EmptyState>;
-
-  const brief = query.data;
+  const brief = record.data;
   const atCapacity = brief.articleCount >= brief.articleCapacityLimit;
 
   return (

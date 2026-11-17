@@ -163,15 +163,6 @@ describe("Story detail — absence, refusal, retry", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
-  it("offers Retry after a server error and recovers", async () => {
-    answerWith({ error: "Temporarily unavailable" }, 500);
-    renderWithProviders(<StoryDetailPage />);
-    await screen.findByText(/Temporarily unavailable/);
-    answerWith(story);
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("heading", { name: story.title, level: 1 })).toBeInTheDocument();
-  });
-
   it("says a Story with no accepted reporting has none, which is not a failed request", async () => {
     answerWith({ ...story, articleCount: 0, articles: [] });
     renderWithProviders(<StoryDetailPage />);

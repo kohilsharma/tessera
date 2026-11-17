@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  ApiError,
   GENERATION_LENSES,
   LENS_LABELS,
   addToWatchlist,
@@ -36,7 +35,8 @@ import { ArticleEntry } from "@/components/indexArchetype";
 import { SearchablePicker, SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
-import { EmptyState, EntryList, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
+import { queryState } from "@/components/queryState";
+import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "@/components/primitives";
 import { Cards, GitMerge, Plus } from "@phosphor-icons/react";
 import styles from "./StoryDetail.module.css";
@@ -211,21 +211,15 @@ export default function StoryDetailPage() {
   // rows back.
   const [coverageQuery, setCoverageQuery] = useState("");
 
-  if (query.isPending) return <PendingState>Loading Story…</PendingState>;
-  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
-    return <RefusedState>{query.error.message}</RefusedState>;
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load Story: ${(query.error as Error).message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+  const record = queryState(query, {
+    pending: "Loading Story…",
+    failure: "Could not load Story",
+    refused: true,
+    notFound: <><p>Story not found.</p><Link href="/stories">Browse Stories</Link></>,
+  });
+  if (!record.ready) return record.state;
 
-  if (!query.data) return <EmptyState><p>Story not found.</p><Link href="/stories">Browse Stories</Link></EmptyState>;
-
-  const story = query.data;
+  const story = record.data;
   const completed = produced?.status === "completed";
   const coverage = coverageQuery.trim()
     ? story.articles.filter((article) => {

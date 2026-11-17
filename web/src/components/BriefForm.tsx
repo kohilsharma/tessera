@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ApiError,
   createBrief,
   getBrief,
   getStories,
@@ -20,9 +19,9 @@ import {
 } from "@/api/client";
 import { useBriefCoverImage, useSelectedImagePreview } from "@/components/coverImage";
 import { SearchablePicker } from "@/components/listControls";
-import { RefusedState } from "@/components/primitives";
 import { Field, FormPage, FormSubmit } from "@/components/formArchetype";
-import { EmptyState, ErrorState, PendingState, RetryableError } from "@/components/uiStates";
+import { queryState } from "@/components/queryState";
+import { ErrorState } from "@/components/uiStates";
 
 type FieldErrors = { title?: string; story?: string; articleCapacityLimit?: string; form?: string };
 
@@ -178,20 +177,15 @@ export function BriefForm() {
     }
   }
 
-  if (isEdit && existing.isPending) return <PendingState>Loading Brief…</PendingState>;
-  if (isEdit && existing.isError && existing.error instanceof ApiError && existing.error.status === 403)
-    return <RefusedState>{existing.error.message}</RefusedState>;
-  if (isEdit && existing.isError) {
-    return (
-      <RetryableError
-        message={`Could not load this Brief: ${(existing.error as Error).message}`}
-        onRetry={() => existing.refetch()}
-        retrying={existing.isFetching}
-      />
-    );
+  if (isEdit) {
+    const record = queryState(existing, {
+      pending: "Loading Brief…",
+      failure: "Could not load this Brief",
+      refused: true,
+      notFound: <><p>Brief not found.</p><Link href="/briefs">Back to My Briefs</Link></>,
+    });
+    if (!record.ready) return record.state;
   }
-
-  if (isEdit && !existing.data) return <EmptyState><p>Brief not found.</p><Link href="/briefs">Back to My Briefs</Link></EmptyState>;
 
   return (
     <FormPage

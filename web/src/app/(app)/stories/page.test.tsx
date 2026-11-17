@@ -111,6 +111,18 @@ describe("Stories index — the entry register", () => {
   });
 });
 
+describe("Stories index — a failed request", () => {
+  it("says an unreadable failure once, not prefixed with its own fallback", async () => {
+    const unreadable = { ok: false, status: 502, json: async () => JSON.parse("<html>") } as Response;
+    vi.mocked(fetch).mockResolvedValue(unreadable);
+
+    renderWithProviders(<StoriesPage />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("p")).toHaveTextContent(/^Could not load Stories$/);
+  });
+});
+
 describe("Stories index — the two empty states", () => {
   it("tells an unfiltered reader the corpus needs seeding, with nothing to clear", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(listEnvelope([])));

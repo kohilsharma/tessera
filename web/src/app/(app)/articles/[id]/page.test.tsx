@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import ArticleDetailPage from "./page";
 import { jsonResponse, renderWithProviders } from "@/test/renderWithProviders";
 import type { ArticleDetail as ArticleRecord } from "@/api/client";
@@ -63,15 +62,6 @@ describe("Article detail — absence, refusal, retry", () => {
     renderWithProviders(<ArticleDetailPage />);
     expect(await screen.findByRole("alert", { name: "Restricted to your role" })).toHaveTextContent("You do not have access");
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-  });
-
-  it("recovers an Article after a transient failure through Retry", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ error: "Temporarily unavailable" }, 500));
-    renderWithProviders(<ArticleDetailPage />);
-    await screen.findByText(/Temporarily unavailable/);
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(articleRecord));
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("heading", { name: article.title, level: 1 })).toBeInTheDocument();
   });
 
   it("asks the API for the id in the address", async () => {

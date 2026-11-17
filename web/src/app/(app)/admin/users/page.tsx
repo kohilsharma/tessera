@@ -3,9 +3,10 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ApiError, getAdminUsers, USER_ROLES, type UserRole } from "@/api/client";
+import { getAdminUsers, USER_ROLES, type UserRole } from "@/api/client";
 import { DateStamp, Entry, EntryRegister, FilterRegister, IndexPage } from "@/components/indexArchetype";
-import { EmptyState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
+import { IndexState } from "@/components/queryState";
+import { PendingState } from "@/components/uiStates";
 
 const roleLabels: Record<UserRole, string> = { student: "Student", investor: "Investor", admin: "Admin" };
 
@@ -45,9 +46,7 @@ function AdminUserIndex() {
         <label className="filter-field">Role <select value={role} onChange={(e) => update("role", e.target.value)}><option value="">All roles</option>{USER_ROLES.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}</select></label>{" "}
         <label className="filter-field">Status <select value={active ?? ""} onChange={(e) => update("active", e.target.value)}><option value="">All accounts</option><option value="true">Active</option><option value="false">Deactivated</option></select></label>
       </FilterRegister>
-      {query.isPending && <PendingState>Loading users…</PendingState>}
-      {query.isError && (query.error instanceof ApiError && query.error.status === 403 ? <RefusedState role="your role">{query.error.message}</RefusedState> : <RetryableError message={query.error.message} onRetry={() => query.refetch()} retrying={query.isFetching} />)}
-      {query.isSuccess && query.data.items.length === 0 && <EmptyState><p>No users match these filters.</p></EmptyState>}
+      <IndexState query={query} pending="Loading users…" refused empty={<p>No users match these filters.</p>} />
       {query.isSuccess && query.data.items.length > 0 && (
         <EntryRegister envelope={query.data} onGoToPage={(next) => { const nextParams = new URLSearchParams(params.toString()); nextParams.set("page", String(next)); setParams(nextParams); }}>
           {query.data.items.map((user) => <Entry key={user.id} to={`/admin/users/${user.id}`} title={user.email} meta={[{ term: "Role", value: roleLabels[user.role] }, { term: "Status", value: user.active ? "Active" : "Deactivated" }, { term: "Created", value: <DateStamp iso={user.createdAt} /> }]} />)}

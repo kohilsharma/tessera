@@ -15,7 +15,8 @@ import {
   SortFieldFilter,
   useListQueryParams,
 } from "@/components/listControls";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { IndexState } from "@/components/queryState";
+import { EntryList, PendingState } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum } from "@/components/primitives";
 
 // The first page on the Index archetype (#31): filter register, ruled entries,
@@ -106,20 +107,15 @@ function StoriesIndex() {
         </>
       }
     >
-      {query.isPending && <PendingState>Loading Stories…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load Stories: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
       {/* Two empty states, kept apart: filters that matched nothing are the
           reader's to undo, an unseeded corpus is not. Saying "no Stories match
           these filters" with no filters applied would misdescribe the cause. */}
-      {query.isSuccess && query.data.items.length === 0 && (
-        <EmptyState>
-          {list.hasFilters ? (
+      <IndexState
+        query={query}
+        pending="Loading Stories…"
+        failure="Could not load Stories"
+        empty={
+          list.hasFilters ? (
             <>
               <p>No Stories match these filters.</p>
               <button type="button" onClick={list.clearFilters}>
@@ -131,9 +127,9 @@ function StoriesIndex() {
               The corpus is empty — run <code>uv run tessera seed</code> in <code>server/</code> to load the demo
               Stories.
             </p>
-          )}
-        </EmptyState>
-      )}
+          )
+        }
+      />
       {page && (
         <EntryList total={page.total}>
           {page.items.map((story) => (
