@@ -3,7 +3,7 @@
 // Ported from frontend/src/pages/adminRegisters.tsx, PromptVersionsRegister (S01-15, #134). Markup, classes and copy are the
 // reference's; the empty state no longer points at `npm run migrate`, which the new stack does not have.
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   CORE_CLAIM_TYPES,
   createPromptTemplate,
@@ -13,12 +13,7 @@ import {
 } from "@/api/client";
 import { DashboardRegister, RegisterRow } from "@/components/dashboardArchetype";
 import { EmptyState, EntryList, ErrorState, PendingState } from "@/components/uiStates";
-
-// Creating a version or making one current refetches the console payload, which carries the register's rows.
-function useConsoleRefresh() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["dashboard", "admin"] });
-}
+import { useConsoleRefresh } from "./consoleRefresh";
 
 // #57: what a tuned version asks for, read as an operator reads it — the register's own
 // summary of the parameters, so the difference between two versions is visible without

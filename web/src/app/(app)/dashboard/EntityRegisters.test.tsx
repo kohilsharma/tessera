@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { jsonResponse, listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
 import AdminDashboard from "./AdminDashboard";
 
 // Ported from the entity tests of frontend/src/pages/dashboards.test.tsx (S01-22): the resolution ledger and its trigger, and the merge
-// review queue (four states, decisions, pagination). The registers are the reference's markup and behaviour; what changed is the link
+// review queue (its words, rows, decisions and what a decision refetches; the queue's states and paging are
+// ReviewQueueRegister.test.tsx's). The registers are the reference's markup and behaviour; what changed is the link
 // component and the worker hint. jsdom does no layout, so how they look is the visual parity run's.
 
 const adminPayload = (overrides: Record<string, unknown> = {}) => ({
@@ -50,6 +51,7 @@ function mockConsole({ payload = adminPayload(), proposals = [] as Record<string
   });
 }
 const callTo = (path: string) => vi.mocked(fetch).mock.calls.find(([input]) => String(input) === path);
+const readsOf = (path: string) => vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).startsWith(path) && !(init as RequestInit | undefined)?.method).length;
 
 describe("Entity resolution runs register", () => {
   it("distinguishes 'resolution has not run yet' from a broken register", async () => {
@@ -114,20 +116,6 @@ describe("Entity merge review register", () => {
     expect(screen.getByRole("region", { name: "Publishers" })).toBeInTheDocument();
   });
 
-  it("offers a retry when the merge queue alone cannot be loaded", async () => {
-    vi.mocked(fetch).mockImplementation((input) => {
-      const url = String(input);
-      if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
-      if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ error: "Merge queue unavailable" }, 500));
-      if (url.startsWith("/api/v1/clustering/pending") || url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
-      return Promise.resolve(jsonResponse(adminPayload()));
-    });
-    renderWithProviders(<AdminDashboard />);
-    const review = await screen.findByRole("region", { name: "Entity merge review" });
-    expect(await within(review).findByRole("alert")).toHaveTextContent("Merge queue unavailable");
-    expect(within(review).getByRole("button", { name: "Retry" })).toBeInTheDocument();
-  });
-
   it("distinguishes an empty merge queue from a broken one", async () => {
     mockConsole();
     renderWithProviders(<AdminDashboard />);
@@ -169,34 +157,13 @@ describe("Entity merge review register", () => {
     expect(callTo("/api/v1/graph/merge-proposals/mp1")?.[1]).toMatchObject({ method: "PATCH", body: JSON.stringify({ decision }) });
   });
 
-  it("states a decision another operator already made in the merge register alone", async () => {
-    mockConsole({ proposals: [mergeProposal()], command: jsonResponse({ error: "Merge proposal not found" }, 404) });
+  // A fold changes the graph, and nothing on the console states the graph.
+  it("refetches its own queue after a decision, and not the console", async () => {
+    mockConsole({ proposals: [mergeProposal()], command: jsonResponse({ proposalId: "mp1", decision: "accept", survivorEntityId: "e1", mergedEntityId: "e2" }) });
     renderWithProviders(<AdminDashboard />);
     const review = await screen.findByRole("region", { name: "Entity merge review" });
-    await userEvent.click(await within(review).findByRole("button", { name: "Refuse" }));
-    expect(await within(review).findByRole("alert")).toHaveTextContent("Merge proposal not found");
-    expect(screen.getByRole("region", { name: "Publishers" })).toBeInTheDocument();
-  });
-
-  it("turns the page when the merge queue is longer than one page, refetching it", async () => {
-    vi.mocked(fetch).mockImplementation((input) => {
-      const url = String(input);
-      if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
-      if (url.startsWith("/api/v1/graph/merge-proposals?page=2")) {
-        return Promise.resolve(jsonResponse({ ...listEnvelope([mergeProposal({ id: "mp11" })], { page: 2, total: 11, totalPages: 2 }), retainedDays: 7 }));
-      }
-      if (url.startsWith("/api/v1/graph/merge-proposals")) {
-        return Promise.resolve(jsonResponse({ ...listEnvelope(Array.from({ length: 10 }, (_, i) => mergeProposal({ id: `mp${i + 1}` })), { total: 11, totalPages: 2 }), retainedDays: 7 }));
-      }
-      if (url.startsWith("/api/v1/clustering/pending") || url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
-      return Promise.resolve(jsonResponse(adminPayload()));
-    });
-    renderWithProviders(<AdminDashboard />);
-    const review = await screen.findByRole("region", { name: "Entity merge review" });
-    expect(await within(review).findByText("11 awaiting a decision")).toBeInTheDocument();
-    expect(await within(review).findByText("Entries 1–10 of 11 · Page 1 of 2")).toBeInTheDocument();
-    await userEvent.click(within(review).getByRole("button", { name: "Next" }));
-    expect(await within(review).findByText("Entries 11–11 of 11 · Page 2 of 2")).toBeInTheDocument();
-    expect(callTo("/api/v1/graph/merge-proposals?page=2")).toBeDefined();
+    await userEvent.click(await within(review).findByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(readsOf("/api/v1/graph/merge-proposals")).toBe(2));
+    expect(readsOf("/api/v1/dashboard/admin")).toBe(1);
   });
 });

@@ -19,20 +19,8 @@ import {
 import { DashboardRegister, RegisterRow } from "@/components/dashboardArchetype";
 import { Field } from "@/components/formArchetype";
 import { EmptyState, EntryList, ErrorState, NoticeState, PendingState } from "@/components/uiStates";
-
-// One line per run, shared with the other run ledgers when they arrive: when it started and how long it took.
-export function runTiming(run: { startedAt: string; completedAt: string | null }): string {
-  const started = new Date(run.startedAt);
-  if (!run.completedAt) return `${started.toLocaleString()} · in flight`;
-  const seconds = (new Date(run.completedAt).getTime() - started.getTime()) / 1000;
-  return `${started.toLocaleString()} · ${seconds.toFixed(1)}s`;
-}
-
-export const RUN_STATUS_LABEL: Record<IngestionRunSummary["status"], string> = {
-  running: "Running",
-  succeeded: "Succeeded",
-  failed: "Failed",
-};
+import { useConsoleRefresh } from "./consoleRefresh";
+import { RUN_STATUS_LABEL, runTiming } from "./PassRunsRegister";
 
 // Mirrors CONNECTOR_KINDS in backend/src/entities/IngestionConnector.ts. Named
 // the way CONTEXT.md and ADR-0018 name the four ingestion surfaces, because
@@ -175,6 +163,7 @@ function ConfirmConnectorDelete({
 
 export function IngestionConnectorsRegister({ connectors }: { connectors: ConnectorSummary[] }) {
   const queryClient = useQueryClient();
+  const refresh = useConsoleRefresh();
   const [editor, setEditor] = useState<ConnectorDraft | null>(null);
   // The outcome carries whether it was a deletion rather than being recovered by reading the server's sentence: the message is
   // prose the API owns and may reword, and a rendering decision should not depend on its first two words.
@@ -182,10 +171,7 @@ export function IngestionConnectorsRegister({ connectors }: { connectors: Connec
   const [pendingDelete, setPendingDelete] = useState<ConnectorSummary | null>(null);
 
   // Connector commands previously refreshed the combined Publisher payload too.
-  const invalidate = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["dashboard", "admin"] }),
-    queryClient.invalidateQueries({ queryKey: ["admin", "publishers"] }),
-  ]);
+  const invalidate = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ["admin", "publishers"] })]);
   const run = useMutation({ mutationFn: runIngestionConnector, onSuccess: invalidate });
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => setConnectorEnabled(id, enabled),
