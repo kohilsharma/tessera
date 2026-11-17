@@ -398,6 +398,34 @@ def test_bullmq_drain_rehearsal_on_an_isolated_clone(h, redis_url, r, tmp_path):
     scheduler.close()
 
 
+@pytest.mark.parametrize(
+    ("opt_in", "database", "redis", "refusal"),
+    [
+        ("", "/tessera", "redis://localhost:1", "TESSERA_ALLOW_REFERENCE=1"),
+        ("1", "/tessera?host=elsewhere", "reference", "routing parameters"),
+        ("", "/tessera_clone", "reference", "Refusing the reference Redis"),
+        ("1", "/tessera_clone", "reference", "Pair the reference database"),
+        ("1", "/tessera", "redis://localhost:1", "Pair the reference database"),
+        ("", "/tessera_clone", "reference/", "Refusing the reference Redis"),
+    ],
+)
+def test_bullmq_script_reference_opt_in_refusals(opt_in, database, redis, refusal):
+    """S01-27's opt-in admits only the reference pair; every refusal fires before any connection."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    from dotenv import dotenv_values
+
+    root = Path(__file__).resolve().parents[2]
+    reference_redis = dotenv_values(root / "backend/.env")["REDIS_URL"]
+    env = {"PATH": os.environ["PATH"], "TESSERA_ALLOW_REFERENCE": opt_in, "DATABASE_URL": f"postgres://u:p@localhost:1{database}",
+           "REDIS_URL": reference_redis + redis.removeprefix("reference") if redis.startswith("reference") else redis}
+    run = subprocess.run(["node", str(root / "scripts/bullmq-jobs.cjs"), "inspect"], env=env, capture_output=True, text=True, timeout=30)
+    assert run.returncode == 1
+    assert refusal in run.stderr
+
+
 @pytest.mark.parametrize("queue", ["ingestion", "clustering", "graph"])
 def test_leftover_bullmq_schedules_block_startup(r, queue):
     r.zadd(f"bull:{queue}:repeat", {"tick": 1})
