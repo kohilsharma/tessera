@@ -2,9 +2,9 @@
 
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getAdminUsers, USER_ROLES, type UserRole } from "@/api/client";
 import { DateStamp, Entry, EntryRegister, FilterRegister, IndexPage } from "@/components/indexArchetype";
+import { useListQueryParams } from "@/components/listControls";
 import { IndexState } from "@/components/queryState";
 import { PendingState } from "@/components/uiStates";
 
@@ -20,35 +20,25 @@ export default function AdminUsersPage() {
 }
 
 function AdminUserIndex() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  // Pushes the new address, as the reference's setSearchParams did.
-  const setParams = (next: URLSearchParams) => router.push(next.size > 0 ? `${pathname}?${next}` : pathname);
-  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
-  const q = params.get("q") ?? "";
-  const role = params.get("role") as UserRole | "";
-  const active = params.get("active");
+  const list = useListQueryParams();
+  const { page } = list;
+  const q = list.get("q");
+  const role = list.get("role") as UserRole | "";
+  const active = list.get("active");
   const query = useQuery({
     queryKey: ["admin-users", { page, q, role, active }],
-    queryFn: () => getAdminUsers({ page, q: q || undefined, role: role || undefined, active: active === null || active === "" ? undefined : active === "true" }),
+    queryFn: () => getAdminUsers({ page, q: q || undefined, role: role || undefined, active: active === "" ? undefined : active === "true" }),
   });
-  const update = (key: string, value: string) => {
-    const next = new URLSearchParams(params.toString());
-    value ? next.set(key, value) : next.delete(key);
-    next.delete("page");
-    setParams(next);
-  };
   return (
     <IndexPage title="Users">
       <FilterRegister label="Filter users">
-        <label className="filter-field">Search <input type="search" value={q} onChange={(e) => update("q", e.target.value)} /></label>{" "}
-        <label className="filter-field">Role <select value={role} onChange={(e) => update("role", e.target.value)}><option value="">All roles</option>{USER_ROLES.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}</select></label>{" "}
-        <label className="filter-field">Status <select value={active ?? ""} onChange={(e) => update("active", e.target.value)}><option value="">All accounts</option><option value="true">Active</option><option value="false">Deactivated</option></select></label>
+        <label className="filter-field">Search <input type="search" value={q} onChange={(e) => list.updateFilter("q", e.target.value)} /></label>{" "}
+        <label className="filter-field">Role <select value={role} onChange={(e) => list.updateFilter("role", e.target.value)}><option value="">All roles</option>{USER_ROLES.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}</select></label>{" "}
+        <label className="filter-field">Status <select value={active} onChange={(e) => list.updateFilter("active", e.target.value)}><option value="">All accounts</option><option value="true">Active</option><option value="false">Deactivated</option></select></label>
       </FilterRegister>
       <IndexState query={query} pending="Loading users…" refused empty={<p>No users match these filters.</p>} />
       {query.isSuccess && query.data.items.length > 0 && (
-        <EntryRegister envelope={query.data} onGoToPage={(next) => { const nextParams = new URLSearchParams(params.toString()); nextParams.set("page", String(next)); setParams(nextParams); }}>
+        <EntryRegister envelope={query.data} onGoToPage={list.goToPage}>
           {query.data.items.map((user) => <Entry key={user.id} to={`/admin/users/${user.id}`} title={user.email} meta={[{ term: "Role", value: roleLabels[user.role] }, { term: "Status", value: user.active ? "Active" : "Deactivated" }, { term: "Created", value: <DateStamp iso={user.createdAt} /> }]} />)}
         </EntryRegister>
       )}

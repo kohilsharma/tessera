@@ -10,10 +10,10 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { ANALYSIS_TEXT_MODES, getIngestionRunArticles, type IngestionRunSummary } from "@/api/client";
 import { DateStamp, Entry, IndexPage } from "@/components/indexArchetype";
-import { Pagination } from "@/components/listControls";
+import { Pagination, useListQueryParams } from "@/components/listControls";
 import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
 
 const KIND_LABEL = { inserted: "Inserted", enriched: "Enriched" } as const;
@@ -43,27 +43,14 @@ export default function AdminIngestionRunPage() {
 
 function AdminIngestionRun() {
   const { runId } = useParams<{ runId: string }>();
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const kind = params.get("kind") === "enriched" ? "enriched" : "inserted";
-  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const list = useListQueryParams();
+  const kind = list.get("kind") === "enriched" ? "enriched" : "inserted";
+  const { page } = list;
 
   const query = useQuery({
     queryKey: ["admin", "ingestion-run", runId, kind, page],
     queryFn: () => getIngestionRunArticles(runId, kind, page),
   });
-
-  const go = (next: { kind?: string; page?: string }) => {
-    const updated = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(next)) {
-      if (value) updated.set(key, value);
-      else updated.delete(key);
-    }
-    // A kind switch is a new list: it starts from its first page.
-    if (next.kind) updated.delete("page");
-    router.push(updated.size > 0 ? `${pathname}?${updated}` : pathname);
-  };
 
   return (
     <IndexPage
@@ -79,7 +66,7 @@ function AdminIngestionRun() {
           ))}
         </nav>
       }
-      rail={query.isSuccess && query.data.items.length > 0 ? <Pagination envelope={query.data} onGoToPage={(next) => go({ page: String(next) })} /> : undefined}
+      rail={query.isSuccess && query.data.items.length > 0 ? <Pagination envelope={query.data} onGoToPage={list.goToPage} /> : undefined}
     >
       {query.isPending && <PendingState>Loading this run's articles…</PendingState>}
       {query.isError && (

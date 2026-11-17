@@ -16,7 +16,7 @@ import {
   strongestOf,
   useGraphNameSearch,
 } from "@/components/graphRegister";
-import { PAGE_SIZE, Pagination, SearchTermFilter, useClientPage } from "@/components/listControls";
+import { Pagination, SearchTermFilter, useClientPage } from "@/components/listControls";
 import { DateStamp, FilterRegister, IndexPage } from "@/components/indexArchetype";
 import { peakOf } from "@/components/scale";
 import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
@@ -123,8 +123,7 @@ export default function Graph() {
   const { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId } = useGraphNameSearch(
     view?.nodes ?? [],
   );
-  const { page, setPage, totalPages } = useClientPage(shown.length, PAGE_SIZE, nameQuery);
-  const pageOfNames = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const { items: pageOfNames, envelope: namePage, setPage } = useClientPage(shown, nameQuery);
 
   return (
     <IndexPage
@@ -167,12 +166,7 @@ export default function Graph() {
                   ))}
                 </EntryList>
               )}
-              {shown.length > PAGE_SIZE && (
-                <Pagination
-                  envelope={{ page, pageSize: PAGE_SIZE, total: shown.length, totalPages }}
-                  onGoToPage={setPage}
-                />
-              )}
+              {namePage.totalPages > 1 && <Pagination envelope={namePage} onGoToPage={setPage} />}
             </DashboardRegister>
           </>
         ) : undefined

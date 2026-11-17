@@ -1,7 +1,9 @@
+// First, so the next/navigation stub is registered before listControls imports it.
+import { nav, renderWithNavigation } from "@/test/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Pagination } from "./listControls";
+import { Pagination, useClientPage, useListQueryParams } from "./listControls";
 import { SearchablePicker } from "./listControls";
 import { useState } from "react";
 import { listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
@@ -171,5 +173,80 @@ describe("Pagination", () => {
   it("keeps its arithmetic honest on a partial last page", () => {
     render(<Pagination envelope={{ page: 5, pageSize: 20, total: 95, totalPages: 5 }} onGoToPage={() => {}} />);
     expect(screen.getByText("Entries 81–95 of 95 · Page 5 of 5")).toBeInTheDocument();
+  });
+});
+
+describe("useListQueryParams — the address bar as list state", () => {
+  function List({ navigation }: { navigation?: { replace?: boolean; scroll?: false } }) {
+    const list = useListQueryParams();
+    return (
+      <>
+        <p>Page {list.page}</p>
+        <button type="button" onClick={() => list.updateFilter("category", "health", navigation)}>Filter</button>
+        <button type="button" onClick={() => list.updateFilter("category", "", navigation)}>Unfilter</button>
+        <button type="button" onClick={() => list.goToPage(3)}>Page three</button>
+      </>
+    );
+  }
+
+  it("pushes a filter change from the first page, and the bare path once nothing is left", async () => {
+    renderWithNavigation(<List />, { route: "/stories?page=2" });
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await userEvent.click(screen.getByRole("button", { name: "Unfilter" }));
+    expect(nav.navigations).toEqual([
+      ["push", "/stories?category=health"],
+      ["push", "/stories"],
+    ]);
+  });
+
+  it("keeps the scroll, and replaces rather than pushes, only when the write says so", async () => {
+    const { unmount } = renderWithNavigation(<List navigation={{ scroll: false }} />, { route: "/stories/s1" });
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(nav.navigations).toEqual([["push", "/stories/s1?category=health", { scroll: false }]]);
+    unmount();
+
+    renderWithNavigation(<List navigation={{ replace: true, scroll: false }} />, { route: "/graph/entities/e1" });
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(nav.navigations).toEqual([["replace", "/graph/entities/e1?category=health", { scroll: false }]]);
+  });
+
+  it("pages through the address, and reads a page below one as the first", async () => {
+    renderWithNavigation(<List />, { route: "/admin/users?q=ab&page=-3" });
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Page three" }));
+    expect(nav.navigations).toEqual([["push", "/admin/users?q=ab&page=3"]]);
+    expect(screen.getByText("Page 3")).toBeInTheDocument();
+  });
+});
+
+describe("useClientPage — a page over a list already held", () => {
+  function Names({ names, resetKey }: { names: string[]; resetKey: string }) {
+    const { items, envelope, setPage } = useClientPage(names, resetKey);
+    return (
+      <>
+        <ul aria-label="Names">
+          {items.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+        <Pagination envelope={envelope} onGoToPage={setPage} />
+      </>
+    );
+  }
+  const names = (count: number) => Array.from({ length: count }, (_, i) => `Name ${i + 1}`);
+
+  it("draws one page, clamps a list that shrank under it, and starts over on a new key", async () => {
+    const { rerender } = render(<Names names={names(45)} resetKey="" />);
+    expect(screen.getByText("Entries 1–20 of 45 · Page 1 of 3")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("list", { name: "Names" }).children).toHaveLength(5);
+
+    rerender(<Names names={names(30)} resetKey="" />);
+    expect(screen.getByText("Entries 21–30 of 30 · Page 2 of 2")).toBeInTheDocument();
+
+    rerender(<Names names={names(30)} resetKey="typed" />);
+    expect(await screen.findByText("Entries 1–20 of 30 · Page 1 of 2")).toBeInTheDocument();
   });
 });
