@@ -53,6 +53,15 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Ticket ids (S01-23) go in comments and tests, never in copy a reader sees.
+      # shortcut: a comment is judged by a line's first characters, so a trailing `// S01-23` or an unstarred
+      # `/* */` line fails; move to a TS/JSX-aware scan if real comments get flagged often.
+      - name: No ticket ids in product copy
+        run: |
+          hits=$(git grep -n -E '\bS0[0-9]-[0-9]{2}\b' -- src ':!*.test.*') || [ $? -eq 1 ]  # 1 = no match; >1 = grep broke
+          if printf '%s\n' "$hits" | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*|\{/\*)' | grep .; then
+            echo "Ticket ids above sit outside a comment: reword the copy."; exit 1
+          fi
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
