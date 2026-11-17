@@ -2,7 +2,7 @@
 # other locally-running services on 5432/6379.
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.6-pg16  # pinned: same version as the test image and baseline.sql
     restart: unless-stopped
     environment:
       POSTGRES_USER: tessera
