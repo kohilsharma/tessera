@@ -1,6 +1,11 @@
 """S01-23: one scheduling owner, tested at the Beat/worker/queue seams with real Redis."""
 
+import base64
+import json
+import logging
+import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from redis import Redis
@@ -8,9 +13,23 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import text
 
 from tessera.celery_app import make_celery_app
-from tessera.jobs import BEAT_KEY, BeatScheduler, publish_delivery, refuse_bullmq_schedules, run_delivery
+from tessera.jobs import (
+    BEAT_KEY, CLUSTERING, GRAPH, INGESTION, RUNNING_TTL_SECONDS, BeatScheduler, JobQueue, enqueue_one_run, publish_delivery,
+    refuse_bullmq_schedules, run_delivery, run_holding_lock,
+)
 from tests.test_auth import h  # noqa: F401
 from tests.test_ingestion_queue import FEED, add_connector
+
+FAMILIES = ["ingestion", "clustering", "graph"]
+PIPELINE = {"ingestion": INGESTION, "clustering": CLUSTERING, "graph": GRAPH}
+
+
+def a_run(family):
+    """A payload for one run, and the task name and lock key it must use: written out, since operators and clients read them."""
+    if family == "ingestion":
+        payload = {"connectorId": str(uuid.uuid4())}
+        return payload, "ingestion.run_connector.v1", f"tessera:ingestion:run:{payload['connectorId']}"
+    return None, f"{family}.run.v1", {"clustering": "tessera:clustering:run:clustering-run", "graph": "tessera:graph:run:graph-run"}[family]
 
 
 def test_worker_startup_refuses_leftover_bullmq_repeatables(redis_url, r):
@@ -28,7 +47,6 @@ def r(redis_url):
 
 
 def test_one_beat_publishes_the_reference_intervals_over_two_controlled_hours(redis_url, r, monkeypatch):
-    import json
     app = make_celery_app(redis_url)
     now = datetime(2026, 11, 13, 9, 59, 59, tzinfo=UTC)
     monkeypatch.setattr(app, "now", lambda: now)
@@ -50,23 +68,18 @@ def test_one_beat_publishes_the_reference_intervals_over_two_controlled_hours(re
 
 
 def test_two_controlled_hours_execute_one_domain_run_per_interval(h, redis_url, r, monkeypatch):
-    import base64
-    import json
-    from tessera.ingestion.queue import IngestionQueue
     from tessera.ingestion.tasks import WorkerContext as IngestionContext, register_tasks as ingestion_tasks
     from tessera.ingestion.run_connector import RunConnectorDeps
-    from tessera.clustering.queue import ClusteringQueue
     from tessera.clustering.tasks import WorkerContext as ClusteringContext, register_tasks as clustering_tasks
-    from tessera.graph.queue import GraphQueue
     from tessera.graph.tasks import WorkerContext as GraphContext, register_tasks as graph_tasks
     from tessera.settings import Settings
 
     add_connector(h)
     apps = {family: make_celery_app(redis_url) for family in ("ingestion", "clustering", "graph")}
     config = Settings(database_url="postgresql://unused", redis_url=redis_url, embedding_provider="mock", synthesis_provider="mock", _env_file=None)
-    ingestion_tasks(apps["ingestion"], IngestionContext(h._engine, IngestionQueue(apps["ingestion"], r, h._engine), RunConnectorDeps(fetch_text=lambda _url: FEED.read_text())))
-    clustering_tasks(apps["clustering"], ClusteringContext(h._engine, ClusteringQueue(apps["clustering"], r, h._engine), config))
-    graph_tasks(apps["graph"], GraphContext(h._engine, GraphQueue(apps["graph"], r, h._engine), config))
+    ingestion_tasks(apps["ingestion"], IngestionContext(h._engine, JobQueue(INGESTION, apps["ingestion"], r, h._engine), RunConnectorDeps(fetch_text=lambda _url: FEED.read_text())))
+    clustering_tasks(apps["clustering"], ClusteringContext(h._engine, JobQueue(CLUSTERING, apps["clustering"], r, h._engine), config))
+    graph_tasks(apps["graph"], GraphContext(h._engine, JobQueue(GRAPH, apps["graph"], r, h._engine), config))
     beat = make_celery_app(redis_url)
     now = datetime(2026, 11, 13, 9, 59, 59, tzinfo=UTC)
     monkeypatch.setattr(beat, "now", lambda: now)
@@ -99,19 +112,18 @@ def test_a_second_beat_refuses_and_shutdown_releases_ownership(redis_url, r):
 
 def test_late_duplicate_of_a_scheduled_tick_cannot_fan_out_twice(h, redis_url, r):
     from tessera.ingestion.tasks import WorkerContext, register_tasks
-    from tessera.ingestion.queue import IngestionQueue, TICK_TASK
     from tessera.ingestion.run_connector import RunConnectorDeps
 
     connector = add_connector(h)
     app = make_celery_app(redis_url)
-    register_tasks(app, WorkerContext(h._engine, IngestionQueue(app, r, h._engine), RunConnectorDeps()))
+    register_tasks(app, WorkerContext(h._engine, JobQueue(INGESTION, app, r, h._engine), RunConnectorDeps()))
     task_id = "ingestion.tick.v1:2026-11-13T10:00:00+00:00"
-    app.tasks[TICK_TASK].apply(task_id=task_id, throw=True)
+    app.tasks["ingestion.tick.v1"].apply(task_id=task_id, throw=True)
     assert r.llen("ingestion") == 1
     # The connector finished before a duplicate tick arrived; a replay must not enqueue a new invocation.
     h.sql("UPDATE job_deliveries SET status = 'completed' WHERE status = 'queued'")
     r.delete(f"tessera:ingestion:run:{connector}")
-    app.tasks[TICK_TASK].apply(task_id=task_id, throw=True)
+    app.tasks["ingestion.tick.v1"].apply(task_id=task_id, throw=True)
     assert r.llen("ingestion") == 1
 
 
@@ -133,39 +145,31 @@ def test_beat_renews_its_lease_and_stops_if_it_expires(redis_url, r):
 def test_duplicate_delivery_through_a_real_worker_creates_one_run_and_survives_redis_key_loss(h, redis_url, r, family):
     import threading
     from celery.contrib.testing.worker import start_worker
-    from tessera.ingestion.queue import IngestionQueue, RUN_CONNECTOR_TASK, lock_key
     from tessera.ingestion.run_connector import RunConnectorDeps
     from tessera.ingestion.tasks import WorkerContext as IngestionContext, register_tasks as ingestion_tasks
-    from tessera.clustering.queue import ClusteringQueue, RUN_TASK as CLUSTERING_TASK, LOCK_KEY as CLUSTERING_KEY
     from tessera.clustering.tasks import WorkerContext as ClusteringContext, register_tasks as clustering_tasks
-    from tessera.graph.queue import GraphQueue, RUN_TASK as GRAPH_TASK, LOCK_KEY as GRAPH_KEY
     from tessera.graph.tasks import WorkerContext as GraphContext, register_tasks as graph_tasks
     from tessera.settings import Settings
 
     app = make_celery_app(redis_url)
     settings = Settings(database_url="postgresql://unused", redis_url=redis_url, embedding_provider="mock", synthesis_provider="mock", _env_file=None)
+    queue = JobQueue(PIPELINE[family], app, r, h._engine)
+    payload, task, key = a_run(family)
     if family == "ingestion":
         connector = add_connector(h)
-        queue = IngestionQueue(app, r, h._engine)
+        payload, key, table = {"connectorId": connector}, f"tessera:ingestion:run:{connector}", "ingestion_runs"
         ingestion_tasks(app, IngestionContext(h._engine, queue, RunConnectorDeps(fetch_text=lambda _url: FEED.read_text())))
-        queue.enqueue_connector_run(connector)
-        task, args, key, table = RUN_CONNECTOR_TASK, [{"connectorId": connector}], lock_key(connector), "ingestion_runs"
     elif family == "clustering":
-        queue = ClusteringQueue(app, r, h._engine)
         clustering_tasks(app, ClusteringContext(h._engine, queue, settings))
-        queue.enqueue_run()
-        task, args, key, table = CLUSTERING_TASK, [], CLUSTERING_KEY, "clustering_runs"
+        table = "clustering_runs"
     else:
-        queue = GraphQueue(app, r, h._engine)
         graph_tasks(app, GraphContext(h._engine, queue, settings))
-        queue.enqueue_run()
-        task, args, key, table = GRAPH_TASK, [], GRAPH_KEY, "entity_resolution_runs"
+        table = "entity_resolution_runs"
+    args = [] if payload is None else [payload]
+    queue.enqueue_run(payload)
     task_id = r.get(key).decode()
     r.delete(key)
-    if family == "ingestion":
-        assert queue.enqueue_connector_run(connector) is False
-    else:
-        assert queue.enqueue_run() is False
+    assert queue.enqueue_run(payload) is False
     app.send_task(task, args=args, queue=family, task_id=task_id)
     done = threading.Event()
     with start_worker(app, queues=[family], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):
@@ -196,6 +200,25 @@ def test_unresolved_crash_receipt_blocks_a_new_delivery_and_concurrent_work(h, r
         owner.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": "other"})
         assert started.wait(5)
         thread.join(5)
+
+
+def test_the_heartbeat_renews_the_running_key_while_work_runs(h, r, monkeypatch, caplog):
+    import threading
+    import time
+
+    import tessera.jobs as jobs
+
+    class FastEvent(threading.Event):
+        def wait(self, timeout=None):  # the ten-second heartbeat, in milliseconds
+            return super().wait(0.02)
+
+    monkeypatch.setattr(jobs, "Event", FastEvent)
+    key = "tessera:clustering:run:clustering-run"
+    r.set(key, "owner", ex=5)
+    with caplog.at_level(logging.ERROR, logger="tessera.jobs"):
+        run_delivery(h._engine, r, key, "owner", lambda: time.sleep(0.2))
+    assert r.ttl(key) > 5
+    assert "worker lease renewal failed" not in caplog.text
 
 
 @pytest.mark.parametrize("provider", ["openai", "gemini"])
@@ -266,24 +289,15 @@ def test_killing_and_restarting_a_real_worker_never_repeats_partial_work(h, redi
     import sys
     import threading
     from pathlib import Path
-    from tessera.ingestion.queue import IngestionQueue, RUN_CONNECTOR_TASK, lock_key
-    from tessera.clustering.queue import ClusteringQueue, RUN_TASK as CLUSTERING_TASK, LOCK_KEY as CLUSTERING_KEY
-    from tessera.graph.queue import GraphQueue, RUN_TASK as GRAPH_TASK, LOCK_KEY as GRAPH_KEY
-
     app = make_celery_app(redis_url)
     connector = add_connector(h)
+    payload, task, key = a_run(family)
     if family == "ingestion":
-        queue = IngestionQueue(app, r, h._engine)
-        queue.enqueue_connector_run(connector)
-        task, args, key, table, blocked = RUN_CONNECTOR_TASK, [{"connectorId": connector}], lock_key(connector), "ingestion_runs", "articles"
-    elif family == "clustering":
-        queue = ClusteringQueue(app, r, h._engine)
-        queue.enqueue_run()
-        task, args, key, table, blocked = CLUSTERING_TASK, [], CLUSTERING_KEY, "clustering_runs", "articles"
-    else:
-        queue = GraphQueue(app, r, h._engine)
-        queue.enqueue_run()
-        task, args, key, table, blocked = GRAPH_TASK, [], GRAPH_KEY, "entity_resolution_runs", "gkg_annotations"
+        payload, key = {"connectorId": connector}, f"tessera:ingestion:run:{connector}"
+    table, blocked = {"ingestion": ("ingestion_runs", "articles"), "clustering": ("clustering_runs", "articles"),
+                      "graph": ("entity_resolution_runs", "gkg_annotations")}[family]
+    args = [] if payload is None else [payload]
+    JobQueue(PIPELINE[family], app, r, h._engine).enqueue_run(payload)
     task_id = r.get(key).decode()
     command = [sys.executable, str(Path(__file__).parent / "fixtures/jobs_worker.py"),
                h._engine.url.render_as_string(hide_password=False), redis_url, family]
@@ -328,8 +342,6 @@ def test_real_redis_restart_invalidates_beat_and_preserves_queued_dedupe(h):
     import socket
     from testcontainers.core.container import DockerContainer
     from testcontainers.core.wait_strategies import LogMessageWaitStrategy
-    from tessera.clustering.queue import ClusteringQueue
-
     with socket.socket() as port:
         port.bind(("127.0.0.1", 0))
         host_port = port.getsockname()[1]
@@ -338,7 +350,7 @@ def test_real_redis_restart_invalidates_beat_and_preserves_queued_dedupe(h):
         client = Redis.from_url(url)
         app = make_celery_app(url)
         scheduler = BeatScheduler(app=app)
-        queue = ClusteringQueue(app, client, h._engine)
+        queue = JobQueue(CLUSTERING, app, client, h._engine)
         assert queue.enqueue_run()
         container.get_wrapped_container().restart(timeout=1)
         done = threading.Event()
@@ -363,3 +375,70 @@ def test_leftover_bullmq_schedules_block_startup(r, queue):
     r.zadd(f"bull:{queue}:repeat", {"tick": 1})
     with pytest.raises(RuntimeError, match="BullMQ"):
         refuse_bullmq_schedules(r)
+
+
+# --- the dedupe every pipeline shares (BullMQ's `jobId` rule as one Redis key per run subject) ---------------------------------
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_second_press_while_the_first_is_queued_adds_no_job(h, redis_url, r, family):
+    payload, task, key = a_run(family)
+    queue = JobQueue(PIPELINE[family], make_celery_app(redis_url), r, h._engine)
+    assert queue.enqueue_run(payload) is True
+    assert queue.enqueue_run(payload) is False
+    [message] = [json.loads(m) for m in r.lrange(family, 0, -1)]
+    assert message["headers"]["task"] == task
+    assert json.loads(base64.b64decode(message["body"]))[0] == ([] if payload is None else [payload])
+    assert r.get(key).decode() == message["headers"]["id"]
+    assert r.ttl(key) > 24 * 3600  # a queued job holds its id for as long as it waits, like BullMQ's job id
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_worker_taking_the_job_shortens_the_expiry_and_only_the_owner_can_free_it(h, redis_url, r, family, caplog):
+    caplog.set_level(logging.INFO, logger="tessera")
+    payload, task, key = a_run(family)
+    queue = JobQueue(PIPELINE[family], make_celery_app(redis_url), r, h._engine)
+    queue.enqueue_run(payload)
+    task_id = r.get(key).decode()
+    ttls = []
+    run_holding_lock(PIPELINE[family], r, key, "an-older-job", lambda: ttls.append(r.ttl(key)))  # a late finish of an earlier job
+    assert ttls[0] > 24 * 3600 and r.ttl(key) > 24 * 3600
+
+    def fail():
+        ttls.append(r.ttl(key))
+        raise RuntimeError("engine gone")
+
+    with pytest.raises(RuntimeError, match="engine gone"):
+        run_holding_lock(PIPELINE[family], r, key, task_id, fail)
+    assert 0 < ttls[1] <= RUNNING_TTL_SECONDS == 3600  # a killed worker cannot hold the id for the queued week
+    assert r.exists(key) == 0  # a job that raises still frees its own id
+    h.sql("UPDATE job_deliveries SET status = 'completed'")  # what the worker's run_delivery does when the job ends
+    assert queue.enqueue_run(payload) is True and r.llen(family) == 2
+    events = [(e.name, e.getMessage(), e.jobId, e.jobName, getattr(e, "error", None)) for e in caplog.records if e.getMessage().startswith("job.")]
+    assert all(e.durationMs >= 0 for e in caplog.records if e.getMessage().startswith("job."))
+    assert events == ([] if family == "ingestion" else [  # ingestion logs neither event
+        (f"tessera.{family}", "job.completed", "an-older-job", task, None), (f"tessera.{family}", "job.failed", task_id, task, "engine gone")])
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_publish_that_fails_leaves_an_unknown_receipt_that_blocks_a_second_press(h, r, family):
+    payload, _, _ = a_run(family)
+    broken = JobQueue(PIPELINE[family], make_celery_app("redis://127.0.0.1:1/0"), r, h._engine)  # nothing listens on port 1
+    with pytest.raises(Exception):  # noqa: B017  (kombu wraps the refused connection)
+        broken.enqueue_run(payload)
+    assert h.sql("SELECT status FROM job_deliveries") == [("unknown",)]  # the broker may have taken it: an operator reconciles
+    assert broken.enqueue_run(payload) is False
+
+
+@pytest.mark.parametrize("family,table", [("clustering", "clustering_runs"), ("graph", "entity_resolution_runs")])
+def test_the_tick_enqueues_through_the_same_lock_so_a_press_on_the_hour_is_not_a_second_run(h, redis_url, r, family, table):
+    _, _, key = a_run(family)
+    queue = JobQueue(PIPELINE[family], make_celery_app(redis_url), r, h._engine)
+    context = SimpleNamespace(queue=queue)
+    assert queue.enqueue_run() is True
+    assert enqueue_one_run(context) is False
+    assert r.llen(family) == 1
+    assert h.sql(f"SELECT count(*) FROM {table}")[0][0] == 0  # the tick only enqueues
+    r.delete(key)
+    h.sql("UPDATE job_deliveries SET status = 'completed'")  # what the worker's run_delivery does when the job ends
+    assert enqueue_one_run(context) is True and r.llen(family) == 2
+    assert enqueue_one_run(context) is False  # and a second tick on the hour is not a second run either

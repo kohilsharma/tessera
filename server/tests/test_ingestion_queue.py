@@ -1,6 +1,7 @@
 """The ingestion queue, the trigger route and the Celery worker (S01-19, #138), against real Redis and Postgres.
 
-Ports of the queue groups of `backend/tests/ingestion.test.ts`, with BullMQ's `jobId: connectorId` rule becoming a Redis key.
+Ports of the queue groups of `backend/tests/ingestion.test.ts`, with BullMQ's `jobId: connectorId` rule becoming a Redis key. The
+dedupe cases every pipeline shares (a second press, the expiry, owner-only release, a failed publish) are in `test_jobs.py`.
 The enqueue is the real path (`send_task` onto a Redis broker), never Celery's eager mode, so a second press that adds a second
 message would show up as a second entry in the `ingestion` list. The worker test runs a real Celery worker in this process."""
 
@@ -13,9 +14,9 @@ import redis
 from celery.contrib.testing.worker import start_worker
 
 from tessera.celery_app import INGESTION_QUEUE, make_celery_app
-from tessera.ingestion.queue import IngestionQueue, lock_key
 from tessera.ingestion.run_connector import RunConnectorDeps
-from tessera.ingestion.tasks import WorkerContext, handle_run_connector, register_tasks
+from tessera.ingestion.tasks import WorkerContext, register_tasks
+from tessera.jobs import INGESTION, JobQueue
 from tests.test_auth import h  # noqa: F401  (the app, database and in-memory Clerk fixture)
 from tests.test_readers import API
 
@@ -31,11 +32,25 @@ def r(redis_url):
 
 @pytest.fixture
 def queue(h, redis_url, r):  # noqa: F811
-    return IngestionQueue(make_celery_app(redis_url), r, h._engine)
+    return JobQueue(INGESTION, make_celery_app(redis_url), r, h._engine)
 
 
 def queued(r) -> int:
     return r.llen(INGESTION_QUEUE)
+
+
+def lock_key(connector) -> str:
+    return f"tessera:ingestion:run:{connector}"
+
+
+def enqueue(queue, connector) -> bool:
+    return queue.enqueue_run({"connectorId": str(connector)})
+
+
+def run_task(h, queue, deps=None):  # noqa: F811
+    """The registered run task, as a worker executes it: receipt claim, lock held, then the job."""
+    register_tasks(queue.celery, WorkerContext(engine=h._engine, queue=queue, deps=deps or RunConnectorDeps()))
+    return queue.celery.tasks["ingestion.run_connector.v1"]
 
 
 def add_connector(h, name="Dedupe feed", enabled=True) -> str:  # noqa: F811
@@ -52,55 +67,9 @@ def post_run(h, connector_id, sub="user_a"):  # noqa: F811
 
 # --- the dedupe: one run per connector at a time ------------------------------------------------
 
-def test_a_second_trigger_while_the_first_is_queued_adds_no_job(queue, r):
-    connector = uuid.uuid4()
-    assert queue.enqueue_connector_run(connector) is True
-    assert queue.enqueue_connector_run(connector) is False
-    assert queued(r) == 1
-    assert r.ttl(lock_key(connector)) > 24 * 3600  # a queued job holds its id for as long as it waits, like BullMQ's job id
-
-
-def test_a_worker_taking_the_job_shortens_the_expiry_so_a_killed_worker_cannot_hold_it_forever(queue, r):
-    connector = uuid.uuid4()
-    queue.enqueue_connector_run(connector)
-    task_id = r.get(lock_key(connector)).decode()
-    queue.mark_running(connector, "someone-else")
-    assert r.ttl(lock_key(connector)) > 24 * 3600
-    queue.mark_running(connector, task_id)
-    assert 0 < r.ttl(lock_key(connector)) <= 3600
-
-
-def test_a_job_can_only_free_its_own_id(queue, r):
-    connector = uuid.uuid4()
-    queue.enqueue_connector_run(connector)
-    queue.release(connector, "an-older-job")  # a late finish of an earlier job
-    assert r.exists(lock_key(connector)) == 1
-    assert queue.enqueue_connector_run(connector) is False
-    queue.release(connector, r.get(lock_key(connector)).decode())
-    assert r.exists(lock_key(connector)) == 0
-
-
 def test_different_connectors_queue_independently(queue, r):
-    assert queue.enqueue_connector_run(uuid.uuid4()) and queue.enqueue_connector_run(uuid.uuid4())
+    assert enqueue(queue, uuid.uuid4()) and enqueue(queue, uuid.uuid4())
     assert queued(r) == 2
-
-
-def test_the_connector_can_be_triggered_again_once_its_job_ends(h, queue, r):  # noqa: F811
-    connector = uuid.uuid4()
-    queue.enqueue_connector_run(connector)
-    queue.release(connector)
-    h.sql("UPDATE job_deliveries SET status = 'completed'")  # what the worker's run_delivery does when the job ends
-    assert queue.enqueue_connector_run(connector) is True
-    assert queued(r) == 2
-
-
-def test_a_publish_that_fails_leaves_an_unknown_receipt_that_blocks_a_second_press(h, r):  # noqa: F811
-    broken = IngestionQueue(make_celery_app("redis://127.0.0.1:1/0"), r, h._engine)  # nothing listens on port 1
-    connector = uuid.uuid4()
-    with pytest.raises(Exception):  # noqa: B017  (kombu wraps the refused connection)
-        broken.enqueue_connector_run(connector)
-    assert h.sql("SELECT status FROM job_deliveries") == [("unknown",)]  # the broker may have taken it: an operator reconciles
-    assert broken.enqueue_connector_run(connector) is False
 
 
 # --- the trigger route --------------------------------------------------------------------------
@@ -163,7 +132,7 @@ def test_a_real_worker_runs_the_job_records_the_run_and_frees_the_connector(h, r
     connector = add_connector(h)
     celery = make_celery_app(redis_url)
     context = WorkerContext(
-        engine=h._engine, queue=IngestionQueue(celery, r, h._engine),
+        engine=h._engine, queue=JobQueue(INGESTION, celery, r, h._engine),
         deps=RunConnectorDeps(fetch_text=lambda _url: FEED.read_text(encoding="utf-8"), fetch_page=lambda _u: pytest.fail("no page fetch")),
     )
     register_tasks(celery, context)
@@ -195,8 +164,7 @@ def test_a_trigger_while_the_job_is_running_adds_no_second_job(h, queue, r, monk
         seen["ttl"] = r.ttl(lock_key(connector))
 
     monkeypatch.setattr("tessera.ingestion.tasks.run_connector", run_while_pressed)
-    context = WorkerContext(engine=h._engine, queue=queue, deps=RunConnectorDeps())
-    handle_run_connector(context, {"connectorId": connector}, task_id)
+    run_task(h, queue).apply(args=[{"connectorId": connector}], task_id=task_id, throw=True)
     assert seen["second"].status_code == 202 and seen["queued"] == 0  # accepted, and no second message
     assert 0 < seen["ttl"] <= 3600
     assert r.exists(lock_key(connector)) == 0  # the job's end frees it
@@ -204,14 +172,15 @@ def test_a_trigger_while_the_job_is_running_adds_no_second_job(h, queue, r, monk
 
 def test_a_job_for_a_deleted_connector_is_a_quiet_no_op_that_frees_its_id(h, queue, r):  # noqa: F811
     connector = uuid.uuid4()
-    queue.enqueue_connector_run(connector)
-    context = WorkerContext(engine=h._engine, queue=queue, deps=RunConnectorDeps())
-    handle_run_connector(context, {"connectorId": str(connector)})
+    enqueue(queue, connector)
+    run_task(h, queue).apply(args=[{"connectorId": str(connector)}], task_id=r.get(lock_key(connector)).decode(), throw=True)
     assert h.sql("SELECT count(*) FROM ingestion_runs")[0][0] == 0
     assert r.exists(lock_key(connector)) == 0
+    assert h.sql("SELECT status FROM job_deliveries") == [("completed",)]
 
 
 @pytest.mark.parametrize("payload", [{}, {"connectorId": ""}, None, {"connectorId": "not-a-uuid"}])
 def test_a_malformed_job_fails_loudly(h, queue, payload):  # noqa: F811
-    with pytest.raises(ValueError):
-        handle_run_connector(WorkerContext(engine=h._engine, queue=queue, deps=RunConnectorDeps()), payload)
+    with pytest.raises(ValueError, match="malformed connectorId"):
+        run_task(h, queue).apply(args=[payload], throw=True)
+    assert h.sql("SELECT count(*) FROM job_deliveries")[0][0] == 0  # refused before any receipt

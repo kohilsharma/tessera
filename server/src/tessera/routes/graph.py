@@ -68,7 +68,7 @@ def edge_evidence(
 # The trigger enqueues and the worker executes, exactly as ingestion's and clustering's do: the schedule feeds the same queue, so there
 # is one execution path. History is read back from Postgres (`entityResolutionRuns` in `GET /dashboard/admin`), never the queue. A
 # collection POST with no id: a pass is one rebuild over every staged annotation. Pressing it twice while a pass is queued or in
-# flight is a no-op (graph/queue.py), so a second press is accepted and adds no second pass.
+# flight is a no-op (`tessera.jobs`), so a second press is accepted and adds no second pass.
 @router.post("/graph/resolution-runs")
 def run_resolution_now(request: Request, _admin: User = Depends(admin_only)) -> JSONResponse:
     request.app.state.graph_queue.enqueue_run()

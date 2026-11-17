@@ -45,7 +45,7 @@ def is_text(value: Any) -> bool:
 
 
 # A collection POST with no id, unlike ingestion's per-connector trigger: clustering is one pass over the whole corpus. Pressing it
-# twice while a run is queued or in flight is a no-op (clustering/queue.py), so a second press is accepted and adds no second run.
+# twice while a run is queued or in flight is a no-op (`tessera.jobs`), so a second press is accepted and adds no second run.
 @router.post("/clustering/runs")
 def run_clustering_now(request: Request, _admin: User = Depends(admin_only)) -> JSONResponse:
     request.app.state.clustering_queue.enqueue_run()

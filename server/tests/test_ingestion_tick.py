@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from tessera.ingestion import queue as queue_module
+from tessera.celery_app import INGESTION_QUEUE
 from tessera.ingestion import tasks
-from tessera.ingestion.queue import INGESTION_QUEUE, TICK_TASK, IngestionQueue
 from tessera.ingestion.retention import GDELT_RETENTION_DAYS, prune_expired_gdelt_articles
 from tessera.ingestion.tasks import WorkerContext, handle_tick
 from tessera.ingestion.run_connector import RunConnectorDeps
+from tessera.jobs import INGESTION, JobQueue
 from tests.test_ingestion_run import World, world  # noqa: F401
 
 
@@ -22,8 +22,8 @@ class FakeQueue:
     def __init__(self):
         self.enqueued: list[uuid.UUID] = []
 
-    def enqueue_connector_run(self, connector_id):
-        self.enqueued.append(connector_id)
+    def enqueue_run(self, payload):
+        self.enqueued.append(uuid.UUID(payload["connectorId"]))  # a string, so the payload stays JSON
         return True
 
 
@@ -210,12 +210,12 @@ class FakeCelery:
 
 def test_enqueue_tick_publishes_one_task_on_the_ingestion_queue_without_a_lock():
     celery = FakeCelery()
-    q = IngestionQueue(celery, SimpleNamespace(), SimpleNamespace())  # no Redis: a tick takes no dedupe key
+    q = JobQueue(INGESTION, celery, SimpleNamespace(), SimpleNamespace())  # no Redis: a tick takes no dedupe key
 
     first, second = q.enqueue_tick(), q.enqueue_tick()
 
-    assert [(s[0], s[1], s[2]) for s in celery.sent] == [(TICK_TASK, [], INGESTION_QUEUE)] * 2
-    assert first != second and TICK_TASK == "ingestion.tick.v1"
+    assert [(s[0], s[1], s[2]) for s in celery.sent] == [(INGESTION.tick_task, [], INGESTION_QUEUE)] * 2
+    assert first != second and INGESTION.tick_task == "ingestion.tick.v1"
 
 
 # --- a real worker, over real Redis --------------------------------------------------------------------------------------------
@@ -235,9 +235,9 @@ def test_a_real_worker_executes_a_published_tick_runs_the_fanned_out_jobs_and_pr
     aged = rows.stored(gkg, EXPIRED())
     celery = make_celery_app(redis_url)
     tasks.register_tasks(celery, WorkerContext(
-        engine=world.engine, queue=IngestionQueue(celery, client, world.engine), deps=gkg_deps("20260830190000", {"20260830190000": "ok"}),
+        engine=world.engine, queue=JobQueue(INGESTION, celery, client, world.engine), deps=gkg_deps("20260830190000", {"20260830190000": "ok"}),
     ))
-    IngestionQueue(celery, client, world.engine).enqueue_tick()
+    JobQueue(INGESTION, celery, client, world.engine).enqueue_tick()
     with start_worker(celery, queues=[INGESTION_QUEUE], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):
         for _ in range(150):
             if world.sql("SELECT count(*) FROM ingestion_runs WHERE status = 'succeeded'")[0][0]:
@@ -245,5 +245,5 @@ def test_a_real_worker_executes_a_published_tick_runs_the_fanned_out_jobs_and_pr
             time.sleep(0.2)
     assert [tuple(r) for r in world.sql('SELECT status, inserted FROM ingestion_runs')] == [("succeeded", 4)]  # the fanned-out run job ran
     assert aged not in rows.held() and len(rows.held()) == 4  # the aged row went, the four the run inserted stayed
-    assert client.exists(queue_module.lock_key(gkg.id)) == 0  # and the connector's id was freed
+    assert client.exists(f"tessera:ingestion:run:{gkg.id}") == 0  # and the connector's id was freed
     client.flushdb()
