@@ -2,7 +2,7 @@
 
 The backend (ADR-0041): FastAPI, SQLAlchemy, Alembic, Celery. It replaced the Express/TypeORM/BullMQ reference
 that stage 01 migrated from; that reference was removed in S01-28 (#147), and its last commit is `43ce581`. Comments here
-and in the source that cite `backend/src/...` name files at that commit (`git show 43ce581:backend/src/...`).
+and in the source that cite `backend/src/...`, `backend/.env.example`, `tests/ts/...` or `parity/...` (the Express/FastAPI harness) name files at that commit (`git show 43ce581:<path>`).
 
 Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and `uv.lock`.
 

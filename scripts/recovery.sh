@@ -122,9 +122,9 @@ case "$command" in
     stage=$(mktemp -d "$RECOVERY_ROOT/backup.XXXXXX")
     echo "Recovery staging: $stage (retained on failure)"
     mkdir -p "$stage/files/working" "$stage/files/access"
-    records=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch backend/.env server/.env web/.env.local)
+    records=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local)
     for record in "${records[@]}"; do copy_record "$REPO/$record" "$stage/files/working/$record"; done
-    for record in .env .env.local frontend/.env frontend/.env.local; do
+    for record in .env .env.local backend/.env frontend/.env frontend/.env.local; do
       if [[ -e "$REPO/$record" ]]; then copy_record "$REPO/$record" "$stage/files/working/$record"; else echo "Absent optional env file: $record"; fi
     done
     copy_record "$CONFIG" "$stage/files/access/config.sh"

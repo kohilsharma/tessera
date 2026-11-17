@@ -79,7 +79,7 @@ def test_indicators_match_the_reference_on_hand_made_series(name):
 
 
 @pytest.mark.parametrize("row", TS["periods"], ids=lambda r: str(r["period"]))
-def test_a_period_must_be_a_positive_whole_number(row):  # not `case`: parity/conftest.py sorts on that name
+def test_a_period_must_be_a_positive_whole_number(row):
     wilder = TS["closeResults"]["wilder33"]["closes"]
     assert (simple_moving_average([1, 2, 3, 4, 5, 6], row["period"]), relative_strength_index(wilder, row["period"])) == (row["sma"], row["rsi"])
 
