@@ -1,7 +1,7 @@
-"""The public shapes of a Story and an Article: ports of `storyView.ts`, `articleView.ts` and `mayServeText`.
+"""The public shapes of a Story and an Article: ports of `storyView.ts` and `articleView.ts`.
 
 The article projection leaves out `analysisText` on purpose: only the Article detail serves body text, and
-only through the Publisher's Terms Class (`may_serve_text`).
+only through the Publisher's Terms Class (`lib/text_modes.may_serve_text`).
 """
 
 from typing import Any
@@ -35,7 +35,3 @@ def to_public_article(article: Article, publisher: Publisher) -> dict[str, Any]:
         "publisher": {"id": publisher.id, "name": publisher.name, "domain": publisher.domain},
     }
 
-
-def may_serve_text(terms_class: str, mode: str) -> bool:
-    """CONTEXT.md "Terms Class": `licensed` clears every rung, `syndicated_excerpt` the feed excerpt alone, the rest nothing."""
-    return terms_class == "licensed" or (terms_class == "syndicated_excerpt" and mode == "feed_excerpt")

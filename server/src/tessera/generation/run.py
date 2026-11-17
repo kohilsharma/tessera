@@ -39,11 +39,12 @@ from tessera.generation.evidence import (
     select_evidence,
     truncate_ms,
 )
-from tessera.generation.prompt import analysis_request, carries_full_permitted_text, repair_request
+from tessera.generation.prompt import analysis_request, repair_request
 from tessera.generation.template import CurrentTemplate, load_current_template
 from tessera.generation.validate import ParsedClaim, validate_analysis
 from tessera.generation.view import load_generation_view
 from tessera.lib.encoding import without_lone_surrogates
+from tessera.lib.text_modes import carries_full_permitted_text
 from tessera.synthesis.base import SynthesisProvider
 
 CONTENT_CHANGED_MESSAGE = "An Article's text changed, or it left this Story, after its evidence was frozen"

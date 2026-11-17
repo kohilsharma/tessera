@@ -34,24 +34,17 @@ from tessera.ingestion.readability import ensure_installed, extract_article_text
 from tessera.ingestion.rss import parse_rss_feed
 from tessera.lib.cache import Cache
 from tessera.lib.encoding import iso_ms, utf16_len, without_lone_surrogates
-from tessera.lib.public_views import may_serve_text
 from tessera.lib.publisher_leaning import leaning_for
 from tessera.lib.story_membership import PENDING_ASSIGNMENT
+from tessera.lib.text_modes import EXTRACTABLE_TERMS_CLASSES, is_stronger_text_mode, may_serve_text
 
 log = logging.getLogger("tessera.ingestion")
 
-TEXT_MODE_RANK = {"metadata_only": 0, "feed_excerpt": 1, "api_content": 2, "licensed_full_text": 3}  # manual_fixture is outside the ladder
-TERMS_CLASSES = ("open_metadata", "syndicated_excerpt", "internal_only", "licensed")
 # Pages fetched per extraction run. The tick is every 15 minutes, so this is a ceiling of ~1900 pages a day.
 MAX_EXTRACTION_ATTEMPTS = 20
 # Enough reasons to diagnose a broken feed, not enough to turn errorSummary into a log file. Distinct.
 MAX_REPORTED_ITEM_FAILURES = 5
 
-# A candidate's Publisher must let Tessera store the body (every class does since ADR-0032) and raising the rung must not cost
-# the Article a serving right it already has: `syndicated_excerpt` clears the feed excerpt and nothing stronger, so it is out.
-EXTRACTABLE_TERMS_CLASSES = [
-    c for c in TERMS_CLASSES if not may_serve_text(c, "feed_excerpt") or may_serve_text(c, "api_content")
-]
 # The connector half of the candidate rule, named once (the live smoke picks feeds by it). `= false`, not `IS FALSE`: a NULL feed fails both.
 EXTRACTION_FEED_RULE = {"kind": "rss", "feedProvidesFullText": False}
 
@@ -62,10 +55,6 @@ _GKG_ANNOTATIONS = table(
     # A non-location annotation has no detail: SQL NULL, as TypeORM writes it, not the JSON `null` SQLAlchemy writes by default.
     column("locationDetail", JSONB(none_as_null=True)),
 )
-
-
-def is_stronger_text_mode(candidate: str, held: str) -> bool:
-    return candidate in TEXT_MODE_RANK and held in TEXT_MODE_RANK and TEXT_MODE_RANK[candidate] > TEXT_MODE_RANK[held]
 
 
 @dataclass

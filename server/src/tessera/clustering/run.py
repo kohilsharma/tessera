@@ -21,13 +21,14 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from tessera.clustering.config import CLUSTERABLE_TEXT_MODES, DEFAULT_STORY_CATEGORY, review_threshold
+from tessera.clustering.config import DEFAULT_STORY_CATEGORY, review_threshold
 from tessera.clustering.naming import name_new_story, story_slug
 from tessera.embeddings import EmbeddingProvider, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.lib.cache import Cache
 from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_sql
+from tessera.lib.text_modes import CLUSTERABLE_TEXT_MODES
 from tessera.synthesis import SynthesisProvider
 
 log = logging.getLogger("tessera.clustering")

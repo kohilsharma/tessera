@@ -409,10 +409,12 @@ def test_article_list_fields_order_and_filters(h, corpus):  # noqa: F811
     assert get(h, "/articles", pageSize=1, page=2).json()["items"][0]["id"] == a1
 
 
+# The full class-by-rung matrix is tests/test_text_modes.py; these prove the Article detail asks it.
 @pytest.mark.parametrize("terms,mode,served", [
-    (terms, mode, terms == "licensed" or (terms == "syndicated_excerpt" and mode == "feed_excerpt"))
-    for terms in ("licensed", "syndicated_excerpt", "internal_only", "open_metadata")
-    for mode in ("metadata_only", "feed_excerpt", "api_content", "licensed_full_text", "manual_fixture")
+    ("licensed", "api_content", True),
+    ("syndicated_excerpt", "feed_excerpt", True),
+    ("syndicated_excerpt", "api_content", False),
+    ("internal_only", "feed_excerpt", False),
 ])
 def test_terms_class_decides_which_text_is_served(h, corpus, terms, mode, served):  # noqa: F811
     p = corpus.publisher("t.example", terms=terms)

@@ -16,14 +16,14 @@ from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.list_query import is_uuid, joined, paginate, parse_list_query, parse_reader_filters, to_envelope
-from tessera.lib.public_views import may_serve_text, to_public_article
+from tessera.lib.public_views import to_public_article
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND, to_public_leaning
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
+from tessera.lib.text_modes import ANALYSIS_TEXT_MODES, may_serve_text
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
-ANALYSIS_TEXT_MODES = ("metadata_only", "feed_excerpt", "api_content", "licensed_full_text", "manual_fixture")
 RELATED_STORIES = 5
 
 

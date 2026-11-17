@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tessera.db.models import AnalysisClaim, ClaimEvidence, EvidenceSet, EvidenceSetArticle, GenerationRun, Publisher
-from tessera.lib.public_views import may_serve_text
+from tessera.lib.text_modes import may_serve_text
 
 
 def load_generation_view(session: Session, run: GenerationRun) -> dict[str, Any]:
