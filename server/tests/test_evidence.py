@@ -10,6 +10,7 @@ The first class of test needs no database. The selection tests need Docker, like
 import hashlib
 import json
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from tessera.generation.evidence import (
     without_citation_brackets,
 )
 from tessera.generation.verify_hashes import compare_selection, selection_json, verify_hashes
+from tessera.lib.encoding import has_lone_surrogate
 from tessera.lib.list_query import JS_WHITESPACE
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -71,7 +73,10 @@ def test_content_hash_equals_node(name):
 @pytest.mark.parametrize("name", TS["excerpt"])
 def test_excerpt_equals_node(name):
     case = TS["excerpt"][name]
-    assert excerpt_of(case["text"]) == case["excerpt"]
+    expected = case["excerpt"]
+    if name == "emoji_pair_split_by_cut":  # #182: the recording ends in a lone `\ud83d` + ellipsis; ours drops that half
+        expected = expected.removesuffix("\ud83d\u2026") + "\u2026"
+    assert excerpt_of(case["text"]) == expected
 
 
 @pytest.mark.parametrize("name", TS["brackets"])
@@ -86,9 +91,15 @@ def test_excerpt_measures_in_utf16_units_not_code_points():
     assert excerpt_of(text_800_emoji).endswith("…") and utf16_len(excerpt_of(text_800_emoji)) == 1501
 
 
-def test_a_cut_through_an_emoji_leaves_the_lone_surrogate_node_leaves():
-    out = excerpt_of("a" * 1499 + "\U0001F600" + "b" * 50)
-    assert out == "a" * 1499 + "\ud83d…"
+# #182 (D55): the TS reference leaves `"a" * 1499 + "\ud83d…"` here; Postgres cannot hold that, and the freeze refuses it. The
+# expected values below are derived by hand (drop the dangling high half, 1499 units) and depart from the recording on purpose.
+def test_a_cut_through_an_emoji_drops_the_dangling_high_surrogate():
+    assert excerpt_of("a" * 1499 + "\U0001F600" + "b" * 50) == "a" * 1499 + "\u2026"
+
+
+def test_a_cut_through_an_emoji_with_a_space_in_the_last_200_units_is_what_it_was():
+    # the space at unit 1400 wins over the cut, with or without the dangling half; the result is `a * 1400 + "…"`
+    assert excerpt_of("a" * 1400 + " " + "a" * 98 + "\U0001F600" + "b" * 50) == "a" * 1400 + "\u2026"
 
 
 # --- evidenceContentHash --------------------------------------------------------------------------------------------
@@ -159,7 +170,7 @@ def story_id(slug: str) -> str:
     return fixture_id("s", slug)
 
 
-@pytest.mark.parametrize("slug", CORPUS)
+@pytest.mark.parametrize("slug", [s for s in CORPUS if s != "text"])  # "text" differs on purpose, see below
 def test_selection_equals_the_reference(corpus, slug):
     assert selection_json(select_evidence(corpus, story_id(slug))) == CORPUS[slug]
 
@@ -217,11 +228,35 @@ def test_a_frozen_set_recomputes_to_its_stored_hash_and_the_audit_is_clean(corpu
     assert (report.sets, report.sets_matched, report.rows, report.rows_matched, report.problems) == (1, 1, 4, 4, [])
 
 
-def test_freezing_refuses_an_excerpt_cut_through_an_emoji_and_writes_nothing(corpus):
+def test_the_story_whose_cut_lands_in_an_emoji_freezes_and_the_audit_is_clean(corpus):
     selected = select_evidence(corpus, story_id("text"))
-    assert any(r.excerpt.endswith("\ud83d\u2026") for r in selected)  # TS makes the same row; Postgres cannot hold it
+    assert not any(has_lone_surrogate(r.excerpt) for r in selected)
+    freeze_evidence_with(corpus, story_id("text"), selected)
+    corpus.commit()
+    report = verify_hashes(corpus)
+    assert (report.sets, report.sets_matched, report.rows_matched, report.problems) == (1, 1, report.rows, [])
+
+
+def test_the_text_story_differs_from_the_reference_in_one_excerpt_only(corpus):
+    """The recording's A3 excerpt ends in a lone high surrogate before the ellipsis; ours drops that half (#182). Every other row, and every other story, is equal."""
+    recorded, mine = CORPUS["text"], selection_json(select_evidence(corpus, story_id("text")))
+    assert [r for r in mine["rows"] if r["evidenceId"] != "A3"] == [r for r in recorded["rows"] if r["evidenceId"] != "A3"]
+    (old,), (new,) = ([r["excerpt"] for r in v["rows"] if r["evidenceId"] == "A3"] for v in (recorded, mine))
+    assert old.endswith("\ud83d\u2026") and new == old.removesuffix("\ud83d\u2026") + "\u2026"
+    assert mine["contentHash"] != recorded["contentHash"]
+
+
+def test_comparing_to_the_whole_recording_flags_the_text_story_and_nothing_else(corpus):
+    """`verify-evidence --ts-selection` against the recorded dump: the one expected difference (#182), no other."""
+    checked, problems = compare_selection(corpus, {story_id(slug): rec for slug, rec in CORPUS.items()})
+    assert checked == len(CORPUS) and len(problems) == 1 and problems[0].startswith(f"story {story_id('text')}:")
+
+
+def test_freezing_still_refuses_a_lone_surrogate_in_another_field_and_writes_nothing(corpus):
+    selected = select_evidence(corpus, story_id("cap"))
+    selected[0] = replace(selected[0], title="Title \ud83d")
     with pytest.raises(ValueError, match="lone surrogate"):
-        freeze_evidence_with(corpus, story_id("text"), selected)
+        freeze_evidence_with(corpus, story_id("cap"), selected)
     assert corpus.execute(text("SELECT count(*) FROM evidence_sets")).scalar_one() == 0
 
 
