@@ -12,7 +12,7 @@ Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and 
 cd server && uv run pytest
 ```
 
-Needs Docker: tests start `pgvector/pgvector:pg16` and `redis:7-alpine` with testcontainers. `tests/conftest.py` gives
+Needs Docker: tests start `pgvector/pgvector:0.8.6-pg16` (pinned: the baseline schema records the extension version) and `redis:7-alpine` with testcontainers. `tests/conftest.py` gives
 later tickets `migrated_database` (a fresh database at Alembic head, cloned from a template migrated
 once per session) and `tessera.db.mapping_check.assert_mapping_matches_schema`, which a SQLAlchemy
 mapping test calls to prove its columns and types agree with the live schema.

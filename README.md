@@ -252,7 +252,7 @@ cd server && uv run ruff check . && uv run pytest
 cd web && npm run typecheck && npm run build && npm test
 ```
 
-Server tests drive the real FastAPI app against a real Postgres (`pgvector/pgvector:pg16`) and
+Server tests drive the real FastAPI app against a real Postgres (`pgvector/pgvector:0.8.6-pg16`, pinned because the baseline records the extension version) and
 Redis, spun up per run by testcontainers, so there's no test database to set up by hand. You do need
 Docker working. The `ts_*.json` fixtures under `server/tests/fixtures/` are values recorded from the
 retired Node reference; nothing recomputes them. The web suite is Vitest, jsdom and React Testing

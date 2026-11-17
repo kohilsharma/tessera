@@ -20,7 +20,7 @@ from testcontainers.postgres import PostgresContainer
 from tessera.db.engine import alembic_config, to_sqlalchemy_url
 from tessera.db.guards import TYPEORM_TERMINAL_NAME, TYPEORM_TERMINAL_TIMESTAMP
 
-IMAGE = "pgvector/pgvector:pg16"
+IMAGE = "pgvector/pgvector:0.8.6-pg16"  # pinned: baseline.sql records the extension version
 TEMPLATE = "tessera_test_template"
 BASELINE_TEMPLATE = "tessera_test_baseline"
 
