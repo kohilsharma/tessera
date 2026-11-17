@@ -71,4 +71,4 @@ Local context required for later ticket derivation: `full-product-spec.md` (revi
 
 **Carried from stage 01 ([#180](https://github.com/kohilsharma/tessera/issues/180)).** Discrepancy rows left open at the stage 01 exit review (2026-11-17) for this spec's grilling. Full row text: `docs/verification/stage-01/discrepancies.md` (local, gitignored).
 
-- **D91, unmerge residue (open question).** Unmerging a Story re-creates the merged Story and recomputes the survivor's centroid, nothing more. The survivor keeps the `firstSeenAt`/`lastSeenAt` the merge widened, and both Stories get fresh `createdAt`/`lastUpdatedAt`. Decide whether unmerge recomputes the survivor's span from its remaining members.
+- **D91, unmerge residue (open question).** Unmerging a Story restores the merged Story with its members, rejections, EvidenceSets, GenerationRuns and Briefs, and recomputes its centroid and span from its accepted members. The survivor gets only its centroid recomputed (`clustering/merge.py`), so it keeps the `firstSeenAt`/`lastSeenAt` and `lastUpdatedAt` the merge set. Decide whether unmerge recomputes the survivor's span from its remaining members.

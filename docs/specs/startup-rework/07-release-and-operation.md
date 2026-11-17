@@ -98,10 +98,10 @@ This specification describes readiness evidence to collect. It does not claim th
 
 **Carried from stage 01 ([#180](https://github.com/kohilsharma/tessera/issues/180)).** Discrepancy rows left open at the stage 01 exit review (2026-11-17) for this spec's grilling. Full row text: `docs/verification/stage-01/discrepancies.md` (local, gitignored).
 
-- **D37, last-admin lock.** `lib/last_admin_guard.py` counts active Admins, then writes, with no lock, so two Admins demoting each other at once can strand the install (`tessera provision-admin` recovers it). Add `SELECT ... FOR UPDATE` on the Admin rows once a second Admin exists.
-- **D61, one API worker.** Generation's in-flight dedupe map lives in the process (`shortcut:` in `generation/run.py`), so the API runs one uvicorn worker. Use a Postgres advisory lock before running more.
+- **D37, last-admin lock.** `lib/last_admin_guard.py` counts active Admins with no lock and its callers write after it, so two Admins demoting each other at once can strand the install (`tessera provision-admin` recovers it). Founder decision at stage exit (2026-11-17): no lock while there is one Admin. Add `SELECT ... FOR UPDATE` on the Admin rows once a second Admin exists.
+- **D61, one API worker.** Generation's in-flight dedupe map lives in the process (`shortcut:` in `generation/run.py`), so the API runs one uvicorn worker. Use a Postgres advisory lock or Redis before running more.
 - **D73, large uploads.** A multipart body over 10 MiB is refused up front only when `Content-Length` declares it; a chunked body is spooled whole before the size check. Use a streaming parser if large bodies matter.
 - **D26, Clerk password sentinel.** Clerk-only users store `!clerk` in the NOT NULL `users.passwordHash`. Revisit the column after a production Clerk import.
 - **D94, unexplained edge count.** Graph pass 1 built 336,944 edges on the reference and 336,958 on the port. A uuid tie-break in the edge bound's order is the likely cause, not proven; pass 2, over identical Entity ids, matched on every edge.
 - **Fixture accounts.** The three live accounts are the course fixtures renamed to `<role>-s0107+clerk_test@example.com`, and the course seed password is documented. That spelling matches neither `FIXTURE_DOMAIN` nor `FIXTURE_EMAILS` (`auth/accounts.py`). Delete, deactivate or guard them before any production Clerk import.
-- **Dynamic signed-in pages.** The root layout's `/auth/me` read makes every signed-in document dynamic (PR #176).
+- **Dynamic signed-in pages.** The root layout calls Clerk `auth()` on every request and reads `/auth/me` when signed in, so every document renders dynamically, signed in or not (PR #176).
