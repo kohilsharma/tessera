@@ -1,9 +1,9 @@
 name: CI
 
+# PRs only: a merge to main would rerun the same tree on the free private-repo minutes.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

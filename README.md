@@ -261,7 +261,7 @@ Library over the components that carry real state logic, asserting the four UI s
 build.
 
 `server/` lints with ruff (default rules; it does not format). `web/` has no lint yet. CI
-(`.github/workflows/ci.yml`) runs both lines above on every pull request and push to `main`, with
+(`.github/workflows/ci.yml`) runs both lines above on every pull request, with
 placeholder Clerk keys, since the build and tests never reach Clerk.
 
 The one check that reaches a provider is opt-in: `SYNTHESIS_LIVE_SMOKE=1 uv run pytest tests/test_synthesis_live.py`
