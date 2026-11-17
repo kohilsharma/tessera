@@ -19,7 +19,7 @@ Every theme declares **the same twenty-two custom properties** and differs only 
 the whole mechanism: a component that reaches for `var(--agree)` is correct under all six palettes,
 so the themes cannot drift apart and nothing is duplicated per role.
 
-Implemented in `frontend/src/tokens.css`; `frontend/src/tokens.test.ts` holds it to §3 hex for hex
+Implemented in `web/src/styles/tokens.css`; `web/src/styles/tokens.test.ts` holds it to §3 hex for hex
 and re-measures every ratio, so editing §3 fails the suite until the stylesheet follows.
 
 | Token | Role |
@@ -214,7 +214,7 @@ make a narrow layout fit — it moves, it does not disappear.
 
 ## 7. Motion
 
-The vocabulary is **six named motions** (`frontend/src/components/motion.ts`), each with one job,
+The vocabulary is **six named motions** (`web/src/components/motion.ts`), each with one job,
 one duration, one easing. A page uses them by name; it does not invent a seventh.
 
 | Motion | What it is | Duration | Easing |

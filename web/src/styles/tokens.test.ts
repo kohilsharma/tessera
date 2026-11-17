@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -120,19 +119,6 @@ describe("DESIGN.md §3 is the one source", () => {
     expect(specified.size).toBe(6);
     for (const [selector, tokens] of specified) {
       expect(colours(tokens), selector).toEqual(colours(IMPLEMENTED.get(selector) ?? {}));
-    }
-  });
-});
-
-// Stage 01 carries the stylesheets over unchanged (S01-04). Until the reference
-// frontend/ is retired (S01-28) the two copies must stay byte-identical, so a token
-// edit made in one place cannot quietly leave the other behind.
-describe("the carried-over stylesheets", () => {
-  // vitest runs from web/, and import.meta.url is not a file: URL under jsdom.
-  const reference = resolve(process.cwd(), "../frontend/src");
-  it.skipIf(!existsSync(reference))("tokens.css and styles.css equal the reference copies", () => {
-    for (const name of ["tokens.css", "styles.css"]) {
-      expect(read(name), name).toBe(readFileSync(resolve(reference, name), "utf8"));
     }
   });
 });

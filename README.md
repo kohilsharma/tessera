@@ -12,17 +12,18 @@ it.
 
 That is the whole idea. You should be able to check the analysis rather than trust it.
 
-Built as a course capstone (Node/Express/TypeORM/PostgreSQL/React, JWT + RBAC), though the
-architecture is meant to outlive the course. It runs locally. Nothing is deployed.
+Built as a course capstone on Node/Express/TypeORM/React, then moved (stage 01) to FastAPI,
+SQLAlchemy, Alembic, Celery, Next.js and Clerk, with PostgreSQL/pgvector and Redis unchanged. It runs
+locally. Nothing is deployed.
 
 ## Product rework
 
 The course is complete. The [seven ordered specifications](docs/specs/startup-rework/README.md)
 define the student-first product rework: migration, usable news evidence, Story intelligence,
 private research, redesign, learning/tutor and release verification. They have received an
-independent review. Stage 01, the migration to FastAPI and Next.js, is approved and tracked as
-GitHub epic #119; no new-stack code exists yet. The implementation described below remains the
-current Node/Express/Vite baseline.
+independent review. Stage 01, the migration to FastAPI and Next.js, is built and tracked as GitHub
+epic #119. The Express/TypeORM/BullMQ/Vite reference was removed in #147; its last commit is
+`43ce581`, and `git show 43ce581:backend/<path>` reads any file. Stages 02-07 are not yet approved.
 
 Use the [documentation guide](docs/README.md) for current references and the
 [archive](docs/archive/README.md) for the completed course plans and dated research.
@@ -65,143 +66,123 @@ connectors, the review queues, generation failures, user management, and version
 
 ## Getting it running
 
-You need Node 22+, npm 10+, and Docker with Compose. Your user has to be able to run `docker`
-without `sudo` or the test suite won't work either (`sudo usermod -aG docker $USER`, then start a
-new shell).
+You need Python 3.13 with `uv`, Node 22+ with npm 10+ (Next.js, and the Readability CLI the extraction
+pass shells out to), and Docker with Compose. Your user has to be able to run `docker` without `sudo`
+or the test suite won't work either (`sudo usermod -aG docker $USER`, then start a new shell).
 
-Postgres and Redis run in Compose. The API and the frontend run natively, which is deliberate
-(ADR-0015).
+Postgres (pgvector) and Redis run in Compose. The API, the Celery workers and Next run natively,
+which is deliberate (ADR-0015).
 
 ```bash
 docker compose up -d                       # Postgres on 5433, Redis on 6380
-
-cd backend
-npm install
-cp .env.example .env                       # then put a real value in JWT_SECRET
-npm run migrate
-npm run seed
-npm run dev                                # http://localhost:4000
-
-cd ../frontend
-npm install
-npm run dev                                # http://localhost:5173
 ```
 
-The ports are offset from the usual 5432/6379 on purpose, so they don't fight with anything already
-running on your machine. `npm run migrate` is what creates the `vector` extension, so it has to
-happen before anything touches an embedding. And there is no fallback `JWT_SECRET` on purpose —
-`openssl rand -hex 32` will do.
+The ports are offset from the usual 5432/6379 so they don't fight with anything already running on
+your machine. Give each environment its own database, its own Redis database number and its own
+uploads directory. A database named `tessera` is the founder's working data: the app, Alembic and
+the seed refuse it unless `TESSERA_ALLOW_REFERENCE=1`, which only the founder-run switch sets.
 
-Sign in at `/login`. Seeding makes one user per role, all on the same password (`tessera-demo`,
-unless you set `SEED_PASSWORD`): `student@tessera.local`, `investor@tessera.local`,
-`admin@tessera.local`.
+Pick one of the two setups below, then run the stack.
 
-**Seeding is the only way an Admin ever exists.** `POST /auth/register` will only make you a
-Student or an Investor, because Admin is assigned rather than self-served. Skip `npm run seed` and
-`/dashboard/admin` is a page nobody on the system can open. The seed is idempotent, so re-run it
-after any migration; it also plants five graph-fixture reports and runs entity resolution, so
-`/graph` has cited nodes and edges on a clean deploy without waiting for live ingestion.
+### Setup A: a clean demo
 
-### Clean demo on the Python/Next stack
-
-This path needs Python 3.13 and `uv`, plus Node 22/npm for Next and the Readability CLI. It uses
-no Express process or TypeORM migration command. Seeding creates a demo; restore existing data
-with the adoption procedure in `server/README.md` instead.
-
-Use an empty database and separate Redis database and uploads directory. The working reference
-database `tessera` and `backend/uploads/` must stay untouched until cutover. These commands create
-`tessera_demo`; if that name already exists, choose another empty database rather than deleting it.
+Seeding creates a demo with fixture accounts, 12 multi-source Stories, a covered Brief and a cited
+graph. These commands create `tessera_demo`; if that name already exists, choose another empty
+database rather than deleting it.
 
 ```bash
-docker compose up -d
 docker compose exec postgres createdb -U tessera tessera_demo
 cd server
 uv sync
+cp .env.example .env                       # then edit it as below
 ```
 
-Create `server/.env` with these values. Obtain the secret key, JWT public key and Frontend API
-URL from the same Clerk Hobby **development** instance. Paste the JWT public key as a quoted
-multiline PEM. The seed refuses production `sk_live_` keys and stops if an identity import fails.
-
-```dotenv
-DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_demo
-REDIS_URL=redis://localhost:6380/2
-UPLOADS_DIR=uploads
-CLERK_SECRET_KEY=sk_test_...
-CLERK_JWT_KEY="-----BEGIN PUBLIC KEY-----
-...
------END PUBLIC KEY-----"
-CLERK_ISSUER=https://YOUR-INSTANCE.clerk.accounts.dev
-CLERK_AUTHORIZED_PARTIES=http://localhost:3000
-EMBEDDING_PROVIDER=mock
-SYNTHESIS_PROVIDER=mock
-MARKET_PROVIDER=mock
-```
-
-Alembic reads `DATABASE_URL` from the shell; the application commands also read `server/.env`.
+In `server/.env` set `DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_demo` and
+`REDIS_URL=redis://localhost:6380/2`, and take `CLERK_SECRET_KEY`, `CLERK_JWT_KEY` (a quoted multiline
+PEM) and `CLERK_ISSUER` from a Clerk Hobby **development** instance. Leave the three providers on
+`mock`. The seed refuses production `sk_live_` keys and stops if an identity import fails. Every
+variable is documented in `server/.env.example`.
 
 ```bash
 DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_demo uv run alembic upgrade head
 uv run tessera seed
-cd extract && npm ci && cd ..
-uv run uvicorn tessera.app:create_app --factory --port 8000
+(cd extract && npm ci)
 ```
 
-Run these in separate terminals, each from `server/`. There is one Beat and three workers, each
-at concurrency 1. They must use the same demo database and isolated Redis URL.
+Alembic reads `DATABASE_URL` from the shell; the application commands also read `server/.env`.
+Sign in with `student+clerk_test@example.com`, `investor+clerk_test@example.com` or
+`admin+clerk_test@example.com`; new accounts use the password `tessera-demo`. Clerk rejects `.local`
+addresses, so the fixtures use Clerk test addresses. The seed imports them through `import_users`,
+embeds only with the Mock, and leaves an unchanged rerun with the same rows, identity mappings and
+cover files. **Seeding is the only way a fixture Admin exists**; any other Admin comes from
+`uv run tessera provision-admin --clerk-user-id user_xxx`, because `POST /auth/register` only makes a
+Student or an Investor.
+
+`uv run tessera seed --allow-non-fixture-users` permits a database that also holds other users; they
+are not imported or changed. It still refuses the reference database and production Clerk keys. Beat
+then schedules the enabled feeds, so workers will contact those sources.
+
+### Setup B: existing data
+
+For a database made by the old TypeORM migrations (a restored clone of the founder's data, or a
+backup restored with `scripts/recovery.sh restore`, usage in `scripts/recovery.sh help`):
 
 ```bash
-uv run tessera worker
+cd server
+export DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clone
+uv run tessera-db adopt                    # checks the schema, stamps Alembic 0001, changes no table
+uv run alembic upgrade head                # identity, delivery receipts, the shipped PromptTemplate
+uv run tessera import-users --dry-run      # then without --dry-run; maps accounts to Clerk
+(cd extract && npm ci)
+```
+
+Never run TypeORM migrations against an adopted database: Alembic is the only schema writer. Set
+`UPLOADS_DIR` to the directory that holds the covers, as an absolute path. `server/README.md` has the
+adoption, identity-import and recovery detail.
+
+### Running the stack
+
+Run these in separate terminals, each from `server/`, with the same `DATABASE_URL` and `REDIS_URL`.
+There is one Beat and three workers, each at concurrency 1:
+
+```bash
+uv run uvicorn tessera.app:create_app --factory --port 8000
+uv run tessera worker                      # ingestion queue
 uv run tessera clustering-worker
 uv run tessera graph-worker
-uv run tessera beat
+uv run tessera beat                        # the only scheduler
 ```
 
-In `web/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...` and
-`CLERK_SECRET_KEY=sk_test_...` for the same development instance, then start Next:
+In `web/.env.local` set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...` and
+`CLERK_SECRET_KEY=sk_test_...` for the same development instance, then:
 
 ```bash
-cd web                                   # from the repository root
+cd web
 npm ci
-npm run dev                              # http://localhost:3000; API on 8000
+npm run dev                                # http://localhost:3000; /api/v1 rewrites to port 8000
 ```
 
-Sign in at `/login` with `student+clerk_test@example.com`, `investor+clerk_test@example.com`, or
-`admin+clerk_test@example.com`; new accounts use `tessera-demo`. Clerk rejects the reference's
-`.local` addresses, so this demo uses Clerk test addresses. Existing passwords, roles and active
-states are preserved. The seed imports these accounts through `import_users`, embeds only with
-the Mock, and creates 12 multi-source Stories, a covered Brief and a cited graph. An unchanged
-rerun preserves database rows, identity mappings and cover files and skips graph resolution.
-The shipped PromptTemplate is created by Alembic only when the prompt table is empty.
-
-`uv run tessera seed --allow-non-fixture-users` explicitly permits a database that also contains
-other users; those users are not imported or changed. This flag still refuses the reference
-database and production Clerk keys. The seed removes the retired `Meridian Wire RSS` placeholder
-and converges seed-owned connector endpoints and full-text flags, while preserving an Admin's
-`enabled` choices. Beat then schedules the enabled feeds, so workers will contact those sources.
+Sign in at `/login`.
 
 ### The worker
 
-Ingestion, clustering and entity resolution happen in a separate process. It needs its own
-terminal:
-
-```bash
-cd backend && npm run worker
-```
-
-It drains three queues on a schedule: ingestion on the quarter hour, clustering at :05, graph
-resolution at :20. The Admin console's Run buttons put work on those same queues rather than doing
-anything themselves, so there is only ever one execution path, and what you demo is what actually
-runs. Run history is read out of Postgres and not the queue, which means the Admin console still
-renders fine with the worker stopped — pressing a button then just queues the work for whenever it
-comes back up.
+Ingestion, clustering and entity resolution run in the Celery workers. Beat schedules ingestion on
+the quarter hour, clustering at :05 and graph resolution at :20 (UTC). The Admin console's Run
+buttons publish to those same queues rather than doing anything themselves, so there is one
+execution path and what you demo is what runs. Run history is read from Postgres, so the Admin
+console still renders with the workers stopped; pressing a button then queues the work for whenever
+they come back. Another Beat, or leftover BullMQ schedules in the Redis, refuse startup. A killed
+worker leaves a delivery receipt that an operator reconciles (`server/README.md`, "Scheduler
+ownership and recovery").
 
 Worth knowing before you sit and watch it: everything ingestion produces lands as an **Unclustered
 Article**, which is invisible to browse and search, and it stays that way until clustering picks it
 up. Only articles carrying text are eligible, and a Story still needs two Publishers, so plenty of
 firehose rows never leave that state by design. A first hour of ingestion can easily cluster
 nothing at all, and that isn't a bug. A tick works the fleet one connector at a time and the GKG
-firehose alone is ~700 rows per window, so expect about a minute of work per tick.
+firehose alone is ~700 rows per window, so expect about a minute of work per tick. **The first tick
+on a restored corpus deletes every aged GDELT firehose Article** (7 days, in no Story or EvidenceSet)
+and the edges that cascade with them; take a backup first.
 
 ### Providers, and running without any keys
 
@@ -211,7 +192,7 @@ synthesis key you get a deterministic mock writing the analysis, and new Stories
 is configured but unreachable, search drops back to lexical-only results instead of erroring.
 
 Hosted providers need their model id set explicitly (`EMBEDDING_MODEL`, `SYNTHESIS_MODEL`), so model
-ids stay deployment configuration rather than becoming defaults in the code. `.env.example`
+ids stay deployment configuration rather than becoming defaults in the code. `server/.env.example`
 documents the rest, including the thresholds. Evidence text does leave the process for the hosted
 embedding and synthesis providers. Cost and data handling depend on the configured host/model;
 ADR-0033 records provider history and does not promise a no-training contract.
@@ -221,16 +202,11 @@ thinking before it answers, so `SYNTHESIS_MAX_TOKENS` (default 4000) and `SYNTHE
 (default 180000) exist to be raised rather than discovered.
 
 One trap: **switching embedding providers means re-embedding everything.** The two vector spaces
-have nothing to do with each other, and mixing them returns nonsense quietly rather than failing.
-Re-running the seed won't fix it either, since seeding is idempotent and skips what already exists.
-For a disposable course demo only, the following reset deletes the database volume. Preserve
-real data and frozen evidence before changing vector spaces; the product migration follows the
-versioned transition contract in the specs. This is not a product migration procedure:
-
-```bash
-docker compose down -v && docker compose up -d
-cd backend && npm run migrate && npm run seed
-```
+have nothing to do with each other, and mixing them returns nonsense quietly rather than failing
+(ADR-0040: a changed model needs a versioned re-embedding even at the same dimension). Re-running
+the seed won't fix it either, since seeding is idempotent and skips what already exists. For a
+disposable demo only, drop and recreate the demo database (`dropdb`, `createdb`, then Setup A).
+Never do that to real data or frozen evidence.
 
 ## Where things are
 
@@ -244,42 +220,45 @@ live, `/study` is the flashcards, `/dashboard/:role` covers the three dashboards
 a live health check if you want to confirm the API is actually up.
 
 ```
-backend/
-  src/ingestion/     runConnector          RSS/Atom, GKG firehose, DOC, Readability
-  src/clustering/    runClustering         embed, centroid, nearest Story
-  src/generation/    runGeneration         freeze evidence, then cited claims
-  src/graph/         runEntityResolution, loadGraphView
-  src/timeline/      buildTimeline         takes a set of Articles, never a query
-  src/market/        quotes and in-house indicators behind one provider seam
-  src/worker.ts      separate process, three BullMQ queues
-frontend/            Vite + React, Base UI, Recharts, Cytoscape.js for the graph
-docs/adr/            41 decision records; an ADR beats the spec where they disagree
+server/
+  src/tessera/ingestion/    run_connector         RSS/Atom, GKG firehose, DOC, Readability
+  src/tessera/clustering/   run (runClustering)   embed, centroid, nearest Story
+  src/tessera/generation/   run (runGeneration)   freeze evidence, then cited claims
+  src/tessera/graph/        resolution, view      entity resolution, the bounded graph read
+  src/tessera/timeline/     build_timeline        takes a set of Articles, never a query
+  src/tessera/market/       quotes and in-house indicators behind one provider seam
+  src/tessera/celery_app.py, jobs.py              three Celery queues and one Beat
+  extract/                  Readability CLI the extraction pass shells out to
+web/                 Next.js App Router, Clerk, Base UI, Recharts, Cytoscape.js for the graph
+docs/adr/            43 decision records; an ADR beats the spec where they disagree
 docs/architecture/   four generated diagrams: data model, request lifecycle,
-                     async pipeline, caching layers
+                     async pipeline, caching layers (drawn for the Express reference)
 ```
 
 A few of those choices are deliberately not the obvious ones. The knowledge graph is plain Postgres
-tables and recursive CTEs rather than a graph database. The queue is Redis and BullMQ rather than
-cron. Model ids always come from environment config. The reasoning for each is in `docs/adr/`.
+tables and recursive CTEs rather than a graph database. The queue is Redis and Celery, with one Beat,
+rather than cron. Model ids always come from environment config. The reasoning for each is in `docs/adr/`.
 
 ## Tests
 
 ```bash
-cd backend  && npm test
-cd frontend && npm test && npm run build
+cd server && uv run pytest
+cd web && npm run typecheck && npm run build && npm test
 ```
 
-Backend tests drive the real Express app with `supertest` against a real Postgres, spun up per run
-by Testcontainers, so there's no test database to set up by hand. You do need Docker working. Redis
-is deliberately left out of the test stack and the single enqueue call is stubbed instead. The
-frontend suite is Vitest, jsdom and React Testing Library over the components that carry real state
-logic, asserting the four UI states with a stubbed `fetch` — no database, no running backend.
+Server tests drive the real FastAPI app against a real Postgres (`pgvector/pgvector:pg16`) and
+Redis, spun up per run by testcontainers, so there's no test database to set up by hand. You do need
+Docker working. The `ts_*.json` fixtures under `server/tests/fixtures/` are values recorded from the
+retired Node reference; nothing recomputes them. The web suite is Vitest, jsdom and React Testing
+Library over the components that carry real state logic, asserting the four UI states with a stubbed
+`fetch`. `web` needs `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `web/.env.local` to
+build.
 
 There is no lint script in either package yet, so don't claim lint passes.
 
-Checks that hit real third-party endpoints are opt-in behind env flags (`GDELT_LIVE_SMOKE`,
-`SYNTHESIS_LIVE_SMOKE`, `EXTRACTION_LIVE_SMOKE`). The extraction one takes about a minute because
-it paces itself to one request per publisher every two seconds.
+The one check that reaches a provider is opt-in: `SYNTHESIS_LIVE_SMOKE=1 uv run pytest tests/test_synthesis_live.py`
+(ADR-0033; it reads `server/.env` and costs money). The GDELT and extraction live smokes belonged
+to the Node reference and went with it.
 
 ## The other documents
 
@@ -297,6 +276,9 @@ it paces itself to one request per publisher every two seconds.
 Phases 1 through 3.6 are complete: ingestion, clustering, cited generation, the knowledge graph,
 both timelines, and the product rebuild that gave the three roles their own theme, the Investor
 market panel, and the Admin console its user and connector management.
+
+Stage 01 (the move to the new stack) is built; the exit gate waits on the founder's agreement
+(epic #119). Stages 02-07 are specified and not yet approved.
 
 Typed relations were deferred in the course build (ADR-0019) and are planned in product spec 03.
 Monitoring and alerting were outside the graded build. The current product direction is recorded

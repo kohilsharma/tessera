@@ -2,7 +2,7 @@
 
 For the product rework, start with the [seven ordered specifications](specs/startup-rework/README.md).
 Read one spec at a time, its prerequisites and the relevant supporting context. The specs are
-reviewed work contracts; they do not claim the migration or new features are implemented.
+reviewed work contracts; stage 01 (the migration) is built, and the later stages are planning destinations.
 
 ## Current references
 
@@ -12,11 +12,10 @@ reviewed work contracts; they do not claim the migration or new features are imp
 | [Domain glossary](../CONTEXT.md) | The meaning of Story, Article, EvidenceSet, IntelligenceBrief and other canonical terms. |
 | [Architecture decisions](adr/) | Accepted decisions and their recorded supersession. Start product work with ADR-0038 and ADR-0041. |
 | [Design contract](../DESIGN.md) | The current interface/tokens that survive migration parity. Spec 05 governs the later redesign. |
-| [Project README](../README.md) | What the current Node/Express/Vite implementation does and how to run it. |
+| [Project README](../README.md) | What the product does on the FastAPI/Celery/Next.js stack and how to run it. |
 | [Architecture diagrams](architecture/) | Recorded data and execution views; recheck them against the implementation when changing that area. |
 
-The implementation remains the course-era stack until stage 01's migration (epic #119, approved
-2026-11-05) completes. The student intelligence extensions in stages 02-07 are planning destinations.
+The implementation runs on the new stack (stage 01, epic #119); the Node course build was removed in #147. The student intelligence extensions in stages 02-07 are planning destinations.
 Use the spec's exit evidence to decide when a stage is complete; documentation review alone is
 not source-quality, cost, capacity or recovery proof.
 
