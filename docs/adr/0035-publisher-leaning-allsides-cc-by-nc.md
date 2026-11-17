@@ -2,6 +2,10 @@
 
 Date: 2026-09-04
 Status: Accepted
+Amended 2026-11-17 (stage 01 exit, #145, PR #181): the Articles index renders the licence line in a
+popover on each rating's rater name, so "Attribution is a product surface" now names three surfaces
+and where each puts the line. The writer and seed names follow the ADR-0041 port. The decision below
+is otherwise unchanged.
 Depends on: ADR-0031 (Bureau retired; theme by role), ADR-0001 (course-first scope), the Phase 3.6
 spec §3, `CONTEXT.md` "Publisher Leaning"
 Constrains: the coverage spectrum and blindspot work (#86), which counts over these ratings
@@ -31,21 +35,22 @@ fixes this as a non-commercial course build, so the licence fits the project as 
 
 **A leaning is reproduced, never inferred.** `Publisher` gains `leaning` — AllSides' own five-point
 vocabulary, stored as they publish it — and `leaningSource`, the key of who published it. No model
-writes either column. The single writer is `leaningFor(domain)` in
-`backend/src/lib/publisherLeaning.ts`, over a hand-checked table read off AllSides' own per-source
+writes either column. The single writer is `leaning_for(domain)` in
+`server/src/tessera/lib/publisher_leaning.py`, over a hand-checked table read off AllSides' own per-source
 pages.
 
 **A rating and its credit are inseparable, structurally.** Two CHECK constraints: one holds
 `("leaning" IS NULL) = ("leaningSource" IS NULL)`, so half a claim cannot be stored, and one limits
 `leaningSource` to raters Tessera reproduces, so the pairing cannot be satisfied by citing
 ourselves — an inferred verdict wearing a citation as a disguise is the failure mode a
-pairing-only constraint would leave open. Above the schema, `toPublicLeaning` is the only shape a
+pairing-only constraint would leave open. Above the schema, `to_public_leaning` is the only shape a
 rating leaves the API in and carries the source object *inside* the value rather than beside it, so
 no read path can hand a surface a verdict with nobody's name on it.
 
 **Unrated is a stated answer, not a gap.** AllSides rates nationally prominent outlets, so most of
-what ingestion discovers is unrated and the corpus a fresh `npm run seed` builds is unrated
-entirely — its publishers are invented. Both surfaces that show a leaning say so in words.
+what ingestion discovers is unrated and the corpus a fresh `tessera seed` builds is unrated
+entirely — its publishers are invented. Every surface that shows a leaning says so in words,
+through the shared `Leaning` mark.
 
 **The five ratings are stored, the three-way axis is derived.** AllSides publishes Left / Lean Left
 / Center / Lean Right / Right; `DESIGN.md` paints `--left --centre --right`. Collapsing at rest
@@ -65,12 +70,12 @@ it is a licensing decision rather than a code tweak. This is the one requirement
 cannot discover from the code alone, which is why it is written down.
 
 **Attribution is a product surface, not a footnote.** The rater's name is *inside* the rating's
-value, so it cannot be dropped without deleting the rating. The licence line is a separate component.
-Most surfaces render it once below their ratings. The Articles index, since stage 01's discrepancy
-D98, puts it in a popover on each rating's rater name instead, so the page keeps its height. That
-half is a convention rather than a constraint: a future surface could render the mark and forget the
-licence. Both existing surfaces render both and are tested for
-it, but the residual is real and is named here rather than papered over — removing an attribution is
+value, so it cannot be dropped without deleting the rating. The licence line is a separate component,
+and that half is a convention rather than a constraint: a future surface could render the mark and
+forget the licence. Three surfaces render the mark today. The Article record and the Publisher
+register render the licence line once below their ratings; the Articles index puts it in a popover
+on each rating's rater name instead (amended 2026-11-17, #145), so its rows keep their height. All
+three render both and are tested for it, but the residual is real and is named here rather than papered over — removing an attribution is
 a licence breach, not a style change.
 
 **The table is small and stays small by hand.** It holds only domains actually read off AllSides'
@@ -78,7 +83,7 @@ pages, because a rating recalled rather than read would be precisely the invente
 outlet this decision exists to prevent. Extending it means reading a page.
 
 **AllSides revises ratings.** The table is a snapshot with a retrieval date in its attribution, and
-`npm run seed` converges a running database onto it — down as well as up, so a withdrawn rating
+`tessera seed` converges a running database onto it — down as well as up, so a withdrawn rating
 leaves Tessera too.
 
 ## Alternatives rejected

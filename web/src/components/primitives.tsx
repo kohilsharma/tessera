@@ -78,7 +78,8 @@ export function Leaning({ leaning, credit = false }: { leaning: LeaningRating | 
   );
 }
 
-// The credit the rating's licence asks for, once per surface that shows ratings:
+// The credit the rating's licence asks for, once per surface that shows ratings
+// (or per rating, inside the mark's popover, with `credit`; ADR-0035):
 // the rater's own attribution line and the licence it is published under, both
 // openable. Deduplicated here rather than at each call site, so a page hands over
 // every rating it drew and gets one line per distinct rater back — including none
