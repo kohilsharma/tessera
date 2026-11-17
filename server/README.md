@@ -51,7 +51,7 @@ Conventions every route follows (they are what the Express reference does):
   with microseconds before ours runs. Ours prints `Date.toISOString()` form (UTC, three digits,
   truncated, `Z`) and numbers as JavaScript does (`1`, not `1.0`).
 - Raise `tessera.lib.errors.ApiError(status, message, error_code=None)` for a 4xx. Do not raise
-  `HTTPException`: a 404 or 405 from it is read as "no such route" and answers with Express's HTML page.
+  `HTTPException`: a 404 or 405 from it is read as "no such route" and answers `404 {"error": "Not found"}`.
 - A validation failure is 422 `{"error": "<message>"}`. Use `ApiError(422, "<the reference's text>")`
   where the frontend shows the message; the default message is the first Pydantic error.
 - Sessions come from `tessera.db.session.get_session`.

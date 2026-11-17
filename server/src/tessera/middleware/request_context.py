@@ -66,7 +66,6 @@ class RequestContextMiddleware:
                 status = message["status"]
                 response_started = True
                 MutableHeaders(scope=message)["X-Request-Id"] = request_id
-                MutableHeaders(scope=message)["X-Powered-By"] = "Express"
             elif message["type"] == "http.response.body" and scope["method"] == "HEAD":
                 message = {**message, "body": b""}
             await send(message)
