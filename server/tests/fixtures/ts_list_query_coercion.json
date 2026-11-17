@@ -1,0 +1,648 @@
+{
+ "produced_by": "the inline Node script in test_number_and_string_query_coercion_matches_express at 43ce581 (git show 43ce581:server/tests/test_list_query.py), run from backend/ with Express 4 and backend/src/lib/listQuery.ts; reproduced 66/66 in the PR #178 review",
+ "node": "v22.22.3",
+ "cases": [
+  {
+   "query": "page=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": "2"
+   }
+  },
+  {
+   "query": "page[]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[][]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0][1]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]tail=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[[=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[__proto__]=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[0]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[999]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[1000]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[00]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[0]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[999]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[1000]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[00]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[x]=2&page[x]=3",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[][][][][]=2",
+   "expected": {
+    "page": 2,
+    "errors": [],
+    "single": null
+   }
+  },
+  {
+   "query": "page[][][][][][]=2",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=0",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "page[]=",
+   "expected": {
+    "page": 7,
+    "errors": [
+     "page must be a positive integer"
+    ],
+    "single": null
+   }
+  },
+  {
+   "query": "other=2",
+   "expected": {
+    "page": 7,
+    "errors": [],
+    "single": null
+   }
+  }
+ ]
+}

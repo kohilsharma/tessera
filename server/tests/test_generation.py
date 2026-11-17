@@ -2,7 +2,7 @@
 
 The provider is the seam the suite drives real failures through, as in the reference's `generation.test.ts`: every refusal below is
 an answer of the kind a cheap model actually produces, with no network and no key. Expected behavior is the reference's
-(`backend/src/generation/*`, `routes/generation.ts`, `routes/prompts.ts`); cross-stack checks are `parity/cases/generation.toml`.
+(`backend/src/generation/*`, `routes/generation.ts`, `routes/prompts.ts`); cross-stack checks were `parity/cases/generation.toml` until 43ce581.
 """
 
 import json

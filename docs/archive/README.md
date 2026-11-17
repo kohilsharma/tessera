@@ -22,6 +22,13 @@ historical. Read a chapter only when tracing implemented behavior or a decision'
 | 07 | [Admin](course/plans/07-admin.md) |
 | 08 | [Architecture](course/plans/08-architecture.md) |
 
+## TypeORM migrations
+
+[typeorm-migrations](typeorm-migrations/) holds the 39 migrations of the retired Node build, in order, ending at
+`1755779000000-LinkIngestionRunsToArticles.ts`. Nothing runs them. Alembic `0001` is their end state
+(`server/src/tessera/db/baseline.schema.txt`), and `tessera-db adopt` checks a database's TypeORM ledger ends there.
+The rest of that build (`backend/`, `frontend/`) is at commit `43ce581`.
+
 ## Research snapshot: 2026-10-19
 
 The original research branches were integrated with their full commit history. These reports

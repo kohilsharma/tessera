@@ -38,8 +38,5 @@ build-backend = "hatchling.build"
 packages = ["src/tessera"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "parity"]
+testpaths = ["tests"]
 pythonpath = ["."]
-# The parity run needs Node, a restored template and two servers; ask for it with `-m parity`.
-addopts = '-m "not parity"'
-markers = ["parity: request-level comparison of FastAPI with Express on matching clones (server/parity/)"]

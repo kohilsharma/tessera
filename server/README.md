@@ -1,8 +1,8 @@
 # server/
 
-Target backend (ADR-0041): FastAPI, SQLAlchemy, Alembic, Celery. Stage 01 builds it beside the
-reference in `backend/`. So far: the database layer (S01-02, #121) and the app foundation with `GET /api/v1/health`
-(S01-03, #122) and Clerk identity (S01-06, #125).
+The backend (ADR-0041): FastAPI, SQLAlchemy, Alembic, Celery. It replaced the Express/TypeORM/BullMQ reference
+that stage 01 migrated from; that reference was removed in S01-28 (#147), and its last commit is `43ce581`. Comments here
+and in the source that cite `backend/src/...`, `backend/.env.example`, `tests/ts/...` or `parity/...` (the Express/FastAPI harness) name files at that commit (`git show 43ce581:<path>`).
 
 Python 3.13, managed with `uv`. Dependencies are pinned in `pyproject.toml` and `uv.lock`.
 
@@ -29,7 +29,7 @@ curl -i localhost:8000/api/v1/health
 
 Point it at an adopted clone (see below), never at the reference database `tessera`: the app refuses that
 name, like the Alembic commands. Settings come from the environment (or a `server/.env`), under the names in
-`backend/.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
+`.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
 `AUTH_RATE_LIMIT_WINDOW_MS` / `_MAX` (60000 / 30) and `GENERATION_RATE_LIMIT_WINDOW_MS` / `_MAX`
 (60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. Invalid limit values fall back to
 the reference defaults. Auth and generation share the reference's Redis bucket per client address.
@@ -60,13 +60,13 @@ Conventions every route follows (they are what the Express reference does):
   The shared JSON response adds Express-style weak ETags and honors conditional GETs. Request context
   parses JSON before the limiter and router, so malformed JSON returns the reference's sanitized 500.
 
-## Parity harness
+## Recorded reference values
 
-`cd server && uv run pytest -m parity` compares FastAPI with the Express reference on two clones of a
-restored template. It needs Node, the Compose Postgres and Redis, and a template made with
-`scripts/restore-verify.sh template`. Its usage and the case-file format are in
-`docs/verification/stage-01/parity-harness.md` (local, gitignored) and in `parity/cases.py`. A plain
-`uv run pytest` does not run it.
+Tests that port a reference behavior read expected values from `tests/fixtures/ts_*.json`. They were recorded by running the
+Node reference's own code (generators in `server/tests/ts/` at `43ce581`, run with that commit's `backend/`) and are never
+recomputed. To record again, check out `43ce581` and read the generator's header. The Express/FastAPI request-level parity
+harness (`-m parity`, `server/parity/`) was removed with the reference; `server/parity/dev_keys.py` stays because the live Clerk
+acceptance scripts in `web/parity/live/` use it. Its record of what was compared is `docs/verification/stage-01/` (local).
 
 ## One schema writer
 
@@ -130,7 +130,7 @@ Settings (environment or `server/.env`):
 | `CLERK_AUTHORIZED_PARTIES` | comma separated origins allowed as the token's `azp`, e.g. `http://localhost:3000` |
 | `CLERK_ISSUER` | the Frontend API URL; when set, `iss` must equal it (Clerk's SDK does not check it) |
 | `CLERK_SECRET_KEY` | Backend API calls: verified email, `external_id`, password confirmation/updates and deletion |
-| `TEST_SESSION_PUBLIC_KEY` | tests and the parity harness only; see below |
+| `TEST_SESSION_PUBLIC_KEY` | tests only; see below |
 
 With no `CLERK_JWT_KEY` every token is refused (the app still starts).
 
@@ -153,8 +153,7 @@ cd server && uv run tessera provision-admin --clerk-user-id user_xxx   # refuses
 Test sessions: `TEST_SESSION_PUBLIC_KEY` makes the app trust a local key pair (`tessera.auth.testing`
 signs Clerk-shaped tokens: `sub`, `sid`, `azp`, `iat`, `nbf`, `exp`) and use an in-memory Clerk. `Settings`
 refuses to build when it is set beside `CLERK_SECRET_KEY` or `CLERK_JWT_KEY`. The pytest fixtures pass
-`_env_file=None` so `server/.env` (real dev keys) never reaches a test; the parity harness blanks both
-Clerk variables for the FastAPI process.
+`_env_file=None` so `server/.env` (real dev keys) never reaches a test.
 
 ## Ingestion worker (S01-19)
 
@@ -252,8 +251,7 @@ write or provider transport failure leaves `unknown`. Later triggers are accepte
 operator reconciles the receipt. Never clear it solely because its Redis key expired. The full per-pipeline retry contract,
 inspection commands and clone drain rehearsal are in `docs/verification/stage-01/jobs.md` (local verification record).
 
-Before switching: stop Node scheduling and consumers, inspect/reconcile waiting, active and delayed jobs against Postgres,
-then remove repeatables and start the new workers and Beat. `scripts/bullmq-jobs.cjs` scripts inspection, schedule removal and
-individual discards on isolated clone services; it refuses reference Redis and the reference database unless
-`TESSERA_ALLOW_REFERENCE=1` (the founder-run switch, S01-27), and refuses a reference/clone mix. BullMQ IDs and
-run UUIDs are different; candidate run rows require operator review. An active locked job cannot be discarded.
+The switch from Node is done (S01-27, 2026-11-17) and `scripts/bullmq-jobs.cjs` went with the reference. Beat and the workers
+still refuse a Redis that holds BullMQ repeatables (`tessera.jobs.refuse_bullmq_schedules`), so a stale Redis from the old stack
+fails loudly; inspect and clear its `bull:*` keys by hand after reconciling them against Postgres run rows. An active locked
+job is never forced open.

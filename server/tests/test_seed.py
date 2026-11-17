@@ -1,8 +1,7 @@
-"""The seed seam from #143 and backend/tests/seed.test.ts, on isolated Alembic databases and fake Clerk."""
+"""The seed seam from #143 (a port of the reference's seed tests), on isolated Alembic databases and fake Clerk."""
 
 import base64
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,20 +11,12 @@ from tessera.auth.clerk import InMemoryClerk
 from tessera.db.guards import Refused
 from tessera.graph.view import load_graph_view
 from tessera.ingestion.retention import prune_expired_gdelt_articles
-from tessera.seed import seed_all
+from tessera.seed import DEMO_DIGEST, seed_all
 from tessera.settings import Settings
 from tessera.storage import LocalDiskFileStorageProvider
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = json.loads((REPO / "server/src/tessera/seed_data.json").read_text())
-
-
-def test_json_contains_the_parsed_ts_fixtures_field_for_field():
-    result = subprocess.run(
-        [str(REPO / "backend/node_modules/.bin/tsx"), "../server/tests/ts/seed_fixtures.ts"],
-        cwd=REPO / "backend", capture_output=True, text=True, check=True,
-    )
-    assert json.loads(result.stdout) == DATA
 
 
 @pytest.fixture
@@ -52,10 +43,10 @@ def test_clean_seed_creates_role_accounts_and_an_embedded_multi_publisher_corpus
         assert conn.execute(text('SELECT count(*) FROM (SELECT "storyId" FROM articles WHERE "storyId" IS NOT NULL '
                                  'GROUP BY "storyId" HAVING count(DISTINCT "publisherId") >= 2) s')).scalar_one() == 12
         assert conn.execute(text('SELECT count(*) FROM publishers WHERE leaning IS NOT NULL OR "leaningSource" IS NOT NULL')).scalar_one() == 0
-    for digest in clerk.digests.values():
-        check = subprocess.run(["node", "-e", 'process.exit(require("bcryptjs").compareSync("tessera-demo", process.argv[1]) ? 0 : 1)', digest],
-                               cwd=REPO / "backend", capture_output=True)
-        assert check.returncode == 0
+    # Recorded with bcryptjs (the reference's library), so editing the seed's constant alone fails here.
+    recorded = json.loads((Path(__file__).parent / "fixtures" / "ts_seed_digest.json").read_text())
+    assert recorded["compareSync"] and DEMO_DIGEST == recorded["digest"]
+    assert set(clerk.digests.values()) == {DEMO_DIGEST}
 
 
 def test_clean_setup_has_the_shipped_current_prompt_template(seeded):

@@ -1,10 +1,7 @@
 """Number coercion shared by pagination, cache TTLs and provider retry delays."""
 
-import itertools
 import json
 import math
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -44,28 +41,11 @@ def test_number_overflow_is_infinity_as_in_javascript(raw):
     assert parse_number(raw) == math.inf
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="Node supplies the reference query parser")
 def test_number_and_string_query_coercion_matches_express():
-    backend = Path(__file__).resolve().parents[2] / "backend"
-    suffixes = ["", "[]", "[0]", "[999]", "[1000]", "[00]", "[x]", "[][]", "[0][1]", "[0]tail", "[[", "[__proto__]"]
-    queries = [f"page{suffix}=2" for suffix in suffixes]
-    queries += [f"page{a}=2&page{b}=3" for a, b in itertools.product(suffixes[:7], repeat=2)]
-    queries += ["page[][][][][]=2", "page[][][][][][]=2", "page[]=0", "page[]=", "other=2"]
-    result = subprocess.run(
-        ["node", "--import", "tsx", "-e", """
-const express = require('express');
-const {parsePositiveInt} = require('./src/lib/listQuery');
-const queries = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const parse = express().get('query parser fn');
-console.log(JSON.stringify(queries.map(raw => {
-  const query = parse(raw), errors = [];
-  const page = parsePositiveInt(query.page, 7, errors, 'page');
-  return {page, errors, single: typeof query.page === 'string' ? query.page : null};
-})));
-"""],
-        cwd=backend, input=json.dumps(queries), capture_output=True, text=True, check=True,
-    )
-    for query, expected in zip(queries, json.loads(result.stdout), strict=True):
+    # Expected values were recorded from Express 4's query parser and the reference `parsePositiveInt`; the header names the generator.
+    recorded = json.loads((Path(__file__).parent / "fixtures" / "ts_list_query_coercion.json").read_text())
+    for case in recorded["cases"]:
+        query, expected = case["query"], case["expected"]
         params, errors = QueryParams(query), []
         actual = {"page": positive_int(params, 7, errors, "page"), "errors": errors, "single": single(params, "page")}
         assert actual == expected, query

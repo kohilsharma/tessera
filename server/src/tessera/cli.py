@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--apply", action="store_true", help="fix the safe cases: clear a dangling clerkUserId, retry a pending Clerk deletion")
     rec.add_argument("--allow-live-keys", action="store_true", help="allow a production (sk_live_) Clerk key")
     ver = commands.add_parser("verify-evidence", help="read-only: recompute stored EvidenceSet and content hashes on a clone")
-    ver.add_argument("--ts-selection", help="JSON from tests/ts/select_evidence_dump.ts for the same database; compare Python selection to it")
+    ver.add_argument("--ts-selection", help="JSON from the reference selectEvidence (select_evidence_dump.ts at 43ce581) for the same database; compare Python selection to it")
     commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")

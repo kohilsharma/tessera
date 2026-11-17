@@ -1,7 +1,7 @@
 """`GET /stories/:id/analysis`: a Story's frozen, cited claims (S01-10, #129).
 
 Expected values are the reference's (`backend/src/routes/generation.ts`, `loadGenerationView` in
-`backend/src/generation/runGeneration.ts`), checked cross-stack by `parity/cases/analysis.toml`.
+`backend/src/generation/runGeneration.ts`), checked cross-stack until 43ce581 by `parity/cases/analysis.toml`.
 """
 
 import pytest

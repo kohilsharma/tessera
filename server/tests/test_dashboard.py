@@ -1,7 +1,7 @@
 """The Student and Admin dashboards and the Admin publishers register (S01-13, #132).
 
 Ports of `backend/tests/dashboard.test.ts` and `adminConsole.test.ts`; expected values are theirs. The Investor dashboard
-is #135's. `parity/cases/dashboard.toml` compares the same handlers with Express on a restored copy of the corpus.
+is #135's. `parity/cases/dashboard.toml` compared the same handlers with Express until 43ce581 on a restored copy of the corpus.
 """
 
 import pytest

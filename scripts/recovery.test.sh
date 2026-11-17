@@ -9,7 +9,8 @@ FIX="$scratch/repo"
 mkdir -p "$FIX"
 cp -a "$REPO/scripts" "$FIX/scripts"
 git -C "$FIX" init -q && git -C "$FIX" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m fixture
-RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch backend/.env server/.env web/.env.local frontend/.env)
+# backend/.env is left absent so the optional-env branch runs; frontend/.env covers the present branch.
+RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local frontend/.env)
 for record in "${RECORDS[@]}"; do
   case "$record" in
     docs/agents|docs/repo-state|docs/verification|project-docs|.scratch) mkdir -p "$FIX/$record"; printf 'fixture %s\n' "$record" > "$FIX/$record/note" ;;
@@ -19,6 +20,9 @@ done
 SCRIPT="$FIX/scripts/recovery.sh"
 VERIFY="$FIX/scripts/restore-verify.sh"
 export TESSERA_RECOVERY_CONFIG="$scratch/config.sh"
+# The live stack env is outside the checkout; a fixture keeps the real one out of the test backup.
+export STACK_ENV="$scratch/stack.env"
+printf 'fixture stack env\n' > "$STACK_ENV"
 mkdir "$scratch/uploads"
 printf 'upload fixture\n' > "$scratch/uploads/cover.txt"
 printf 'test-only password\n' > "$scratch/password"
@@ -102,6 +106,8 @@ INSERT INTO publishers VALUES ('00000000-0000-0000-0000-000000000001', 'original
 "$SCRIPT" check remote > "$scratch/check-remote.log" 2>&1
 "$SCRIPT" restore remote latest "$scratch/drill" "$restored" > "$scratch/restore.log" 2>&1
 grep -q 'RESULT: fingerprints are equal' "$scratch/restore.log"
+grep -q 'Absent optional env file: backend/.env' "$scratch/backup.log"
+cmp "$STACK_ENV" "$scratch/drill/files/access/stack.env"
 cmp "$scratch/uploads/cover.txt" "$scratch/drill/files/snapshot/uploads/cover.txt"
 for record in "${RECORDS[@]}"; do
   diff -r "$FIX/$record" "$scratch/drill/files/working/$record" > /dev/null

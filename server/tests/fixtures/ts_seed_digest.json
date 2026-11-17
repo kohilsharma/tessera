@@ -1,0 +1,7 @@
+{
+ "produced_by": "cd backend && node -e 'console.log(require(\"bcryptjs\").compareSync(\"tessera-demo\", process.argv[1]))' DIGEST at 43ce581 (bcryptjs is the reference's library)",
+ "node": "v22.22.3",
+ "password": "tessera-demo",
+ "digest": "$2b$10$UvCQSc53i2yxcm3a2BPyzOoHzW7G6gaaZNG09CgX2tg.ZAzl0LRSC",
+ "compareSync": true
+}

@@ -36,7 +36,7 @@ expect_fail() {
 }
 
 for out in ../backend/uploads/restore-verify-test ../backend/..; do
-  expect_fail "$scratch/path-$(basename "$out").log" bash -c 'cd "$1/backend"; "$2" snapshot --out "$3"' _ "$REPO" "$SCRIPT" "$out"
+  expect_fail "$scratch/path-$(basename "$out").log" bash -c 'cd "$1/server"; "$2" snapshot --out "$3"' _ "$REPO" "$SCRIPT" "$out"
   grep -Eq 'keep them outside the repo|already exists' "$scratch/path-$(basename "$out").log"
 done
 echo "PASS snapshot paths: relative uploads and repository root refused"

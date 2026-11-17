@@ -127,7 +127,6 @@ def test_the_row_order_is_part_of_the_hash():
     assert evidence_content_hash(rows[::-1]) != TS["evidenceHash"]["three"]["hash"]
 
 
-# Not named `case`: parity/conftest.py sorts items by a parametrize argument of that name.
 @pytest.mark.parametrize("fixture", TS["dataMode"], ids=lambda c: ",".join(c["modes"]) or "empty")
 def test_data_mode_equals_node(fixture):
     rows = [SelectedEvidence("", "", "", "", "", datetime.now(UTC), "", m, "", "", "", "", 1, "", "") for m in fixture["modes"]]

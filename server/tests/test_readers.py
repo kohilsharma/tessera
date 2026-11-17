@@ -1,7 +1,7 @@
 """Stories, Articles and Publishers read through accepted membership (S01-09, #128).
 
 Expected values are the reference's (`backend/src/routes/{stories,articles,publishers}.ts`, `lib/listQuery.ts`),
-checked cross-stack by `parity/cases/readers.toml`.
+checked cross-stack until 43ce581 by `parity/cases/readers.toml`.
 """
 
 import json

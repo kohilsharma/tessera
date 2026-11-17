@@ -1,7 +1,7 @@
 """The connector admin and run-articles handlers of `/api/v1/ingestion` (S01-19, #138).
 
 Expected values are the reference's (`backend/src/routes/ingestion.ts`, `backend/tests/ingestion.test.ts`).
-`parity/cases/ingestion.toml` compares the same handlers with Express on a restored copy of the corpus."""
+`parity/cases/ingestion.toml` compared the same handlers with Express until 43ce581 on a restored copy of the corpus."""
 
 import pytest
 
