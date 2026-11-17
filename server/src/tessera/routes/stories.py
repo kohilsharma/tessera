@@ -18,7 +18,7 @@ from tessera.db.session import get_session
 from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
-from tessera.lib.like_pattern import LIKE_ESCAPE, like_contains
+from tessera.lib.like_pattern import ilike_contains
 from tessera.lib.list_query import JS_WHITESPACE, is_uuid, joined, paginate, parse_list_query, parse_reader_filters, single, to_envelope
 from tessera.lib.public_views import to_public_article, to_public_story
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND
@@ -76,7 +76,7 @@ def list_stories(request: Request, _user: User = Depends(current_user), session:
     stmt = select(Story).order_by(sort_column.asc() if query.sort_dir == "asc" else sort_column.desc())
     # A title fragment, for the Story picker in BriefForm. A literal substring: `%` and `_` in it are not wildcards.
     if text := (single(params, "q") or "").strip(JS_WHITESPACE):
-        stmt = stmt.where(Story.title.ilike(like_contains(text), escape=LIKE_ESCAPE))
+        stmt = stmt.where(ilike_contains(Story.title, text))
     if query.category:
         stmt = stmt.where(Story.category == query.category)
     if clustering_run_id:

@@ -4,8 +4,9 @@ about, which the Investor dashboard routes into.
 Candidate discovery is one cheap aggregate; the final gate calls `select_evidence` itself, so wire-copy collapse and every
 future eligibility rule have one implementation. Candidates are *ranked* by coverage balance, never filtered on it: leaning
 comes from AllSides, which rates nationally prominent outlets, and the curated corpus publishers are unrated by definition, so
-a strict balance filter would empty the dashboard. Ranking uses a spectrum over each candidate's distinct *eligible*
-Publishers (who is reporting, not how much), through the one `build_coverage_spectrum`. The spectrum a row *displays* is the
+a strict balance filter would empty the dashboard. Ranking scores the leaning balance of each candidate's distinct *eligible*
+Publishers (who is reporting, not how much), bucketed by the one `build_coverage_spectrum`; that score is not a Coverage
+Spectrum, which counts Articles. The Coverage Spectrum a row *displays* is the
 Story page's (`spectra`: every accepted member, counted per Article, as CONTEXT.md defines Coverage Spectrum), so the row equals
 `/stories/:id` (D70). The Node reference displayed the Publisher count; the founder chose the glossary at stage exit.
 """

@@ -31,7 +31,7 @@ from tessera.lib.corpus_counts import USER_ROLES, load_corpus_counts
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.errors import ApiError
-from tessera.lib.like_pattern import LIKE_ESCAPE, like_contains
+from tessera.lib.like_pattern import ilike_contains
 from tessera.lib.list_query import JS_WHITESPACE, paginate, positive_int, single
 from tessera.lib.publisher_leaning import to_public_leaning
 from tessera.lib.routing import ExpressRoute
@@ -162,7 +162,7 @@ def admin_publishers(request: Request, _admin: User = Depends(require_role("admi
     article_count = select(func.count(Article.id)).where(Article.publisherId == Publisher.id).correlate(Publisher).scalar_subquery()
     stmt = select(Publisher, article_count.label("articleCount")).order_by(Publisher.name.asc())
     if q:
-        stmt = stmt.where(Publisher.name.ilike(like_contains(q), escape=LIKE_ESCAPE))
+        stmt = stmt.where(ilike_contains(Publisher.name, q))
     rows, total = paginate(session, stmt, Publisher.id, page, PUBLISHERS_PAGE_SIZE)
     return JSONResponse({
         "page": page,

@@ -27,7 +27,8 @@ def make_app(migrated_database: URL, redis_url: str):
 
     def factory(**overrides) -> TestClient:
         settings = Settings(
-            **{"database_url": migrated_database.render_as_string(hide_password=False), "redis_url": redis_url, **overrides}
+            **{"database_url": migrated_database.render_as_string(hide_password=False), "redis_url": redis_url, **overrides},
+            _env_file=None,  # server/.env may hold the founder's dev Clerk keys
         )
         app = create_app(settings)
         probe = APIRouter(prefix="/api/v1", route_class=ExpressRoute)

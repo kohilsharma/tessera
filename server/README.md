@@ -64,7 +64,8 @@ Conventions every route follows (they are what the Express reference does):
 
 Tests that port a reference behavior read expected values from `tests/fixtures/ts_*.json`. They were recorded by running the
 Node reference's own code (generators in `server/tests/ts/` at `43ce581`, run with that commit's `backend/`) and are never
-recomputed. To record again, check out `43ce581` and read the generator's header. The Express/FastAPI request-level parity
+recomputed. One deliberate departure: #182 changed `excerpt_of`, so `tests/test_evidence.py` derives the "text" Story's
+expected excerpt from its recording by hand and says so. To record again, check out `43ce581` and read the generator's header. The Express/FastAPI request-level parity
 harness (`-m parity`, `server/parity/`) was removed with the reference; `server/parity/dev_keys.py` stays because the live Clerk
 acceptance scripts in `web/parity/live/` use it. Its record of what was compared is `docs/verification/stage-01/` (local).
 

@@ -49,7 +49,6 @@ class RequestContextMiddleware:
         original_url = original + (f"?{query}" if query else "")
         state = scope.setdefault("state", {})
         state["request_id"] = request_id
-        state["original_path"] = original
 
         # Express routing is non-strict: `/health/` is `/health`.
         path = scope["path"]
