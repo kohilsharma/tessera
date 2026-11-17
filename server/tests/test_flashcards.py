@@ -389,6 +389,18 @@ def test_a_row_the_model_skipped_keeps_a_question_in_the_publishers_name(world):
     assert not any(re.search(r"\bA\d+\b", f"{c['question']} {c['answer']}") for c in cards)
 
 
+def test_a_card_answered_by_an_excerpt_its_terms_class_does_not_clear_is_dropped(world):
+    # Diverges from the reference on purpose: it served the excerpt whatever the Publisher's Terms Class.
+    world.search_story()
+    world.h.sql("UPDATE publishers SET \"termsClass\" = 'internal_only'")
+    world.spy.answer = json.dumps({"cards": [
+        {"question": "Which pilot line target was set?", "answer": "2027 output", "citations": ["A1"]},
+        {"question": "Left unanswered?", "answer": "", "citations": ["A2"]},
+    ]})
+    cards = search(world, answerLength="full").json()["cards"]
+    assert [(c["question"], c["answer"]) for c in cards] == [("Which pilot line target was set?", "2027 output")]
+
+
 def test_a_card_the_model_wrote_but_cited_nothing_for_is_dropped(world):
     world.search_story()
     world.spy.answer = json.dumps({"cards": [

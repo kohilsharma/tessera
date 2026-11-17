@@ -20,6 +20,7 @@ from tessera.lib.hybrid_search import SearchFilters, hybrid_search_article_ids
 from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.encoding import utf8, without_lone_surrogates
 from tessera.lib.model_json import parse_model_object
+from tessera.lib.text_modes import may_serve_text
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
 
 CARD_COUNTS = (5, 10, 20)
@@ -62,6 +63,10 @@ def parse_cards(raw: str, rows: list[SelectedEvidence], length: str) -> list[dic
         # A card the model wrote but cited nothing for is dropped, not pinned to the row it sat beside: inventing the citation
         # would be the same claim through another door.
         if not citations and (question or answer):
+            continue
+        # Our own answer is the row's excerpt, which only its Publisher's Terms Class can clear for a reader. A card it does not
+        # clear is dropped, not served (a deliberate divergence from the reference, which served it).
+        if not answer and not may_serve_text(row.terms_class, row.analysis_text_mode):
             continue
         published = row.published_at
         cards.append({
