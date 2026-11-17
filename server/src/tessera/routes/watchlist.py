@@ -20,7 +20,7 @@ from tessera.lib.errors import ApiError
 from tessera.lib.list_query import JS_WHITESPACE, is_uuid
 from tessera.lib.routing import ExpressRoute
 from tessera.market.provider import normalize_ticker
-from tessera.routes.stories import STORY_CATEGORIES
+from tessera.lib.story_read import STORY_CATEGORIES
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 investor_only = require_role("investor")

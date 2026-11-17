@@ -4,21 +4,19 @@ Investor only. Spends model budget and writes a frozen EvidenceSet, so it is a P
 a 422 with an `errorCode`: the guard did its job, and the reader is told which rule stopped the read.
 """
 
-import uuid
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from tessera.auth.deps import require_role
-from tessera.db.models import Story, User
+from tessera.db.models import User
 from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
-from tessera.lib.list_query import is_uuid
 from tessera.lib.routing import ExpressRoute
+from tessera.lib.story_read import story_or_404
 from tessera.market.market_read import generate_market_read
 from tessera.routes.generation import synthesis_for
-from tessera.routes.stories import NOT_FOUND
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 UNAVAILABLE_MESSAGE = {
@@ -31,9 +29,7 @@ UNAVAILABLE_MESSAGE = {
 def request_market_read(
     story_id: str, request: Request, _investor: User = Depends(require_role("investor")), session: Session = Depends(get_session)
 ) -> JSONResponse:
-    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
-    if story is None:
-        raise ApiError(404, NOT_FOUND)
+    story = story_or_404(session, story_id)
     state = request.app.state
     outcome = generate_market_read(session, state.cache, state.settings, lambda: synthesis_for(request), str(story.id))
     if "unavailable" in outcome:

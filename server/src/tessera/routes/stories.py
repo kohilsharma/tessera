@@ -5,7 +5,6 @@ of these responses. The timeline is S01-11's. The analysis panel is S01-10's; th
 """
 
 import uuid
-from collections import defaultdict
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -15,7 +14,6 @@ from sqlalchemy.orm import Session
 from tessera.auth.deps import current_user
 from tessera.db.models import Article, ClusteringRun, EvidenceSet, GenerationRun, IntelligenceBrief, Publisher, Story, StoryMergeRecord, User
 from tessera.db.session import get_session
-from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
 from tessera.lib.like_pattern import ilike_contains
@@ -24,32 +22,15 @@ from tessera.lib.public_views import to_public_article, to_public_story
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
+from tessera.lib.story_read import STORY_CATEGORIES, spectra, story_or_404
 from tessera.market.story_market import load_story_market
 from tessera.timeline import build_timeline, to_timeline_events
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 
-STORY_CATEGORIES = ("politics", "business", "technology", "science", "health", "world", "sports", "entertainment")
-NOT_FOUND = "Story not found"
-
-
 def row_dict(entity: Any) -> dict[str, Any]:
     """A whole row, as TypeORM serialises an entity: every mapped column, in the entity's property order."""
     return {column.key: getattr(entity, column.key) for column in entity.__table__.columns}
-
-
-def spectra(session: Session, story_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, dict[str, Any]]]:
-    """Per Story: its accepted Article count and coverage spectrum, from one grouped read."""
-    rows = session.execute(
-        select(Article.storyId, Publisher.leaning, func.count())
-        .join(Publisher, Publisher.id == Article.publisherId)
-        .where(Article.storyId.in_(story_ids), accepted_membership(Article))
-        .group_by(Article.storyId, Publisher.leaning)
-    ).all()
-    counts: dict[uuid.UUID, list[tuple[str | None, int]]] = defaultdict(list)
-    for story_id, leaning, count in rows:
-        counts[story_id].append((leaning, count))
-    return {story_id: (sum(n for _, n in counts[story_id]), build_coverage_spectrum(counts[story_id])) for story_id in story_ids}
 
 
 @router.get("/stories")
@@ -109,9 +90,7 @@ def list_stories(request: Request, _user: User = Depends(current_user), session:
 
 @router.get("/stories/{story_id}")
 def read_story(story_id: str, request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
-    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
-    if story is None:
-        raise ApiError(404, NOT_FOUND)
+    story = story_or_404(session, story_id)
 
     # A proposal held for review carries this Story's id but is not part of it until an Admin says so.
     members = session.execute(
@@ -152,9 +131,7 @@ def read_story(story_id: str, request: Request, user: User = Depends(current_use
 @router.get("/stories/{story_id}/timeline")
 def story_timeline(story_id: str, _user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
     """Accepted reporting over time, with the Story's frozen EvidenceSets and completed runs on the same axis."""
-    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
-    if story is None:
-        raise ApiError(404, NOT_FOUND)
+    story = story_or_404(session, story_id)
     articles = session.execute(
         select(Article, Publisher).join(Publisher, Publisher.id == Article.publisherId).where(Article.storyId == story.id, accepted_membership(Article))
     ).all()

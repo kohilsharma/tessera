@@ -18,7 +18,7 @@ from tessera.clustering.config import STORY_NAME_MAX_LENGTH, STORY_NAMING_TIMEOU
 from tessera.lib.encoding import utf16_len
 from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.model_json import parse_model_object
-from tessera.routes.stories import STORY_CATEGORIES
+from tessera.lib.story_read import STORY_CATEGORIES
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
 
 log = logging.getLogger("tessera.clustering")

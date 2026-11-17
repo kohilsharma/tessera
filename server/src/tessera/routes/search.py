@@ -21,7 +21,7 @@ from tessera.lib.list_query import JS_WHITESPACE, joined, parse_list_query, sing
 from tessera.lib.public_views import to_public_article
 from tessera.lib.routing import ExpressRoute
 from tessera.market.provider import normalize_ticker
-from tessera.routes.stories import STORY_CATEGORIES
+from tessera.lib.story_read import STORY_CATEGORIES
 from tessera.timeline import build_timeline, to_lanes
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
