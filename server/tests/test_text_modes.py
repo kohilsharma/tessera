@@ -12,11 +12,18 @@ from tessera.lib.text_modes import (
     weakest_analysis_text_mode,
 )
 
-SERVED = {("licensed", mode) for mode in ANALYSIS_TEXT_MODES} | {("syndicated_excerpt", "feed_excerpt")}
+# Written out, so a rung or class dropped from the module fails here instead of shrinking the matrix.
+MODES = ("metadata_only", "feed_excerpt", "api_content", "licensed_full_text", "manual_fixture")
+CLASSES = ("open_metadata", "syndicated_excerpt", "internal_only", "licensed")
+SERVED = {("licensed", mode) for mode in MODES} | {("syndicated_excerpt", "feed_excerpt")}
 
 
-@pytest.mark.parametrize("terms", TERMS_CLASSES)
-@pytest.mark.parametrize("mode", ANALYSIS_TEXT_MODES)
+def test_the_ladder_and_classes_are_the_documented_ones():
+    assert (ANALYSIS_TEXT_MODES, TERMS_CLASSES) == (MODES, CLASSES)
+
+
+@pytest.mark.parametrize("terms", CLASSES)
+@pytest.mark.parametrize("mode", MODES)
 def test_terms_class_clears_rungs_for_serving(terms, mode):
     assert may_serve_text(terms, mode) is ((terms, mode) in SERVED)
 

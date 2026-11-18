@@ -1,7 +1,7 @@
 """CONTEXT.md "Analysis Text Mode" and "Terms Class": the ladder, and what each Publisher's Terms Class lets Tessera serve.
 
-Every question about a rung or a serving right is asked here, so a new kind of text lands in one place (ADR-0024, ADR-0027,
-ADR-0032). The rules are the reference's (`backend/src/entities/Article.ts`, `mayServeText`).
+The ladder's order and every serving right are decided here, so a new kind of text lands in one place (ADR-0024, ADR-0027,
+ADR-0032); code that only names one rung, such as a `metadata_only` check, says so where it runs. The rules are the reference's (`backend/src/entities/Article.ts`, `mayServeText`).
 """
 
 # Weakest first. `manual_fixture` (the Curated Corpus) is a mode but sits outside the ladder.
@@ -13,7 +13,7 @@ TERMS_CLASSES = ("open_metadata", "syndicated_excerpt", "internal_only", "licens
 _ENRICHMENT_RANK = {"metadata_only": 0, "feed_excerpt": 1, "api_content": 2, "licensed_full_text": 3}
 _EVIDENCE_RANK = {**_ENRICHMENT_RANK, "manual_fixture": 3}
 
-# A Story forms only from Articles carrying text (ADR-0026).
+# A Story forms only from Articles on the ladder that carry text, so the Curated Corpus stays closed (ADR-0026).
 CLUSTERABLE_TEXT_MODES = ["feed_excerpt", "api_content", "licensed_full_text"]
 
 
