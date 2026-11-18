@@ -14,7 +14,8 @@ import { useParams } from "next/navigation";
 import { ANALYSIS_TEXT_MODES, getIngestionRunArticles, type IngestionRunSummary } from "@/api/client";
 import { DateStamp, Entry, IndexPage } from "@/components/indexArchetype";
 import { Pagination, useListQueryParams } from "@/components/listControls";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { unreadyState } from "@/components/queryState";
+import { EmptyState, EntryList, PendingState } from "@/components/uiStates";
 
 const KIND_LABEL = { inserted: "Inserted", enriched: "Enriched" } as const;
 
@@ -68,14 +69,7 @@ function AdminIngestionRun() {
       }
       rail={query.isSuccess && query.data.items.length > 0 ? <Pagination envelope={query.data} onGoToPage={list.goToPage} /> : undefined}
     >
-      {query.isPending && <PendingState>Loading this run's articles…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load this run's articles: ${query.error.message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
+      {unreadyState(query, { pending: "Loading this run's articles…", failure: "Could not load this run's articles" })}
       {query.isSuccess && (
         <>
           <RunHeader run={query.data.run} kind={kind} total={query.data.total} />

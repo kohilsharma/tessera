@@ -31,7 +31,8 @@ import { useMotions } from "@/components/motion";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { Rail } from "@/components/rail";
 import { peakOf } from "@/components/scale";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { queryState } from "@/components/queryState";
+import { EmptyState, EntryList, PendingState } from "@/components/uiStates";
 
 // #69: one Entity's record — the names reported alongside it, and the reporting behind every
 // one of those connections. A Record page rather than an Index, because this is one thing with
@@ -67,32 +68,24 @@ function EdgeEvidence({
     queryFn: () => getEdgeCitations(focus.id, neighbour.id, theme || null),
   });
 
-  if (query.isPending) return <PendingState>Reading the reporting behind this link…</PendingState>;
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load the reporting behind this link: ${(query.error as Error).message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
-
+  const record = queryState(query, {
+    pending: "Reading the reporting behind this link…",
+    failure: "Could not load the reporting behind this link",
   // The graph rebuilds hourly, and the picture above was read one request earlier: a link whose
   // last citation aged out in between is gone by the time it is opened. The endpoint 404s that
   // pair — rightly, since an empty list would assert a co-mention nothing reported — and this is
   // the reader's side of the same fact, which is an absence rather than a failed request.
-  if (!query.data)
-    return (
-      <EmptyState>
-        <p>
-          The reporting that linked <strong>{focus.canonicalName}</strong> and{" "}
-          <strong>{neighbour.canonicalName}</strong> is no longer in the retained window, so this link
-          has rolled out of the graph since this page was drawn. Reload to read it as it stands now.
-        </p>
-      </EmptyState>
-    );
+    notFound: (
+      <p>
+        The reporting that linked <strong>{focus.canonicalName}</strong> and{" "}
+        <strong>{neighbour.canonicalName}</strong> is no longer in the retained window, so this link
+        has rolled out of the graph since this page was drawn. Reload to read it as it stands now.
+      </p>
+    ),
+  });
+  if (!record.ready) return record.state;
 
-  const { weight, citations } = query.data;
+  const { weight, citations } = record.data;
   return (
     <div className="graph-evidence">
       <p className="graph-evidence-note">
@@ -180,20 +173,13 @@ ${theme}`,
     list.updateFilter("link", neighbourId ?? "", { replace: true, scroll: false });
   }
 
-  if (query.isPending) return <PendingState>Reading this Entity&rsquo;s neighbourhood…</PendingState>;
   // A name the graph does not hold arrives as the 404's own message in the shared error
   // treatment, as a missing Story and a missing Article do: a merge folded it away or a pass
   // demoted it, and both reach a reader as a link that no longer resolves.
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load this Entity: ${(query.error as Error).message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+  const record = queryState(query, { pending: "Reading this Entity’s neighbourhood…", failure: "Could not load this Entity" });
+  if (!record.ready) return record.state;
 
-  const view = query.data;
+  const view = record.data;
   const { focus, themes, neighbourCount } = view;
   const neighbours = view.nodes.filter((node) => node.id !== focus.id);
   // Every drawn line each name is on, and from it the tie each neighbour is on the page for.

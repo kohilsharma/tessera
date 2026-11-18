@@ -35,8 +35,8 @@ import { ArticleEntry } from "@/components/indexArchetype";
 import { SearchablePicker, SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
-import { queryState } from "@/components/queryState";
-import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "@/components/uiStates";
+import { queryState, unreadyState } from "@/components/queryState";
+import { EmptyState, EntryList, ErrorState, PendingState } from "@/components/uiStates";
 import { CoverageAttribution, CoverageSpectrum, RolePanel, SelectField } from "@/components/primitives";
 import { Cards, GitMerge, Plus } from "@phosphor-icons/react";
 import styles from "./StoryDetail.module.css";
@@ -141,14 +141,7 @@ function AnalysisSaveControl({
 
   return (
     <>
-      {briefs.isPending && <PendingState>Loading your Briefs…</PendingState>}
-      {briefs.isError && (
-        <RetryableError
-          message={`Could not load your Briefs: ${(briefs.error as Error).message}`}
-          onRetry={() => briefs.refetch()}
-          retrying={briefs.isFetching}
-        />
-      )}
+      {unreadyState(briefs, { pending: "Loading your Briefs…", failure: "Could not load your Briefs" })}
       <SelectField
         label={label}
         value={targetBriefId}
@@ -214,7 +207,6 @@ export default function StoryDetailPage() {
   const record = queryState(query, {
     pending: "Loading Story…",
     failure: "Could not load Story",
-    refused: true,
     notFound: <><p>Story not found.</p><Link href="/stories">Browse Stories</Link></>,
   });
   if (!record.ready) return record.state;
@@ -438,14 +430,7 @@ export default function StoryDetailPage() {
 
         {/* #64: the reporting ordered over time against the analytical events that happened to it. */}
         <RecordSection id="timeline" heading="Timeline">
-          {timeline.isPending && <PendingState>Assembling this Story's timeline…</PendingState>}
-          {timeline.isError && (
-            <RetryableError
-              message={`Could not load this Story's timeline: ${(timeline.error as Error).message}`}
-              onRetry={() => timeline.refetch()}
-              retrying={timeline.isFetching}
-            />
-          )}
+          {unreadyState(timeline, { pending: "Assembling this Story's timeline…", failure: "Could not load this Story's timeline" })}
           {timeline.data &&
             (timeline.data.points.length === 0 && timeline.data.events.length === 0 ? (
               <EmptyState>This Story has no datable reporting yet.</EmptyState>

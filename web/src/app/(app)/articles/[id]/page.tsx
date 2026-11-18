@@ -53,7 +53,6 @@ export default function ArticleDetailPage() {
   const record = queryState(query, {
     pending: "Loading Article…",
     failure: "Could not load Article",
-    refused: true,
     notFound: <><p>Article not found.</p><Link href="/articles">Browse Articles</Link></>,
   });
   if (!record.ready) return record.state;

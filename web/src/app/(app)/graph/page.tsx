@@ -19,7 +19,8 @@ import {
 import { Pagination, SearchTermFilter, useClientPage } from "@/components/listControls";
 import { DateStamp, FilterRegister, IndexPage } from "@/components/indexArchetype";
 import { peakOf } from "@/components/scale";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { unreadyState } from "@/components/queryState";
+import { EmptyState, EntryList } from "@/components/uiStates";
 
 // #68: the bounded global graph, and the one reader surface in Tessera that reads a
 // different corpus from every other. ADR-0028 — the graph is firehose-derived and
@@ -172,14 +173,7 @@ export default function Graph() {
         ) : undefined
       }
     >
-      {query.isPending && <PendingState>Reading the graph…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load the knowledge graph: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
+      {unreadyState(query, { pending: "Reading the graph…", failure: "Could not load the knowledge graph" })}
       {/* Nothing to draw is not a failure and does not read like one: the request answered,
           and what would fill the picture is stated as the rule that governs it. But there
           are two different empty graphs here and a reader is owed the one in front of them.

@@ -35,7 +35,7 @@ export default function AdminUserDetail() {
   const [confirmRole, setConfirmRole] = useState<UserRole | null>(null);
   const [confirmActive, setConfirmActive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const record = queryState(query, { pending: "Loading this user…", refused: true, notFound: <p>This user no longer exists.</p> });
+  const record = queryState(query, { pending: "Loading this user…", notFound: <p>This user no longer exists.</p> });
   if (!record.ready) return <main>{record.state}</main>;
   const user = record.data;
   return (

@@ -36,7 +36,7 @@ function AdminUserIndex() {
         <label className="filter-field">Role <select value={role} onChange={(e) => list.updateFilter("role", e.target.value)}><option value="">All roles</option>{USER_ROLES.map((item) => <option key={item} value={item}>{roleLabels[item]}</option>)}</select></label>{" "}
         <label className="filter-field">Status <select value={active} onChange={(e) => list.updateFilter("active", e.target.value)}><option value="">All accounts</option><option value="true">Active</option><option value="false">Deactivated</option></select></label>
       </FilterRegister>
-      <IndexState query={query} pending="Loading users…" refused empty={<p>No users match these filters.</p>} />
+      <IndexState query={query} pending="Loading users…" empty={<p>No users match these filters.</p>} />
       {query.isSuccess && query.data.items.length > 0 && (
         <EntryRegister envelope={query.data} onGoToPage={list.goToPage}>
           {query.data.items.map((user) => <Entry key={user.id} to={`/admin/users/${user.id}`} title={user.email} meta={[{ term: "Role", value: roleLabels[user.role] }, { term: "Status", value: user.active ? "Active" : "Deactivated" }, { term: "Created", value: <DateStamp iso={user.createdAt} /> }]} />)}

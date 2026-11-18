@@ -11,7 +11,8 @@ import { CategoryFilter, clientPage, DateRangeFilter, Pagination, SearchTermFilt
 import { useMotions } from "@/components/motion";
 import { peakOf } from "@/components/scale";
 import { PERIOD_LABELS, periodSpan, TimelineChart, type VolumePeriods } from "@/components/timelineRegister";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { unreadyState } from "@/components/queryState";
+import { EmptyState, EntryList, PendingState } from "@/components/uiStates";
 
 // #65: search anything, read it as a timeline. The fourth Index-archetype surface — same
 // filter register, same entry rows — but what it draws is one axis over the whole match
@@ -204,14 +205,8 @@ function SearchTimelineIndex() {
           <Link href="/stories">Browse the Stories</Link>
         </EmptyState>
       )}
-      {query.isPending && (q.trim() || ticker.trim()) && <PendingState>Laying the matches on a timeline…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not build this timeline: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
+      {(q.trim() || ticker.trim()) &&
+        unreadyState(query, { pending: "Laying the matches on a timeline…", failure: "Could not build this timeline" })}
       {timeline && timeline.points.length === 0 && (
         <EmptyState>
           <p>No reporting matches {q.trim() ? <>“{q}”</> : <>the Ticker {ticker}</>}, so there is nothing to put on an axis.</p>

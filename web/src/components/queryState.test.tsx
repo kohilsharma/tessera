@@ -7,21 +7,19 @@ import { IndexState, queryState } from "@/components/queryState";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 // The ladder the Record and Index pages share. Each page's own tests keep one case of its own
-// words; the order, the refusal opt-in, the retry and the not-found branch are held here.
+// words; the order, the refusal, the retry and the not-found branch are held here.
 
 type Thing = { name: string } | null;
 
-function Record({ load, enabled = true, refused = false, failure = "Could not load this thing" }: {
+function Record({ load, enabled = true, failure = "Could not load this thing" }: {
   load: () => Promise<Thing>;
   enabled?: boolean;
-  refused?: boolean;
   failure?: string;
 }) {
   const query = useQuery({ queryKey: ["thing"], queryFn: load, enabled });
   const record = queryState(query, {
     pending: "Loading this thing…",
     failure,
-    refused,
     notFound: <p>This thing is gone.</p>,
   });
   if (!record.ready) return record.state;
@@ -63,18 +61,13 @@ describe("queryState — the record ladder", () => {
     expect(alert.querySelector("p")).toHaveTextContent(/^Could not load this thing$/);
   });
 
-  it("states a 403 as a refusal without Retry only where the page opts in", async () => {
+  it("states a 403 as a refusal without Retry", async () => {
     const load = async (): Promise<Thing> => {
       throw new ApiError("Not yours", 403);
     };
-    const { unmount } = renderWithProviders(<Record load={load} refused />);
+    renderWithProviders(<Record load={load} />);
     expect(await screen.findByRole("alert", { name: "Restricted to your role" })).toHaveTextContent("Not yours");
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-    unmount();
-
-    renderWithProviders(<Record load={load} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this thing: Not yours");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
   it("states a 404's null as not found, which is not a failure", async () => {
@@ -104,5 +97,20 @@ describe("IndexState — the index ladder", () => {
     expect(await screen.findByText("first")).toBeInTheDocument();
     expect(screen.queryByText("No things yet.")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("states a 403 as a refusal, which an owner-only index reaches when another role opens it", async () => {
+    function Refused() {
+      const query = useQuery<{ items: string[] }>({
+        queryKey: ["refused-things"],
+        queryFn: async () => {
+          throw new ApiError("Not yours", 403);
+        },
+      });
+      return <IndexState query={query} pending="Loading things…" failure="Could not load things" empty={<p>No things yet.</p>} />;
+    }
+    renderWithProviders(<Refused />);
+    expect(await screen.findByRole("alert", { name: "Restricted to your role" })).toHaveTextContent("Not yours");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

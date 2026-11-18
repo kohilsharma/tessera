@@ -86,7 +86,6 @@ export default function BriefDetailPage() {
   const record = queryState(query, {
     pending: "Loading Brief…",
     failure: "Could not load this Brief",
-    refused: true,
     notFound: <><p>Brief not found.</p><Link href="/briefs">Back to My Briefs</Link></>,
   });
   if (!record.ready) return record.state;
