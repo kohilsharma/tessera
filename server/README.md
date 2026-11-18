@@ -187,7 +187,7 @@ cd server && uv run tessera clustering-worker   # needs DATABASE_URL and REDIS_U
 ```
 
 One Redis key, `tessera:clustering:run:clustering-run`, is the constant dedupe job id (7 day backstop while queued, 1 hour once a worker has the
-job; the same `lib/run_lock.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
+job; the same lock in `tessera/jobs.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
 tick task `clustering.tick.v1` publishes through the same lock, so scheduled and manual work share one guard.
 A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmerge does not restore a Story's span or clocks, on
 either stack.
@@ -202,7 +202,7 @@ entity resolution pass (`graph/resolution.py`, the port of `runEntityResolution`
 cd server && uv run tessera graph-worker   # needs DATABASE_URL and REDIS_URL; concurrency 1
 ```
 
-One Redis key, `tessera:graph:run:graph-run`, is the constant dedupe job id (same `lib/run_lock.py` and TTLs as clustering), and
+One Redis key, `tessera:graph:run:graph-run`, is the constant dedupe job id (same lock and TTLs as clustering), and
 `graph.tick.v1` publishes through the same lock for Beat. A pass is one transaction: a failure leaves the
 previous graph and writes a `failed` run row. A merge decision (`PATCH /graph/merge-proposals/:id`) is a synchronous Admin write. Merges and
 refusals are remembered by normalized name (`entity_aliases`, `entity_merge_refusals`), never by Entity id. The merge thresholds are

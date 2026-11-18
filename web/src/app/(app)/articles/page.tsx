@@ -13,7 +13,8 @@ import {
   SortDirectionFilter,
   useListQueryParams,
 } from "@/components/listControls";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { IndexState } from "@/components/queryState";
+import { EntryList, PendingState } from "@/components/uiStates";
 import { Leaning } from "@/components/primitives";
 
 // The article index (chapter 04 item 6), added inside ADR-0022's invariant:
@@ -82,17 +83,12 @@ function ArticlesIndex() {
         </>
       }
     >
-      {query.isPending && <PendingState>Loading Articles…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load Articles: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
-      {query.isSuccess && query.data.items.length === 0 && (
-        <EmptyState>
-          {list.hasFilters ? (
+      <IndexState
+        query={query}
+        pending="Loading Articles…"
+        failure="Could not load Articles"
+        empty={
+          list.hasFilters ? (
             <>
               <p>No Articles match these filters.</p>
               <button type="button" onClick={list.clearFilters}>
@@ -101,9 +97,9 @@ function ArticlesIndex() {
             </>
           ) : (
             <p>No Articles have been clustered into Stories yet.</p>
-          )}
-        </EmptyState>
-      )}
+          )
+        }
+      />
       {page && (
         <EntryList total={page.total}>
           {page.items.map((article) => (

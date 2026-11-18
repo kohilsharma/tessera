@@ -18,6 +18,7 @@ import {
   type FlashcardCitation,
   type ReviewGrade,
 } from "@/api/client";
+import { queryState } from "@/components/queryState";
 import { EmptyState, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
 import { citationLabel } from "@/components/CitationChip";
 import { EntryRegister, FilterRegister } from "@/components/indexArchetype";
@@ -200,17 +201,10 @@ export default function Study() {
     );
   if (me.data.role !== "student") return <RefusedState role="Students">Flashcards are available only to Students.</RefusedState>;
 
-  if (query.isPending) return <PendingState>Loading your flashcards…</PendingState>;
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load your flashcards: ${query.error.message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+  const record = queryState(query, { pending: "Loading your flashcards…", failure: "Could not load your flashcards" });
+  if (!record.ready) return record.state;
 
-  const deck = query.data;
+  const deck = record.data;
   const card = deck.items[0];
   const allCards = all.data?.cards ?? [];
   const allEnvelope = all.data ? { ...all.data, cards: allCards, total: all.data.total ?? allCards.length } : null;

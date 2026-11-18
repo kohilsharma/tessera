@@ -21,13 +21,14 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
-from tessera.clustering.config import CLUSTERABLE_TEXT_MODES, DEFAULT_STORY_CATEGORY, review_threshold
+from tessera.clustering.config import DEFAULT_STORY_CATEGORY, review_threshold
 from tessera.clustering.naming import name_new_story, story_slug
 from tessera.embeddings import EmbeddingProvider, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.lib.cache import Cache
 from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_sql
+from tessera.lib.text_modes import CLUSTERABLE_TEXT_MODES
 from tessera.synthesis import SynthesisProvider
 
 log = logging.getLogger("tessera.clustering")
@@ -190,8 +191,9 @@ def nearest_story(engine: Engine, vector: list[float], seen_since: datetime, exc
 
 
 def assign_to_story(engine: Engine, candidate: Candidate, story: NearestStory, status: str) -> bool:
-    """The one writer of a Story Assignment onto an existing Story, for both outcomes the band produces: an accepted assignment,
-    which grows the Story, and a proposal held for review, which does not touch it at all (#50)."""
+    """The clustering pass's writer of a Story Assignment onto an existing Story, for both outcomes the band produces: an accepted
+    assignment, which grows the Story, and a proposal held for review, which does not touch it at all (#50). Review
+    (`review.py`), Story merge (`merge.py`) and Enrichment (`run_connector`) write assignments too, each under its own locks."""
     with engine.begin() as conn:
         # Lock and revalidate the exact vectors used for scoring. Enrichment may run beside clustering and NULL a vector after
         # candidates and centroids were read; membership must never commit from that stale snapshot.

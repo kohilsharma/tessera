@@ -30,13 +30,10 @@ from tessera.generation.config import (
     MAX_EVIDENCE_ARTICLES,
     NEAR_DUPLICATE_SIMILARITY,
 )
-from tessera.lib.corpus_counts import ANALYSIS_TEXT_MODES
 from tessera.lib.encoding import dumps, has_lone_surrogate, utf8, utf16_len, utf16_prefix
 from tessera.lib.list_query import JS_WHITESPACE, JS_WS_RUN
 from tessera.lib.story_membership import accepted_centroid_sql, accepted_membership_sql
-
-# `manual_fixture` has no rung on the enrichment ladder (ADR-0024); for an EvidenceSet it counts as full text (ADR-0027).
-EVIDENCE_TEXT_MODE_RANK = {"metadata_only": 0, "feed_excerpt": 1, "api_content": 2, "licensed_full_text": 3, "manual_fixture": 3}
+from tessera.lib.text_modes import weakest_analysis_text_mode
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # Postgres `[:space:]`, passed as a bind so SQLAlchemy does not read `:space` in the regex as a parameter.
@@ -108,11 +105,6 @@ def excerpt_of(analysis_text: str) -> str:
 
 def distinct_publisher_count(selected: list[SelectedEvidence]) -> int:
     return len({row.publisher_id for row in selected})
-
-
-def weakest_analysis_text_mode(modes: list[str]) -> str | None:
-    """ADR-0027: the set's rung is its weakest member's; the ladder's own order breaks a tie."""
-    return min(modes, key=lambda m: (EVIDENCE_TEXT_MODE_RANK[m], ANALYSIS_TEXT_MODES.index(m)), default=None)
 
 
 def evidence_data_mode(selected: list[SelectedEvidence]) -> str:

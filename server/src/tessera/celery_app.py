@@ -1,7 +1,8 @@
 """The Celery app (ADR-0041): one broker, one queue per pipeline, one guarded UTC Beat.
 
-The API only publishes (`send_task` by name, so it never imports a task body); the worker registers the tasks in
-`tessera.ingestion.tasks`. Task names and payloads are versioned explicitly and are not BullMQ's: nothing here reads a BullMQ job.
+The API only publishes (`send_task` by name through `tessera.jobs.JobQueue`, so it never imports a task body); each worker
+registers its pipeline's tasks through `tessera.jobs.register_tasks`. Task names and payloads are versioned explicitly and are not
+BullMQ's: nothing here reads a BullMQ job.
 """
 
 from celery import Celery, bootsteps

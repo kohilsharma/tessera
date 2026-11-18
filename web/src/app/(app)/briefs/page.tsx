@@ -15,7 +15,8 @@ import {
   SortFieldFilter,
   useListQueryParams,
 } from "@/components/listControls";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { IndexState } from "@/components/queryState";
+import { EntryList, PendingState } from "@/components/uiStates";
 
 // Story 34's advanced controls, now on the Index archetype (#32): the owned list
 // reads in the same vocabulary as the corpus it draws from, so a reader learns
@@ -72,20 +73,15 @@ function BriefsIndex() {
         </>
       }
     >
-      {query.isPending && <PendingState>Loading your Briefs…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load Briefs: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
       {/* The same two empty states Stories keeps apart: filters that matched
           nothing are the owner's to undo, an owner with no Briefs yet has
           nothing to clear and wants the way to their first one. */}
-      {query.isSuccess && query.data.items.length === 0 && (
-        <EmptyState>
-          {list.hasFilters ? (
+      <IndexState
+        query={query}
+        pending="Loading your Briefs…"
+        failure="Could not load Briefs"
+        empty={
+          list.hasFilters ? (
             <>
               <p>No Briefs match these filters.</p>
               <button type="button" onClick={list.clearFilters}>
@@ -96,9 +92,9 @@ function BriefsIndex() {
             <p>
               You have no Briefs yet. <Link href="/briefs/new">Create one</Link>.
             </p>
-          )}
-        </EmptyState>
-      )}
+          )
+        }
+      />
       {page && (
         <EntryList total={page.total}>
           {page.items.map((brief) => (

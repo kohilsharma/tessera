@@ -7,8 +7,9 @@ bracketed tokens it finds, so `[A1]` must appear before any other bracket. No br
 
 
 from tessera.generation.config import DEFAULT_SYNTHESIS_MAX_TOKENS
-from tessera.generation.evidence import EVIDENCE_TEXT_MODE_RANK, SelectedEvidence, without_citation_brackets
+from tessera.generation.evidence import SelectedEvidence, without_citation_brackets
 from tessera.lib.encoding import iso_ms, utf16_prefix
+from tessera.lib.text_modes import carries_full_permitted_text
 from tessera.synthesis.base import SynthesisRequest
 
 SYSTEM = (
@@ -52,11 +53,6 @@ EXCERPT_WORDING = [
     "or present in some of the selected reporting and not the rest, or a coverage difference "
     "within the selected evidence set.",
 ]
-
-
-def carries_full_permitted_text(data_mode: str) -> bool:
-    """`carriesFullPermittedText` in `backend/src/entities/Article.ts`: the whole permitted report, not an excerpt."""
-    return EVIDENCE_TEXT_MODE_RANK[data_mode] >= EVIDENCE_TEXT_MODE_RANK["licensed_full_text"]
 
 
 def build_analysis_prompt(evidence: list[SelectedEvidence], lens: str, data_mode: str, params: dict) -> str:

@@ -1,25 +1,79 @@
-"""One Beat owner and durable, at-most-once delivery for the three worker pipelines (S01-23)."""
+"""One Beat owner and durable, at-most-once delivery for the three worker pipelines (S01-23).
+
+Each pipeline is a `Pipeline`: its queue, its two versioned tasks and the Redis key that stands in for BullMQ's `jobId` rule (it
+refuses a job whose id exists). The key holds the Celery task id of the job that set it, so only that job can free it or move its
+expiry: a late finish never frees the lock of a newer job. `JobQueue` is what the Admin trigger and a tick publish through;
+`register_tasks` gives a worker the two tasks, and the run task owns the lock from claim to release around the domain work.
+"""
 
 import logging
+import time
 import uuid
 from collections.abc import Callable
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from threading import Event, Thread
 from typing import Any
 
 import httpx
+from celery import Celery
 from celery.beat import Scheduler
 from redis import Redis
 from sqlalchemy import Engine, text
 
+from tessera.celery_app import CLUSTERING_QUEUE, GRAPH_QUEUE, INGESTION_QUEUE
 from tessera.db.guards import Refused
-from tessera.lib import run_lock
 from tessera.generation.evidence import truncate_ms
+from tessera.lib.list_query import is_uuid
 
 BEAT_KEY = "tessera:beat:owner"
 BEAT_TTL = 30
-PIPELINES = ("ingestion", "clustering", "graph")
+# The reference's worker is stopped most of the time, so a queued job can wait for days; its key must outlive that wait.
+QUEUED_TTL_SECONDS = 7 * 24 * 3600
+# Once a worker has the job, renewed every ten seconds. A killed worker's key expires; its Postgres receipt needs reconciling.
+RUNNING_TTL_SECONDS = 3600
+
+
+@dataclass(frozen=True)
+class Pipeline:
+    queue: str
+    run_task: str
+    tick_task: str
+    lock_key: Callable[[Any], str]  # from the run task's payload; raising refuses the job before any receipt
+    log: logging.Logger | None = None  # where `job.completed` and `job.failed` go; ingestion logs neither
+
+
+def connector_lock_key(payload: Any) -> str:
+    """BullMQ's `jobId: connectorId`: one run per connector at a time."""
+    connector_id = payload.get("connectorId") if isinstance(payload, dict) else None
+    if not connector_id or not is_uuid(str(connector_id)):
+        raise ValueError("ingestion.run_connector.v1 job has a malformed connectorId")
+    return f"tessera:ingestion:run:{connector_id}"
+
+
+INGESTION = Pipeline(INGESTION_QUEUE, "ingestion.run_connector.v1", "ingestion.tick.v1", connector_lock_key)
+# The whole corpus (the whole graph) is the subject, so the key is a constant (`CLUSTERING_RUN_JOB_ID`, `GRAPH_RUN_JOB_ID`). Its
+# tick enqueues through the same lock, so a scheduled run and an Admin press on the hour cannot become two runs.
+CLUSTERING = Pipeline(CLUSTERING_QUEUE, "clustering.run.v1", "clustering.tick.v1",
+                      lambda _payload: "tessera:clustering:run:clustering-run", logging.getLogger("tessera.clustering"))
+GRAPH = Pipeline(GRAPH_QUEUE, "graph.run.v1", "graph.tick.v1",
+                 lambda _payload: "tessera:graph:run:graph-run", logging.getLogger("tessera.graph"))
+PIPELINES = (INGESTION, CLUSTERING, GRAPH)
+
+# KEYS[1] = key, ARGV[1] = owner, ARGV[2] = seconds. Both act only while the key still holds the caller's id.
+_DELETE_IF_OWNER = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0"
+_EXPIRE_IF_OWNER = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('EXPIRE', KEYS[1], ARGV[2]) end return 0"
+
+
+def renew(redis: Redis, key: str, owner: str, ttl: int) -> bool:
+    return bool(redis.eval(_EXPIRE_IF_OWNER, 1, key, owner, ttl))
+
+
+def release(redis: Redis, key: str, owner: str) -> None:
+    redis.eval(_DELETE_IF_OWNER, 1, key, owner)
+
+
 _UNKNOWN_PROVIDER: ContextVar[bool] = ContextVar("unknown_provider_outcome", default=False)
 
 
@@ -38,9 +92,9 @@ def broker_redis(redis_url: str) -> Redis:
 
 
 def refuse_bullmq_schedules(redis: Redis) -> None:
-    for queue in PIPELINES:
-        if redis.zcard(f"bull:{queue}:repeat"):
-            raise Refused(f"BullMQ schedules remain on {queue}; stop Node and rehearse the drain before starting Celery.")
+    for pipeline in PIPELINES:
+        if redis.zcard(f"bull:{pipeline.queue}:repeat"):
+            raise Refused(f"BullMQ schedules remain on {pipeline.queue}; stop Node and rehearse the drain before starting Celery.")
 
 
 class BeatScheduler(Scheduler):
@@ -62,12 +116,12 @@ class BeatScheduler(Scheduler):
             self.owns_lock = True
 
     def tick(self, *args: Any, **kwargs: Any) -> float:
-        if not run_lock.renew(self.redis, BEAT_KEY, self.owner, BEAT_TTL):
+        if not renew(self.redis, BEAT_KEY, self.owner, BEAT_TTL):
             raise Refused("Beat lost its Redis lease; stop this process before taking ownership again.")
         return super().tick(*args, **kwargs)
 
     def apply_entry(self, entry: Any, producer: Any = None) -> None:
-        if not run_lock.renew(self.redis, BEAT_KEY, self.owner, BEAT_TTL):
+        if not renew(self.redis, BEAT_KEY, self.owner, BEAT_TTL):
             raise Refused("Beat lost its Redis lease before publication.")
         # Cron has minute precision. The slot is also the delivery id, so a late duplicate cannot run twice.
         slot = self.app.now().replace(second=0, microsecond=0).isoformat()
@@ -77,7 +131,7 @@ class BeatScheduler(Scheduler):
 
     def close(self) -> None:
         if self.owns_lock:
-            run_lock.release(self.redis, BEAT_KEY, self.owner)
+            release(self.redis, BEAT_KEY, self.owner)
             self.owns_lock = False
         self.redis.close()
 
@@ -111,15 +165,15 @@ def run_delivery(engine: Engine, redis: Redis, key: str, task_id: str, work: Cal
                 return None
             stopped = Event()
 
-            def renew() -> None:
+            def heartbeat_loop() -> None:
                 while not stopped.wait(10):
                     try:
-                        run_lock.renew(redis, key, task_id, 3600)
+                        renew(redis, key, task_id, RUNNING_TTL_SECONDS)
                     except Exception:
                         # Postgres still fences the work. Never abandon a provider call with an unknown outcome.
                         logging.getLogger("tessera.jobs").exception("worker lease renewal failed")
 
-            heartbeat = Thread(target=renew, daemon=True)
+            heartbeat = Thread(target=heartbeat_loop, daemon=True)
             heartbeat.start()
             status = "completed"
             provider_token = _UNKNOWN_PROVIDER.set(False)
@@ -141,12 +195,6 @@ def run_delivery(engine: Engine, redis: Redis, key: str, task_id: str, work: Cal
             conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": key})
             conn.commit()
 
-def publish_once(engine: Engine, redis: Redis, key: str, queued_ttl: int, publish: Callable[[str], None]) -> bool:
-    """Persists a receipt, then `publish(task_id)`s. False, publishing nothing, when the subject is queued, running or unresolved.
-    A publish that raises leaves the receipt `unknown` and the key held: the broker may have taken it, so an operator reconciles."""
-    return publish_delivery(engine, redis, key, str(uuid.uuid4()), queued_ttl, publish)
-
-
 def publish_delivery(engine: Engine, redis: Redis, key: str, task_id: str, ttl: int, publish: Callable[[str], None]) -> bool:
     """Persist before publication. An uncertain broker write stays blocked for reconciliation, even after Redis loss."""
     with engine.connect() as conn:
@@ -167,7 +215,7 @@ def publish_delivery(engine: Engine, redis: Redis, key: str, task_id: str, ttl: 
                 conn.commit()
             except BaseException:
                 conn.rollback()
-                run_lock.release(redis, key, task_id)  # no receipt exists, so nothing may hold the key for its 7-day TTL
+                release(redis, key, task_id)  # no receipt exists, so nothing may hold the key for its 7-day TTL
                 raise
             try:
                 publish(task_id)
@@ -179,3 +227,72 @@ def publish_delivery(engine: Engine, redis: Redis, key: str, task_id: str, ttl: 
         finally:
             conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": key})
             conn.commit()
+
+
+class JobQueue:
+    """The only path a run happens by: the Admin trigger and the tick both publish here, and a worker is what executes."""
+
+    def __init__(self, pipeline: Pipeline, celery: Celery, redis: Redis, engine: Engine) -> None:
+        self.pipeline = pipeline
+        self.celery = celery
+        self.redis = redis
+        self.engine = engine
+
+    def enqueue_run(self, payload: dict[str, Any] | None = None) -> bool:
+        """Persists a receipt, then publishes. False, publishing nothing, when the subject is queued, running or unresolved.
+        A publish that raises leaves the receipt `unknown` and the key held: the broker may have taken it, so an operator reconciles."""
+        p = self.pipeline
+        return publish_delivery(
+            self.engine, self.redis, p.lock_key(payload), str(uuid.uuid4()), QUEUED_TTL_SECONDS,
+            lambda task_id: self.celery.send_task(p.run_task, args=[] if payload is None else [payload], queue=p.queue, task_id=task_id),
+        )
+
+    def enqueue_tick(self) -> str:
+        """No lock, as in the reference: a tick only enqueues, and each run carries its own dedupe."""
+        task_id = str(uuid.uuid4())
+        self.celery.send_task(self.pipeline.tick_task, args=[], queue=self.pipeline.queue, task_id=task_id)
+        return task_id
+
+
+def enqueue_one_run(context: Any) -> bool:
+    """The clustering and graph tick: it only enqueues, through the lock the Admin trigger takes."""
+    return context.queue.enqueue_run()
+
+
+def register_tasks(app: Celery, pipeline: Pipeline, context: Any, run: Callable[[Any, Any], Any],
+                   tick: Callable[[Any], Any] = enqueue_one_run) -> None:
+    """`context` carries `engine` and `queue` (a `JobQueue`). The engine opens no connection until the first job, so building it
+    before the worker forks is safe. The tasks read the context off their own app, not from a closure: Celery serves the callable
+    first registered under a name, so a closure would keep answering with a stale context when a second app is built in one process
+    (the test suite builds several). The pipeline and its handlers are fixed per task name, so the closure may hold those."""
+    app.worker_context = context  # type: ignore[attr-defined]
+
+    @app.task(name=pipeline.run_task, bind=True)
+    def run_v1(task: Any, payload: Any = None) -> None:
+        context = task.app.worker_context
+        key = pipeline.lock_key(payload)
+        run_delivery(context.engine, context.queue.redis, key, task.request.id,
+                     lambda: run_holding_lock(pipeline, context.queue.redis, key, task.request.id, lambda: run(context, payload)))
+
+    @app.task(name=pipeline.tick_task, bind=True)
+    def tick_v1(task: Any) -> None:
+        context = task.app.worker_context
+        run_delivery(context.engine, context.queue.redis, f"tessera:{pipeline.queue}:tick", task.request.id,
+                     lambda: tick(context))
+
+
+def run_holding_lock(pipeline: Pipeline, redis: Redis, key: str, task_id: str, work: Callable[[], Any]) -> Any:
+    """From here a killed worker's key expires on its own; it frees the moment the job ends, so the next trigger can schedule one."""
+    started = time.monotonic()
+    try:
+        renew(redis, key, task_id, RUNNING_TTL_SECONDS)
+        result = work()
+        if pipeline.log is not None:
+            pipeline.log.info("job.completed", extra={"jobId": task_id, "jobName": pipeline.run_task, "durationMs": round((time.monotonic() - started) * 1000, 2)})
+        return result
+    except Exception as error:
+        if pipeline.log is not None:
+            pipeline.log.error("job.failed", extra={"jobId": task_id, "jobName": pipeline.run_task, "durationMs": round((time.monotonic() - started) * 1000, 2), "error": str(error)})
+        raise
+    finally:
+        release(redis, key, task_id)

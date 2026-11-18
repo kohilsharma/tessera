@@ -6,7 +6,6 @@ twice for the same evidence under the same Lens returns the run that already exi
 """
 
 import threading
-import uuid
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Request
@@ -14,17 +13,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tessera.auth.deps import current_user
-from tessera.db.models import Article, GenerationRun, Story, User
+from tessera.db.models import Article, GenerationRun, User
 from tessera.db.session import get_session
 from tessera.generation.config import GENERATION_LENSES, lens_for_role
 from tessera.generation.run import GenerationDeps, run_generation
 from tessera.generation.view import load_generation_view
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.errors import ApiError
-from tessera.lib.list_query import is_uuid
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
-from tessera.routes.stories import NOT_FOUND
+from tessera.lib.story_read import story_or_404
 from tessera.synthesis import SynthesisIdentity, SynthesisProvider, create_synthesis_provider, synthesis_provider_identity
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
@@ -46,9 +44,7 @@ def resolve_lens(requested: object, role: str) -> str:
 
 @router.get("/stories/{story_id}/analysis")
 def read_analysis(story_id: str, request: Request, user: User = Depends(current_user), session: Session = Depends(get_session)) -> JSONResponse:
-    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
-    if story is None:
-        raise ApiError(404, NOT_FOUND)
+    story = story_or_404(session, story_id)
 
     # Express's `req.query.lens` is a string for one value and an array or object for a repeated or bracketed one.
     sent = []
@@ -104,9 +100,7 @@ def request_analysis(
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> JSONResponse:
-    story = session.get(Story, uuid.UUID(story_id)) if is_uuid(story_id) else None
-    if story is None:
-        raise ApiError(404, NOT_FOUND)
+    story = story_or_404(session, story_id)
 
     # ADR-0027: the Lens comes from the role, and only an Admin names it. A Student asking for the investor Lens is refused
     # rather than quietly given their own: substituting would make the response a lie about what was asked.

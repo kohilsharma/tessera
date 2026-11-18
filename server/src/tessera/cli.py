@@ -102,7 +102,7 @@ def run_tick() -> int:
     from redis import Redis
 
     from tessera.celery_app import make_celery_app
-    from tessera.ingestion.queue import IngestionQueue
+    from tessera.jobs import INGESTION, JobQueue
 
     try:
         settings = Settings()  # type: ignore[call-arg]
@@ -112,7 +112,7 @@ def run_tick() -> int:
         return 1
     # A tick takes no lock and writes no receipt, so the engine (lazy: it never connects here) is only the constructor's requirement.
     engine = create_engine(to_sqlalchemy_url(settings.database_url))
-    task_id = IngestionQueue(make_celery_app(settings.redis_url), Redis.from_url(settings.redis_url), engine).enqueue_tick()
+    task_id = JobQueue(INGESTION, make_celery_app(settings.redis_url), Redis.from_url(settings.redis_url), engine).enqueue_tick()
     print(f"published ingestion.tick.v1 {task_id}")
     return 0
 

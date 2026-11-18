@@ -3,8 +3,8 @@
 // Ported from frontend/src/pages/adminRegisters.tsx (S01-21): the clustering ledger, the review queue and the Story merge form,
 // unchanged in markup and behaviour. Only the router link (next/link), the import paths and the worker hint (now the Celery
 // clustering worker) differ. Each owns its own requests and commands, so a refusal is stated where it happened.
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   decidePendingAssignment,
@@ -12,196 +12,105 @@ import {
   getStories,
   mergeStories,
   runClustering,
-  type AssignmentDecision,
   type ClusteringRunSummary,
   type StorySummary,
 } from "@/api/client";
-import { DashboardRegister, RegisterRow } from "@/components/dashboardArchetype";
-import { Pagination, SearchablePicker } from "@/components/listControls";
-import { EmptyState, EntryList, ErrorState, PendingState, RetryableError } from "@/components/uiStates";
-import { RUN_STATUS_LABEL, runTiming } from "./IngestionRegisters";
+import { DashboardRegister } from "@/components/dashboardArchetype";
+import { SearchablePicker } from "@/components/listControls";
+import { ErrorState, PendingState } from "@/components/uiStates";
+import { useConsoleRefresh } from "./consoleRefresh";
+import { PassRunsRegister } from "./PassRunsRegister";
+import { ReviewQueueRegister } from "./ReviewQueueRegister";
 
-// Every command here changes what the console payload says, so every one refetches it.
-function useConsoleRefresh() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["dashboard", "admin"] });
-}
-
-// #49: the clustering pass, which turns Unclustered Articles into Stories. Its command
-// sits on the register rather than on a row, because there is one pass over the whole
-// corpus and nothing to name. ADR-0026: history is read from Postgres, so this register
-// renders whether or not the worker is running.
+// #49: the clustering pass, which turns Unclustered Articles into Stories. ADR-0026: history is
+// read from Postgres, so this register renders whether or not the worker is running.
 export function ClusteringRunsRegister({ runs }: { runs: ClusteringRunSummary[] }) {
-  const refresh = useConsoleRefresh();
-  const cluster = useMutation({ mutationFn: runClustering, onSuccess: refresh });
-
   return (
-    <DashboardRegister
+    <PassRunsRegister
       heading="Clustering runs"
-      folio={`${runs.length} most recent`}
-      command={
-        <button type="button" disabled={cluster.isPending} onClick={() => cluster.mutate()}>
-          {cluster.isPending ? "Queueing…" : "Run clustering"}
-        </button>
-      }
-    >
-      {cluster.error && <ErrorState>{cluster.error.message}</ErrorState>}
-      {cluster.isSuccess && (
-        <PendingState>
+      runs={runs}
+      trigger={runClustering}
+      commandLabel="Run clustering"
+      queued={
+        <>
           Clustering queued. The pass runs hourly; a queued run appears below once the worker has executed it — start
           it with <code>uv run tessera clustering-worker</code> in <code>server/</code>.
-        </PendingState>
-      )}
-      {runs.length === 0 ? (
-        <EmptyState>
-          <p>
-            Clustering has not run yet. Until it does, ingested reporting stays Unclustered — held, but invisible to
-            browse and search.
-          </p>
-        </EmptyState>
-      ) : (
-        <EntryList>
-          {runs.map((clusteringRun) => (
-            <RegisterRow
-              key={clusteringRun.id}
-              name={`Clustering pass · ${RUN_STATUS_LABEL[clusteringRun.status]}`}
-              note={`${runTiming(clusteringRun)}${
-                clusteringRun.errorSummary ? ` · ${clusteringRun.errorSummary}` : ""
-              }`}
-              meta={[
-                { term: "Embedded", value: clusteringRun.embedded },
-                { term: "Considered", value: clusteringRun.considered },
-                { term: "Assigned", value: clusteringRun.assigned },
-                { term: "Held", value: clusteringRun.heldForReview },
-                { term: "Seeded", value: clusteringRun.seeded },
-                // Chapter 07 item 4: lands on the Stories this run seeded, filtered
-                // server-side by the run id the Story already carries.
-                {
-                  term: "New Stories",
-                  value: clusteringRun.storiesCreated > 0 ? (
-                    <Link href={`/stories?clusteringRunId=${clusteringRun.id}`}>{clusteringRun.storiesCreated}</Link>
-                  ) : (
-                    clusteringRun.storiesCreated
-                  ),
-                },
-                { term: "Unclustered", value: clusteringRun.unclustered },
-              ]}
-            />
-          ))}
-        </EntryList>
-      )}
-    </DashboardRegister>
+        </>
+      }
+      empty={
+        <p>
+          Clustering has not run yet. Until it does, ingested reporting stays Unclustered — held, but invisible to
+          browse and search.
+        </p>
+      }
+      pass="Clustering pass"
+      meta={(clusteringRun) => [
+        { term: "Embedded", value: clusteringRun.embedded },
+        { term: "Considered", value: clusteringRun.considered },
+        { term: "Assigned", value: clusteringRun.assigned },
+        { term: "Held", value: clusteringRun.heldForReview },
+        { term: "Seeded", value: clusteringRun.seeded },
+        // Chapter 07 item 4: lands on the Stories this run seeded, filtered
+        // server-side by the run id the Story already carries.
+        {
+          term: "New Stories",
+          value: clusteringRun.storiesCreated > 0 ? (
+            <Link href={`/stories?clusteringRunId=${clusteringRun.id}`}>{clusteringRun.storiesCreated}</Link>
+          ) : (
+            clusteringRun.storiesCreated
+          ),
+        },
+        { term: "Unclustered", value: clusteringRun.unclustered },
+      ]}
+    />
   );
 }
 
-// #50: the band beneath the auto-accept threshold, as a queue rather than a ledger —
-// every row is a decision only a person can make, and until they make it the Article is
-// invisible to every reader. Its own request, so it states its own loading, refusal,
-// empty and populated treatments inside the register.
-//
-// #100: the queue paginates, because the header's "31 awaiting a decision" against ten
-// rows with no way to reach the rest reads as lost data. Local page state rather than a
-// URL param: this register lives inside the Admin console, not at a route of its own,
-// so there is no address to share and no back/forward to honour — a filter change is
-// the thing a URL param is for, and a page turn is not a filter change.
+// #50: the band beneath the auto-accept threshold. Until somebody decides a row, its Article
+// is invisible to every reader (#100: the queue pages, see ReviewQueueRegister).
 export function ClusteringReviewRegister() {
   const refresh = useConsoleRefresh();
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(1);
-  const review = useQuery({
-    queryKey: ["clustering", "pending", page],
-    queryFn: () => getPendingAssignments({ page }),
-  });
-  // A decision changes the queue *and* the console: accepting adds a member to a Story,
-  // which moves the publisher and Story counts the other registers state.
-  const decide = useMutation({
-    mutationFn: ({ articleId, decision }: { articleId: string; decision: AssignmentDecision }) =>
-      decidePendingAssignment(articleId, decision),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["clustering", "pending"] });
-      void refresh();
-    },
-  });
-  // #100: a decision removes its row, so the last page can shrink to nothing under the
-  // page the register is on — clamped here rather than inside Pagination, because it is
-  // the queue that changed, not the reader's position in it. An effect rather than a
-  // render-time setPage, which would flip state mid-render.
-  useEffect(() => {
-    if (review.data && page > review.data.totalPages) setPage(review.data.totalPages);
-  }, [review.data, page]);
-
   return (
-    <DashboardRegister
+    <ReviewQueueRegister
       heading="Clustering review"
-      folio={review.data ? `${review.data.total} awaiting a decision` : "Pending Story Assignments"}
-    >
-      {review.isPending && <PendingState>Loading the review queue…</PendingState>}
-      {review.isError && (
-        <RetryableError
-          message={review.error.message}
-          onRetry={() => void review.refetch()}
-          retrying={review.isFetching}
-        />
-      )}
-      {decide.error && <ErrorState>{decide.error.message}</ErrorState>}
-      {review.data &&
-        (review.data.items.length === 0 ? (
-          <EmptyState>
-            <p>
-              Nothing is waiting on a decision. Clustering holds an Article here when its best Story is a close call
-              rather than a clear match.
-            </p>
-          </EmptyState>
-        ) : (
-          <>
-            <EntryList total={review.data.total}>
-              {review.data.items.map((proposal) => {
-                const deciding = decide.isPending && decide.variables?.articleId === proposal.id;
-                return (
-                  <RegisterRow
-                    key={proposal.id}
-                    // Not a link, unlike a Story row: a pending Article has no record
-                    // page — the API refuses it for the same reason this queue exists.
-                    // Its publisher and date are the row's own address instead.
-                    name={proposal.title}
-                    note={`${proposal.publisher.name} · ${new Date(proposal.publishedAt).toLocaleString()}`}
-                    meta={[
-                      { term: "Score", value: proposal.score?.toFixed(2) ?? "unscored" },
-                      {
-                        term: "Proposed Story",
-                        // The Story *is* readable — it has accepted members — so a
-                        // reviewer can open what the proposal claims this reporting
-                        // belongs to before deciding.
-                        value: <Link href={`/stories/${proposal.proposedStory.id}`}>{proposal.proposedStory.title}</Link>,
-                      },
-                      { term: "Category", value: proposal.proposedStory.category },
-                    ]}
-                    action={
-                      <>
-                        <button
-                          type="button"
-                          disabled={deciding}
-                          onClick={() => decide.mutate({ articleId: proposal.id, decision: "accept" })}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deciding}
-                          onClick={() => decide.mutate({ articleId: proposal.id, decision: "reject" })}
-                        >
-                          Reject
-                        </button>
-                      </>
-                    }
-                  />
-                );
-              })}
-            </EntryList>
-            <Pagination envelope={review.data} onGoToPage={setPage} />
-          </>
-        ))}
-    </DashboardRegister>
+      idleFolio="Pending Story Assignments"
+      queryKey={["clustering", "pending"]}
+      fetchPage={(page) => getPendingAssignments({ page })}
+      decide={decidePendingAssignment}
+      // A decision changes the queue *and* the console: accepting adds a member to a Story,
+      // which moves the publisher and Story counts the other registers state.
+      onDecided={() => {
+        void queryClient.invalidateQueries({ queryKey: ["clustering", "pending"] });
+        void refresh();
+      }}
+      decisions={[["Accept", "accept"], ["Reject", "reject"]]}
+      pending="Loading the review queue…"
+      empty={
+        <p>
+          Nothing is waiting on a decision. Clustering holds an Article here when its best Story is a close call
+          rather than a clear match.
+        </p>
+      }
+      row={(proposal) => ({
+        // Not a link, unlike a Story row: a pending Article has no record
+        // page — the API refuses it for the same reason this queue exists.
+        // Its publisher and date are the row's own address instead.
+        name: proposal.title,
+        note: `${proposal.publisher.name} · ${new Date(proposal.publishedAt).toLocaleString()}`,
+        meta: [
+          { term: "Score", value: proposal.score?.toFixed(2) ?? "unscored" },
+          {
+            term: "Proposed Story",
+            // The Story *is* readable — it has accepted members — so a
+            // reviewer can open what the proposal claims this reporting
+            // belongs to before deciding.
+            value: <Link href={`/stories/${proposal.proposedStory.id}`}>{proposal.proposedStory.title}</Link>,
+          },
+          { term: "Category", value: proposal.proposedStory.category },
+        ],
+      })}
+    />
   );
 }
 

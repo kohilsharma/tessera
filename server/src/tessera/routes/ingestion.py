@@ -161,7 +161,7 @@ def run_connector_now(connector_id: str, request: Request, _admin: User = Depend
     if not connector.enabled:
         raise ApiError(422, "Connector is disabled")
     # Enqueueing the same connector while its run is queued or in flight is a no-op, so a second press is accepted and adds no run.
-    request.app.state.ingestion_queue.enqueue_connector_run(connector.id)
+    request.app.state.ingestion_queue.enqueue_run({"connectorId": str(connector.id)})
     return JSONResponse({"connectorId": connector.id, "status": "accepted"}, status_code=202)
 
 

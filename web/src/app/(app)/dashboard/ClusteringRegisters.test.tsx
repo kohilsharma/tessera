@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { jsonResponse, listEnvelope, renderWithProviders } from "@/test/renderWithProviders";
 import AdminDashboard from "./AdminDashboard";
 
-// Ported from the clustering tests of frontend/src/pages/dashboards.test.tsx (S01-21): the runs ledger, the review queue (four
-// states, decisions, pagination) and the Story merge form. The registers are the reference's markup and behaviour; what changed is
+// Ported from the clustering tests of frontend/src/pages/dashboards.test.tsx (S01-21): the runs ledger, the review queue (its
+// words, rows, decisions and what a decision refetches; the queue's states and paging are ReviewQueueRegister.test.tsx's) and the
+// Story merge form. The registers are the reference's markup and behaviour; what changed is
 // the link component and the worker hint. jsdom does no layout, so how they look is the visual parity run's.
 
 const adminPayload = (overrides: Record<string, unknown> = {}) => ({
@@ -46,6 +47,7 @@ function mockConsole({ payload = adminPayload(), pending = [] as Record<string, 
   });
 }
 const callTo = (path: string) => vi.mocked(fetch).mock.calls.find(([input]) => String(input) === path);
+const readsOf = (path: string) => vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).startsWith(path) && !(init as RequestInit | undefined)?.method).length;
 
 describe("Clustering runs register", () => {
   it("distinguishes 'clustering has not run yet' from a broken register", async () => {
@@ -101,21 +103,6 @@ describe("Clustering review register", () => {
     expect(screen.getByRole("region", { name: "Publishers" })).toBeInTheDocument();
   });
 
-  it("offers a retry when the review queue alone cannot be loaded", async () => {
-    vi.mocked(fetch).mockImplementation((input) => {
-      const url = String(input);
-      if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
-      if (url.startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse({ error: "Review queue unavailable" }, 500));
-      if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
-      if (url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
-      return Promise.resolve(jsonResponse(adminPayload()));
-    });
-    renderWithProviders(<AdminDashboard />);
-    const review = await screen.findByRole("region", { name: "Clustering review" });
-    expect(await within(review).findByRole("alert")).toHaveTextContent("Review queue unavailable");
-    expect(within(review).getByRole("button", { name: "Retry" })).toBeInTheDocument();
-  });
-
   it("distinguishes an empty review queue from a broken one", async () => {
     mockConsole();
     renderWithProviders(<AdminDashboard />);
@@ -147,47 +134,13 @@ describe("Clustering review register", () => {
     expect(callTo("/api/v1/clustering/pending/a1")?.[1]).toMatchObject({ method: "PATCH", body: JSON.stringify({ decision }) });
   });
 
-  it("states a refused decision in the review register rather than blanking the console", async () => {
-    mockConsole({ pending: [pendingAssignment()], command: jsonResponse({ error: "Pending assignment not found" }, 404) });
+  // Accepting adds a member to a Story, which moves counts the other registers state.
+  it("refetches the queue and the console after a decision", async () => {
+    mockConsole({ pending: [pendingAssignment()], command: jsonResponse({ articleId: "a1", storyId: "s1", decision: "accept" }) });
     renderWithProviders(<AdminDashboard />);
     await userEvent.click(await screen.findByRole("button", { name: "Accept" }));
-    const review = await screen.findByRole("region", { name: "Clustering review" });
-    expect(within(review).getByRole("alert")).toHaveTextContent("Pending assignment not found");
-    expect(screen.getByRole("region", { name: "Publishers" })).toBeInTheDocument();
-  });
-
-  // #100: the queue paginates rather than silently truncating, and a decision on the last row of the last page steps back.
-  it("decides a proposal from page 2 and steps back when the page it was on empties", async () => {
-    let decided = false;
-    const held = (n: number) => Array.from({ length: n }, (_, i) => pendingAssignment({ id: `a${i + 1}`, title: `Held report ${i + 1}` }));
-    vi.mocked(fetch).mockImplementation((input, init) => {
-      const url = String(input);
-      const method = (init as RequestInit | undefined)?.method;
-      if (url.startsWith("/api/v1/admin/publishers")) return Promise.resolve(jsonResponse(publisherPage));
-      if (method === "PATCH") {
-        decided = true;
-        return Promise.resolve(jsonResponse({ articleId: "a11", storyId: "s1", decision: "accept" }));
-      }
-      if (url.startsWith("/api/v1/clustering/pending?page=2")) {
-        return Promise.resolve(jsonResponse(listEnvelope(decided ? [] : [pendingAssignment({ id: "a11" })], { page: 2, total: decided ? 10 : 11, totalPages: decided ? 1 : 2 })));
-      }
-      if (url.startsWith("/api/v1/clustering/pending")) return Promise.resolve(jsonResponse(listEnvelope(held(10), { total: decided ? 10 : 11, totalPages: decided ? 1 : 2 })));
-      if (url.startsWith("/api/v1/graph/merge-proposals")) return Promise.resolve(jsonResponse({ ...listEnvelope([]), retainedDays: 7 }));
-      if (url.startsWith("/api/v1/stories")) return Promise.resolve(jsonResponse(listEnvelope([])));
-      return Promise.resolve(jsonResponse(adminPayload()));
-    });
-    renderWithProviders(<AdminDashboard />);
-
-    const review = await screen.findByRole("region", { name: "Clustering review" });
-    expect(await within(review).findByText("11 awaiting a decision")).toBeInTheDocument();
-    expect(await within(review).findByText("Entries 1–10 of 11 · Page 1 of 2")).toBeInTheDocument();
-    await userEvent.click(within(review).getByRole("button", { name: "Next" }));
-    expect(await within(review).findByText("Entries 11–11 of 11 · Page 2 of 2")).toBeInTheDocument();
-    expect(callTo("/api/v1/clustering/pending?page=2")).toBeDefined();
-
-    await userEvent.click(within(review).getByRole("button", { name: "Accept" }));
-    expect(callTo("/api/v1/clustering/pending/a11")?.[1]).toMatchObject({ method: "PATCH", body: JSON.stringify({ decision: "accept" }) });
-    expect(await within(review).findByText("Entries 1–10 of 10 · Page 1 of 1")).toBeInTheDocument();
+    await waitFor(() => expect(readsOf("/api/v1/clustering/pending")).toBe(2));
+    await waitFor(() => expect(readsOf("/api/v1/dashboard/admin")).toBe(2));
   });
 });
 

@@ -16,10 +16,11 @@ import {
   strongestOf,
   useGraphNameSearch,
 } from "@/components/graphRegister";
-import { PAGE_SIZE, Pagination, SearchTermFilter, useClientPage } from "@/components/listControls";
+import { Pagination, SearchTermFilter, useClientPage } from "@/components/listControls";
 import { DateStamp, FilterRegister, IndexPage } from "@/components/indexArchetype";
 import { peakOf } from "@/components/scale";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { unreadyState } from "@/components/queryState";
+import { EmptyState, EntryList } from "@/components/uiStates";
 
 // #68: the bounded global graph, and the one reader surface in Tessera that reads a
 // different corpus from every other. ADR-0028 — the graph is firehose-derived and
@@ -123,8 +124,7 @@ export default function Graph() {
   const { nameQuery, setNameQuery, shown, matchIds, revealId, setRevealId } = useGraphNameSearch(
     view?.nodes ?? [],
   );
-  const { page, setPage, totalPages } = useClientPage(shown.length, PAGE_SIZE, nameQuery);
-  const pageOfNames = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const { items: pageOfNames, envelope: namePage, setPage } = useClientPage(shown, nameQuery);
 
   return (
     <IndexPage
@@ -167,25 +167,13 @@ export default function Graph() {
                   ))}
                 </EntryList>
               )}
-              {shown.length > PAGE_SIZE && (
-                <Pagination
-                  envelope={{ page, pageSize: PAGE_SIZE, total: shown.length, totalPages }}
-                  onGoToPage={setPage}
-                />
-              )}
+              {namePage.totalPages > 1 && <Pagination envelope={namePage} onGoToPage={setPage} />}
             </DashboardRegister>
           </>
         ) : undefined
       }
     >
-      {query.isPending && <PendingState>Reading the graph…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not load the knowledge graph: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
-        />
-      )}
+      {unreadyState(query, { pending: "Reading the graph…", failure: "Could not load the knowledge graph" })}
       {/* Nothing to draw is not a failure and does not read like one: the request answered,
           and what would fill the picture is stated as the rule that governs it. But there
           are two different empty graphs here and a reader is owed the one in front of them.

@@ -16,7 +16,8 @@ import {
   TickerFilter,
   useListQueryParams,
 } from "@/components/listControls";
-import { EmptyState, EntryList, PendingState, RetryableError } from "@/components/uiStates";
+import { IndexState } from "@/components/queryState";
+import { EmptyState, EntryList, PendingState } from "@/components/uiStates";
 
 // The third page on the Index archetype (#32). A result is an Article in the
 // corpus, so it is registered like one: its Publisher and its Story in the
@@ -96,23 +97,22 @@ function SearchIndex() {
       {!q.trim() && !ticker.trim() && (
         <EmptyState>Enter a search term or a Ticker to find Articles across the corpus.</EmptyState>
       )}
-      {(query.isPending && (q.trim() || ticker.trim())) && <PendingState>Searching…</PendingState>}
-      {query.isError && (
-        <RetryableError
-          message={`Could not run this search: ${(query.error as Error).message}`}
-          onRetry={() => query.refetch()}
-          retrying={query.isFetching}
+      {(q.trim() || ticker.trim()) && (
+        <IndexState
+          query={query}
+          pending="Searching…"
+          failure="Could not run this search"
+          empty={
+            <>
+              <p>No Articles match {q.trim() ? <>“{q}”</> : <>the Ticker {ticker}</>}.</p>
+              {list.hasFilters && (
+                <button type="button" onClick={list.clearFilters}>
+                  Clear filters
+                </button>
+              )}
+            </>
+          }
         />
-      )}
-      {query.isSuccess && query.data.items.length === 0 && (
-        <EmptyState>
-          <p>No Articles match {q.trim() ? <>“{q}”</> : <>the Ticker {ticker}</>}.</p>
-          {list.hasFilters && (
-            <button type="button" onClick={list.clearFilters}>
-              Clear filters
-            </button>
-          )}
-        </EmptyState>
       )}
       {page && (
         <EntryList total={page.total}>

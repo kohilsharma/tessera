@@ -24,7 +24,7 @@ from tessera.lib.coverage_spectrum import build_coverage_spectrum
 from tessera.lib.encoding import is_number, iso_ms
 from tessera.lib.list_query import parse_date
 from tessera.lib.story_membership import accepted_membership_sql
-from tessera.routes.stories import STORY_CATEGORIES, spectra
+from tessera.lib.story_read import STORY_CATEGORIES, spectra
 
 COMPARABLE_STORY_LIMIT = 10
 COMPARABLE_STORIES_CACHE_KEY = "comparable-stories:v3"  # the writers of membership (#138, #140) delete it, as the reference's do

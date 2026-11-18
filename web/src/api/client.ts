@@ -383,7 +383,7 @@ export function getStories(params: StoryListParams = {}): Promise<ListEnvelope<S
 }
 
 export function getStory(id: string): Promise<StoryDetail | null> {
-  return getJsonOrNull(`/api/v1/stories/${id}`, "Could not load this Story");
+  return getJsonOrNull(`/api/v1/stories/${id}`, "Could not load Story");
 }
 
 // #53: the flagship. Mirrors backend/src/entities/GenerationRun.ts and AnalysisClaim.ts. CONTEXT.md "Lens" — one
@@ -511,7 +511,7 @@ export function getPublishers(q: string): Promise<{ items: PublisherSuggestion[]
 }
 
 export function getArticle(id: string): Promise<ArticleDetail | null> {
-  return getJsonOrNull(`/api/v1/articles/${id}`, "Could not load this Article");
+  return getJsonOrNull(`/api/v1/articles/${id}`, "Could not load Article");
 }
 
 // #22: mirrors backend/src/routes/search.ts's hybrid (FTS + vector, RRF) search.
@@ -599,7 +599,7 @@ export type SearchTimelineParams = Pick<SearchParams, "q" | "category" | "dateFr
 export function searchTimeline(params: SearchTimelineParams): Promise<SearchTimelineResult> {
   return getJson(
     `/api/v1/search/timeline${toQueryString(params)}`,
-    "Could not lay this search out on a timeline",
+    "Could not build this timeline",
   );
 }
 
@@ -696,7 +696,7 @@ export type EdgeCitations = { weight: number; citations: EdgeCitation[] };
 export function getEntityNeighbourhood(entityId: string, theme?: string | null): Promise<Neighbourhood> {
   return getJson(
     `/api/v1/graph/entities/${entityId}${toQueryString({ theme: theme ?? undefined })}`,
-    "Could not load this Entity's neighbourhood",
+    "Could not load this Entity",
   );
 }
 
@@ -711,7 +711,7 @@ export function getEdgeCitations(
 ): Promise<EdgeCitations | null> {
   return getJsonOrNull(
     `/api/v1/graph/entities/${entityId}/edges/${otherEntityId}${toQueryString({ theme: theme ?? undefined })}`,
-    "Could not load the reporting behind this connection",
+    "Could not load the reporting behind this link",
   );
 }
 

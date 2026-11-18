@@ -3,11 +3,10 @@
 // Ported from frontend/src/components/timelineRegister.tsx (S01-11). Unchanged except that the URL state goes
 // through next/navigation, as in listControls.tsx.
 import { useId, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { LENS_LABELS, type Timeline, type TimelineEvent } from "@/api/client";
 import { ArticleEntry, DateStamp, EntryLedger, FilterRegister } from "@/components/indexArchetype";
-import { DateRangeFilter, SearchTermFilter } from "@/components/listControls";
+import { DateRangeFilter, SearchTermFilter, useListQueryParams } from "@/components/listControls";
 import { EntryList } from "@/components/uiStates";
 
 // CONTEXT.md "Timeline": a Story's reporting ordered over time with the analytical
@@ -291,22 +290,14 @@ function EventRow({ event }: { event: TimelineEvent }) {
 // longer names a bucket on this axis heals to no selection rather than to whichever
 // bucket is nearby (periodSpan).
 export function TimelineRegister({ timeline }: { timeline: Timeline }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const setSearchParams = (next: URLSearchParams) => router.push(next.size > 0 ? `${pathname}?${next}` : pathname, { scroll: false });
+  const list = useListQueryParams();
   const [articleQuery, setArticleQuery] = useState("");
 
-  const period = searchParams.get("period") ?? "";
-  const from = searchParams.get("from") ?? "";
-  const to = searchParams.get("to") ?? "";
+  const period = list.get("period");
+  const from = list.get("from");
+  const to = list.get("to");
 
-  const updateParam = (key: string, value: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setSearchParams(next);
-  };
+  const updateParam = (key: string, value: string) => list.updateFilter(key, value, { scroll: false });
 
   // A day at a time, because a native date input speaks in days: a bucket belongs to a
   // day wherever its own start falls inside one, on every granularity. Lexical compare,

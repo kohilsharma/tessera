@@ -3,10 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ApiError, ANALYSIS_TEXT_MODES, getArticle, type AnalysisTextMode, type TermsClass } from "@/api/client";
+import { ANALYSIS_TEXT_MODES, getArticle, type AnalysisTextMode, type TermsClass } from "@/api/client";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 import { Rail } from "@/components/rail";
-import { EmptyState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
+import { queryState } from "@/components/queryState";
 import { Leaning, LeaningAttribution } from "@/components/primitives";
 import leaningStyles from "@/components/primitives.module.css";
 
@@ -50,21 +50,14 @@ export default function ArticleDetailPage() {
   const { id } = useParams<{ id: string }>();
   const query = useQuery({ queryKey: ["article", id], queryFn: () => getArticle(id) });
 
-  if (query.isPending) return <PendingState>Loading Article…</PendingState>;
-  if (query.isError && query.error instanceof ApiError && query.error.status === 403)
-    return <RefusedState>{query.error.message}</RefusedState>;
-  if (query.isError)
-    return (
-      <RetryableError
-        message={`Could not load Article: ${(query.error as Error).message}`}
-        onRetry={() => query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+  const record = queryState(query, {
+    pending: "Loading Article…",
+    failure: "Could not load Article",
+    notFound: <><p>Article not found.</p><Link href="/articles">Browse Articles</Link></>,
+  });
+  if (!record.ready) return record.state;
 
-  if (!query.data) return <EmptyState><p>Article not found.</p><Link href="/articles">Browse Articles</Link></EmptyState>;
-
-  const article = query.data;
+  const article = record.data;
   const mode = describeMode(article.analysisTextMode);
   const termsLabel = TERMS_CLASS_LABELS[article.publisher.termsClass] ?? article.publisher.termsClass;
 

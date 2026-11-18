@@ -36,8 +36,6 @@ def review_threshold(similarity: float) -> float:
     return max(0, similarity - 0.1)
 
 
-CLUSTERABLE_TEXT_MODES = ["feed_excerpt", "api_content", "licensed_full_text"]
-
 # What a Story is called when the naming call does not answer usefully (#51): the medoid's own title, and the broadest category.
 DEFAULT_STORY_CATEGORY = "world"
 

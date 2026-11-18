@@ -6,7 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ApiError, deleteAdminUser, getAdminUser, updateAdminUser, USER_ROLES, type AdminUser, type UserRole } from "@/api/client";
 import { DateStamp } from "@/components/indexArchetype";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { EmptyState, ErrorState, PendingState, RefusedState, RetryableError } from "@/components/uiStates";
+import { queryState } from "@/components/queryState";
+import { ErrorState, RefusedState } from "@/components/uiStates";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
 
 const roleLabels: Record<UserRole, string> = { student: "Student", investor: "Investor", admin: "Admin" };
@@ -34,10 +35,9 @@ export default function AdminUserDetail() {
   const [confirmRole, setConfirmRole] = useState<UserRole | null>(null);
   const [confirmActive, setConfirmActive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  if (query.isPending) return <main><PendingState>Loading this user…</PendingState></main>;
-  if (query.isError) return <main>{query.error instanceof ApiError && query.error.status === 403 ? <RefusedState role="your role">{query.error.message}</RefusedState> : <RetryableError message={query.error.message} onRetry={() => query.refetch()} retrying={query.isFetching} />}</main>;
-  const user = query.data;
-  if (!user) return <main><EmptyState><p>This user no longer exists.</p></EmptyState></main>;
+  const record = queryState(query, { pending: "Loading this user…", notFound: <p>This user no longer exists.</p> });
+  if (!record.ready) return <main>{record.state}</main>;
+  const user = record.data;
   return (
     <main className="record">
       <RecordMasthead folio="User account" back={{ to: "/admin/users", label: "All users" }} title={user.email} dek={user.active ? "This account can authenticate." : "This account is deactivated and cannot authenticate."} ledger={[{ term: "Role", value: roleLabels[user.role] }, { term: "Status", value: user.active ? "Active" : "Deactivated" }, { term: "Created", value: <DateStamp iso={user.createdAt} withTime /> }]} />

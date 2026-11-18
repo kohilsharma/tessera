@@ -24,11 +24,22 @@ import {
 //
 // `preserveOnClear` is what "Clear filters" keeps: sort everywhere, plus the
 // search term on /search — clearing filters there must not also clear the query.
+//
+// A write pushes a new address and scrolls to the top, unless it says otherwise: a
+// reading inside one page (a Story's timeline, the Entity drawer) keeps its scroll,
+// and the drawer replaces, so opening and closing it fills no back-button trail.
+type Navigation = { replace?: boolean; scroll?: false };
+
 export function useListQueryParams(preserveOnClear: readonly string[] = ["sort"]) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const setSearchParams = (next: URLSearchParams) => router.push(next.size > 0 ? `${pathname}?${next}` : pathname);
+  const setSearchParams = (next: URLSearchParams, { replace = false, scroll }: Navigation = {}) => {
+    const url = next.size > 0 ? `${pathname}?${next}` : pathname;
+    const navigate = replace ? router.replace : router.push;
+    if (scroll === false) navigate(url, { scroll });
+    else navigate(url);
+  };
 
   const get = (key: string): string => searchParams.get(key) ?? "";
 
@@ -38,9 +49,9 @@ export function useListQueryParams(preserveOnClear: readonly string[] = ["sort"]
   const sortDir: "asc" | "desc" = rawSortDir === "asc" ? "asc" : "desc";
   const dateFrom = get("dateFrom");
   const dateTo = get("dateTo");
-  const page = Number(get("page") || "1") || 1;
+  const page = Math.max(1, Number(get("page") || "1") || 1);
 
-  function updateFilters(entries: Record<string, string>) {
+  function updateFilters(entries: Record<string, string>, navigation?: Navigation) {
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries(entries)) {
       if (value) next.set(key, value);
@@ -49,11 +60,11 @@ export function useListQueryParams(preserveOnClear: readonly string[] = ["sort"]
     // A narrower filter can shrink the result set below the current page, which
     // would otherwise land the reader on an empty page 4 of 2.
     next.delete("page");
-    setSearchParams(next);
+    setSearchParams(next, navigation);
   }
 
-  function updateFilter(key: string, value: string) {
-    updateFilters({ [key]: value });
+  function updateFilter(key: string, value: string, navigation?: Navigation) {
+    updateFilters({ [key]: value }, navigation);
   }
 
   function clearFilters() {
@@ -477,27 +488,34 @@ export function SearchablePicker<T extends { id: string }>({
 // list contract so the shape isn't restated here.
 export type PaginationEnvelope = Omit<ListEnvelope<unknown>, "items">;
 
-// A page over a list the page already holds in full — a graph's names, a
-// neighbourhood's neighbours, a search's lanes — rather than one the server pages.
-// The same clamp-and-reset shape every such list needs: the page can never sit
-// past the end of a list that narrowed under it, and it starts over when the
-// `resetKey` does (a typed query, a changed facet), so a narrowed list is always
-// read from its first page. The URL-driven lists use `useListQueryParams`
-// instead, which pages through the address bar; this is the stateful sibling.
 // The one page size, because the plans set one for the whole product: "Page size is 20
 // everywhere a list paginates, unless an item says otherwise" (docs/archive/course/plans/00-index.md).
 // Client-paged rails read it from here so they cannot drift from the routes, which take
-// theirs from listQuery's DEFAULT_PAGE_SIZE. A list that genuinely needs another number
-// passes it and says why at the call site.
+// theirs from listQuery's DEFAULT_PAGE_SIZE.
 export const PAGE_SIZE = 20;
 
-export function useClientPage(total: number, pageSize: number, resetKey: string) {
+// A page over a list the page already holds in full — a graph's names, a
+// neighbourhood's neighbours, a search's lanes — rather than one the server pages:
+// the rows to draw and the envelope Pagination states. Clamped, so the page can
+// never sit past the end of a list that narrowed under it.
+export function clientPage<T>(items: readonly T[], page: number) {
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  return {
+    items: items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE),
+    envelope: { page: current, pageSize: PAGE_SIZE, total: items.length, totalPages },
+  };
+}
+
+// The stateful sibling of the URL-driven lists (`useListQueryParams` pages through
+// the address bar): it starts over when the `resetKey` does (a typed query, a
+// changed facet), so a narrowed list is always read from its first page.
+export function useClientPage<T>(items: readonly T[], resetKey: string) {
   const [page, setPage] = useState(1);
   useEffect(() => {
     setPage(1);
   }, [resetKey]);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  return { page: Math.min(page, totalPages), setPage, totalPages };
+  return { ...clientPage(items, page), setPage };
 }
 
 export function Pagination({

@@ -11,9 +11,8 @@ from sqlalchemy.orm import Session
 
 from tessera.lib.cache import Cache, ttl_from_env
 from tessera.lib.story_membership import accepted_membership_sql
+from tessera.lib.text_modes import ANALYSIS_TEXT_MODES
 
-# CONTEXT.md "Analysis Text Mode", weakest first (`ANALYSIS_TEXT_MODES` in `backend/src/entities/Article.ts`).
-ANALYSIS_TEXT_MODES = ("metadata_only", "feed_excerpt", "api_content", "licensed_full_text", "manual_fixture")
 USER_ROLES = ("student", "investor", "admin")
 CACHE_KEY = "corpus-counts:v1"
 

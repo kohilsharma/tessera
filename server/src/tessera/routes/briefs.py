@@ -32,7 +32,7 @@ from tessera.lib.image_validation import IMAGE_MIME_TYPES, sniff_image_type
 from tessera.lib.list_query import is_uuid, js_trim, paginate, parse_list_query, to_envelope
 from tessera.lib.public_views import to_public_story
 from tessera.lib.routing import ExpressRoute
-from tessera.routes.stories import STORY_CATEGORIES, spectra
+from tessera.lib.story_read import STORY_CATEGORIES, spectra
 from tessera.storage import FileStorageProvider, delete_quietly
 
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
