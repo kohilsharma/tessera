@@ -419,6 +419,22 @@ def test_the_same_search_reads_the_cached_answer_instead_of_asking_again(world):
     assert world.h.sql("SELECT count(*) FROM flashcard_generation_cache")[0][0] == 1
 
 
+def test_a_cached_deck_its_narrowed_terms_class_empties_asks_the_provider_again(world):
+    world.search_story()
+    blank = [{"question": "Left unanswered?", "answer": "", "citations": ["A1"]}, {"question": "Also blank?", "answer": "", "citations": ["A2"]}]
+    world.spy.answer = json.dumps({"cards": blank})
+    assert search(world).status_code < 300
+    world.h.sql("UPDATE publishers SET \"termsClass\" = 'internal_only'")
+    world.spy.requests.clear()
+    world.spy.answer = json.dumps({"cards": [{"question": "Which pilot line target was set?", "answer": "2027 output", "citations": ["A1"]}]})
+    assert [c["answer"] for c in search(world).json()["cards"]] == ["2027 output"]
+    assert len(world.spy.tasks("flashcard_cards")) == 1
+    assert world.h.sql("SELECT count(*) FROM flashcard_generation_cache")[0][0] == 1
+    world.spy.requests.clear()
+    search(world)
+    assert world.spy.tasks("flashcard_cards") == []
+
+
 def test_a_search_with_no_match_is_an_empty_deck_not_an_error(world):
     res = search(world, q="zzzz nothing matches")
     assert (res.status_code, res.json()) == (201, {"query": "zzzz nothing matches", "cards": []})

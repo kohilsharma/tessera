@@ -99,24 +99,25 @@ def generate_search_deck(
     prompt = "\n".join(f"[{row.evidence_id}] {row.title}: {row.excerpt}" for row in selected) + f"\nAnswer length: {answer_length}"
     content_hash = hashlib.sha256(utf8(prompt) + utf8(f"\0{count}\0{answer_length}")).hexdigest()
     cached = session.execute(text('SELECT "response" FROM "flashcard_generation_cache" WHERE "contentHash" = :hash'), {"hash": content_hash}).first()
-    if cached is None:
+    cards = parse_cards(cached.response, selected, answer_length) if cached else []
+    # The key does not cover Terms Classes, so a narrowed Publisher can leave a cached response with no card to serve. That
+    # asks the provider again, or the search would fail without a call until its evidence changed.
+    if not any(card["modelWritten"] for card in cards):
         session.commit()  # no connection is held across a model call
         raw = provider.complete(SynthesisRequest(
             task="flashcard_cards", json=True, max_tokens=count * 100,
             system="Write concise study flashcards. Every card must cite one or more evidence ids.", prompt=prompt,
         ))
-    else:
-        raw = cached.response
-    cards = parse_cards(raw, selected, answer_length)
-    # One row the model skipped is a card with our own question, but a provider that wrote no question at all (a rate limit
-    # answering `{}`) has not produced a deck, and every card would be filler.
-    if not any(card["modelWritten"] for card in cards):
-        raise EmptyDeckError()
-    # Cached only once it has proven usable, or a rate limit's empty answer would replay the failure forever.
-    if cached is None:
+        cards = parse_cards(raw, selected, answer_length)
+        # One row the model skipped is a card with our own question, but a provider that wrote no question at all (a rate limit
+        # answering `{}`) has not produced a deck, and every card would be filler.
+        if not any(card["modelWritten"] for card in cards):
+            raise EmptyDeckError()
+        # Cached only once it has proven usable, or a rate limit's empty answer would replay the failure forever.
         session.execute(
             text('''INSERT INTO "flashcard_generation_cache" ("contentHash", "response", "createdAt")
-                    VALUES (:hash, :response, date_trunc('milliseconds', now())) ON CONFLICT DO NOTHING'''),
+                    VALUES (:hash, :response, date_trunc('milliseconds', now()))
+                    ON CONFLICT ("contentHash") DO UPDATE SET "response" = EXCLUDED."response"'''),
             {"hash": content_hash, "response": without_lone_surrogates(raw)},
         )
     evidence_set = freeze_evidence_with(session, None, selected)
