@@ -1,7 +1,9 @@
 # 41. Product migration targets and student intelligence scope
 
 Date: 2026-10-24
-Status: Accepted planning direction; not implemented
+Status: Accepted planning direction. Stage 01 implemented the application stack targets (Next.js,
+  FastAPI, SQLAlchemy, Alembic, Celery, Clerk); hosting and providers are amended below; the student
+  intelligence scope is not implemented.
 Extends: ADR-0038 and ADR-0039. Supersedes ADR-0040's minor-facing target for the
 initial alpha. Course architecture ADRs describe the existing implementation until an
 authorized migration replaces it; their historical requirements do not constrain these targets.

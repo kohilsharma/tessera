@@ -8,6 +8,8 @@ Deliverable and exit gate: one reviewable release record links the selected buil
 
 Handoff after 07: once the initial observation period ends, review actual task completion, feedback and operating records, then decide the next improvement or cohort from that evidence. The post-observation review is not a pre-invitation condition.
 
+**Amended for now by ADR-0044 and ADR-0045 (2026-12-10).** Hosting is one AWS instance running the app in containers, with restic backups to S3 and a second store outside AWS, in place of the OVH Singapore VPS and OVH Object Storage below. Models are open weights chosen by measurement, free hosts first, in place of OpenRouter billing. Where they differ, those ADRs govern. Their invite-only Preview is not the alpha: a Preview invitation does not meet this spec's invitation gate.
+
 ## Problem Statement
 
 Migration parity and successful feature implementation do not establish release readiness. The alpha depends on eligible reporting, supported published claims, private ownership, predictable paid work, invitation-only admission, a usable operator routine and a recovery path that can restore the actual product. A quote, a configured backup, a successful happy-path login or a passing citation-ID check alone cannot prove these outcomes.

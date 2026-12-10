@@ -2,7 +2,7 @@
 
 Date: 2026-07-25
 Status: Course-first priority superseded by ADR-0038 after course completion. The architecture
-history below is retained.
+history below is retained. ADR-0006 overrode its ingestion scope: full live ingestion was built first.
 
 ## Context
 
