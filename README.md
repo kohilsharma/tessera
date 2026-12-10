@@ -21,8 +21,8 @@ locally. Nothing is deployed.
 The course is complete. The [seven ordered specifications](docs/specs/startup-rework/README.md)
 define the student-first product rework: migration, usable news evidence, Story intelligence,
 private research, redesign, learning/tutor and release verification. They have received an
-independent review. Stage 01, the migration to FastAPI and Next.js, is built and tracked as GitHub
-epic #119. The Express/TypeORM/BullMQ/Vite reference was removed in #147; its last commit is
+independent review. Stage 01, the migration to FastAPI and Next.js, is finished (GitHub epic #119,
+closed). The Express/TypeORM/BullMQ/Vite reference was removed in #147; its last commit is
 `43ce581`, and `git show 43ce581:backend/<path>` reads any file. Stages 02-07 are not yet approved.
 
 Use the [documentation guide](docs/README.md) for current references and the
@@ -111,7 +111,7 @@ uv run tessera seed
 
 Alembic reads `DATABASE_URL` from the shell; the application commands also read `server/.env`.
 Sign in with `student+clerk_test@example.com`, `investor+clerk_test@example.com` or
-`admin+clerk_test@example.com`; new accounts use the password `tessera-demo`. Clerk rejects `.local`
+`admin+clerk_test@example.com`; the seeded accounts use the password `tessera-demo`. Clerk rejects `.local`
 addresses, so the fixtures use Clerk test addresses. The seed imports them through `import_users`,
 embeds only with the Mock, and leaves an unchanged rerun with the same rows, identity mappings and
 cover files. **Seeding is the only way a fixture Admin exists**; any other Admin comes from
@@ -215,7 +215,8 @@ Never do that to real data or frozen evidence.
 
 ## Where things are
 
-`/` is the signed-out front door, and everything below it needs an account. `/stories` is the
+`/` is the signed-out front door; `/login`, `/register` and `/status` are open too, and every other
+route needs an account. `/stories` is the
 corpus and `/stories/:id` is one Story with its cited analysis, coverage spectrum
 and timeline. `/search` is hybrid search, Postgres full-text and pgvector cosine fused by
 reciprocal rank, and `/timeline` reads a search as one lane per Story. `/graph` draws the
@@ -236,7 +237,7 @@ server/
   src/tessera/celery_app.py, jobs.py              three Celery queues and one Beat
   extract/                  Readability CLI the extraction pass shells out to
 web/                 Next.js App Router, Clerk, Base UI, Recharts, Cytoscape.js for the graph
-docs/adr/            43 decision records; an ADR beats the spec where they disagree
+docs/adr/            45 decision records; an ADR beats the spec where they disagree
 docs/architecture/   four generated diagrams: data model, request lifecycle,
                      async pipeline, caching layers (drawn for the Express reference)
 ```
@@ -293,4 +294,5 @@ Monitoring and alerting were outside the graded build. The current product direc
 in ADR-0038/0041 and the ordered specs; existing Investor functionality remains preserved.
 
 The course evaluation harness scoped in ADR-0011 (clustering precision and recall against the
-labelled fixtures, plus the generation validation pass rate) was never built.
+labelled fixtures, plus the generation validation pass rate) is not in the repo: a one-off sliver ran
+locally on 2026-09-05, and its code was never committed.

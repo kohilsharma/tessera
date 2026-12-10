@@ -6,6 +6,7 @@ no-training is contractual" clause in its rights exception, both **superseded by
 is an NVIDIA endpoint for embeddings and Google's free tier for synthesis, which is the provider this
 ADR's own research calls training-eligible. The exception itself survives, on ADR-0032's reasoning
 rather than on a contract. The RAM analysis, the TEI demotion and `vector(1024)` are unchanged.
+Its hosted-default clause is superseded by ADR-0025.
 Partially supersedes: ADR-0017 (serving path + fallback list only — `vector(1024)`,
   the HNSW cosine index, and the `EmbeddingProvider` interface are unchanged)
 Depends on: ADR-0003 (provider interfaces), ADR-0015 (local demo)

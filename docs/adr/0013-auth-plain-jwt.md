@@ -1,7 +1,8 @@
 # 13. Auth: plain JWT (no refresh rotation); API-level RBAC
 
 Date: 2026-07-25
-Status: Accepted
+Status: Accepted for API-level RBAC, which still stands. The plain-JWT sign-in describes the retired
+  Node build; Clerk sessions replaced it (ADR-0043).
 Refines: v3 auth design; satisfies project-statement §1–§2, §5
 
 ## Context

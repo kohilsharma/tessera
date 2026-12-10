@@ -1,7 +1,7 @@
 # Tessera domain glossary
 
-The canonical words for code, docs and conversation. Definitions describe the current reference
-build; *(product target)* marks a planned term (ADR-0041). Decisions live in `docs/adr/`.
+The canonical words for code, docs and conversation. Definitions describe the current build;
+*(product target)* marks a planned term (ADR-0041). Decisions live in `docs/adr/`.
 
 ## Core artifacts
 

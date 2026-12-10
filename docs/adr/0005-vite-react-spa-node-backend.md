@@ -1,7 +1,8 @@
 # 5. Vite + React SPA frontend; Node/Express backend (supersedes old-spec stack)
 
 Date: 2026-07-25
-Status: Accepted
+Status: Superseded by ADR-0041 (server stack) and ADR-0042 (`web/`). Stage 01 replaced this Node build
+  and removed it (#147, last commit `43ce581`); the record below is history.
 Supersedes: the stack described in `ai-news-intelligence-spec.md` §10 and the old AGENTS.md
 
 ## Context

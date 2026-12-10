@@ -3,7 +3,9 @@
 The architecture record for the system as it stood in the Node reference build, with every claim linked to the line of code that
 makes it true. Those links are pinned to commit `43ce581`, the last commit before `backend/` and `frontend/` were removed (stage 01,
 #147). The same seams now live in `server/src/tessera/` (see `AGENTS.md`, "Seams"); the diagrams below describe the reference's
-shape, which the port kept, except that BullMQ queues became Celery queues with one Beat. The four diagrams are standalone HTML — open them straight from disk, no build step
+shape, which the port kept. What changed: three Celery workers (one per queue, concurrency 1 each) and a separate
+Beat replaced the one BullMQ worker process, FastAPI replaced Express, Clerk sessions replaced JWT, and Next.js replaced
+Vite. The four diagrams are standalone HTML — open them straight from disk, no build step
 and no server.
 
 ## Diagrams
@@ -18,10 +20,10 @@ and no server.
 `App.tsx` is only the route table and `api/client.ts` is the single frontend fetch layer. A public
 read enters an authenticated Express route, verifies JWT/RBAC, reads Postgres, and returns a bounded
 view. Search uses `hybridSearchArticleIds()` in
-[backend/src/lib/hybridSearch.ts:70](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/lib/hybridSearch.ts#L70), combining Postgres
+[backend/src/lib/hybridSearch.ts:96](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/lib/hybridSearch.ts#L96), combining Postgres
 full-text and hosted-vector ranks with reciprocal rank fusion (`RRF_K = 60`). The search route
 rejoins Stories before it serializes an item, so an Unclustered Article cannot leak into a reader
-surface ([backend/src/routes/search.ts:63](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/routes/search.ts#L63)).
+surface ([backend/src/routes/search.ts:111](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/routes/search.ts#L111)).
 
 The shared predicate is [acceptedMembership](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/lib/storyMembership.ts#L17). Evidence
 selection uses the same predicate ([backend/src/generation/evidence.ts:121](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/generation/evidence.ts#L121));
@@ -77,16 +79,16 @@ Postgres is the graph store. ADR-0019 rejects a graph database because recursive
 and transactional writes already provide the bounded read picture and Article-cited edges this
 course scope needs ([docs/adr/0019-knowledge-graph-gkg-bounded.md](../adr/0019-knowledge-graph-gkg-bounded.md)).
 The graph write pass is `runEntityResolution`; the read pass is `loadGraphView`, which uses one
-`REPEATABLE READ` snapshot for its bounded statements ([backend/src/graph/loadGraphView.ts:328](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/graph/loadGraphView.ts#L328)).
+`REPEATABLE READ` snapshot for its bounded statements ([backend/src/graph/loadGraphView.ts:189](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/graph/loadGraphView.ts#L189)).
 Clustering assignment and merge paths lock the rows they score with `SELECT ... FOR UPDATE`
-([backend/src/clustering/runClustering.ts:178](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/clustering/runClustering.ts#L178)).
+([backend/src/clustering/runClustering.ts:182](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/clustering/runClustering.ts#L182)).
 
 ## Caching and external boundaries
 
 External systems sit behind ports and adapters: `SynthesisProvider`, `EmbeddingProvider` and
 `MarketProvider`, each with an environment-selected OpenAI-compatible/Tiingo implementation and a
 deterministic Mock. The selectors are [synthesis](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/synthesis/index.ts#L36),
-[embeddings](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/embeddings/index.ts#L1) and [market](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/market/index.ts#L28);
+[embeddings](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/embeddings/index.ts#L27) and [market](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/market/index.ts#L28);
 provider/model identity is recorded in generated rows ([generation seam](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/generation/runGeneration.ts#L357)).
 See also [ADR-0025](../adr/0025-provider-architecture-openai-compatible-hosts.md).
 
@@ -98,7 +100,7 @@ There are three distinct cache mechanisms:
 2. Market quotes are read through a Redis-backed `quoteResult()` seam with a TTL; a cached null
    means "this Ticker has no quote", while provider failure is not cached
    ([backend/src/market/index.ts:44](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/market/index.ts#L44)). Market Read prose has
-   its own content-hash Redis key ([backend/src/market/marketRead.ts:99](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/market/marketRead.ts#L99)).
+   its own content-hash Redis key ([backend/src/market/marketRead.ts:195](https://github.com/kohilsharma/tessera/blob/43ce581/backend/src/market/marketRead.ts#L195)).
 3. The Investor dashboard's `comparableStories()` register is a Redis read cache over a Postgres
    query, with a short TTL and an explicit invalidation. Postgres stays the source of truth: with
    Redis unavailable the route simply reads it directly.

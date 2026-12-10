@@ -1,7 +1,8 @@
 # 19. Knowledge graph un-deferred: GKG-backed, bounded + curated (supersedes the deferral in ADR-0002)
 
 Date: 2026-07-26
-Status: Accepted
+Status: Accepted, with its "scoped to the Story/Brief in view" clause corrected by ADR-0028: the graph is
+  firehose-derived and rolling.
 Supersedes: the "entity graph deferred" decision of ADR-0002 (the cited-synthesis flagship stands)
 Depends on: ADR-0018 (GKG ingestion), ADR-0009 (Stories), ADR-0017 (embeddings)
 

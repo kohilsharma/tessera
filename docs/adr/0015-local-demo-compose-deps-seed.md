@@ -1,7 +1,7 @@
 # 15. Local demo: Docker Compose for stateful deps + native app + seed script
 
 Date: 2026-07-25
-Status: Accepted
+Status: Accepted for development. Amended by ADR-0044: the hosted Preview runs the app in containers.
 Depends on: ADR-0007 (fixtures), ADR-0005 (stack)
 Satisfies: project-statement "all demos run on local machine"
 
