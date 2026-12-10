@@ -160,11 +160,18 @@ build; *(product target)* marks a planned term (ADR-0041). Decisions live in `do
 - **Record Cap**: the DOC API's 250-record limit with no paging. A run asks for the maximum and
   states on the IngestionRun when it hit the cap. _Avoid_: reading `discovered` as "everything that
   matched".
-- **Retention Window**: seven days from *storage*, after which a GDELT-derived Article is removed:
-  only GKG or DOC rows still `metadata_only`, or rows whose connector was deleted. RSS reporting,
-  text-enriched rows, Articles a Story or Brief holds, and the Curated Corpus outlive it; GKG
-  Annotations go with their Article. _Avoid_:
-  expiring on `publishedAt`.
+- **Retention Window**: a configured period from *storage*, seven days by default, after which a
+  GDELT-derived Article is removed: only GKG or DOC rows still `metadata_only`, or rows whose
+  connector was deleted. RSS reporting, text-enriched rows, Articles a Story or Brief holds, and the
+  Curated Corpus outlive it; GKG Annotations go with their Article. _Avoid_: expiring on
+  `publishedAt`.
+
+## Release
+
+- **Preview** *(product target)*: an invite-only hosted instance of the current product, for
+  rehearsing releases and showing the product to invited people. Not the alpha: a Preview
+  invitation is not an alpha invitation and does not satisfy spec 07's invitation gate.
+  (ADR-0044) _Avoid_: staging, beta, production, alpha.
 
 ## Not built
 

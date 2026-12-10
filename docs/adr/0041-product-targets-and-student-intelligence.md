@@ -54,3 +54,12 @@ free rclone remote, with database, uploads, usable keys and local working record
 The later OVH S3-compatible destination is selected by repository URL and credentials;
 existing snapshots must be copied and recovery verified before retiring the old repository.
 This amendment authorizes no purchase or deployment.
+
+## Amendment: Preview hosting and model selection (2026-12-10)
+
+[ADR-0044](0044-preview-hosting-one-instance-pull-releases.md) hosts an invite-only Preview on one
+AWS instance with containers, pulled releases and restic backups to S3 plus a store outside AWS.
+That replaces, for now, the OVH hosting target and the OVH backup destination above.
+[ADR-0045](0045-open-weight-models-chosen-by-measurement.md) chooses open-weight models by
+measurement, free hosts first, in place of OpenRouter consolidated billing for now. Preview
+invitations are not alpha invitations; the release-journey condition above still governs the alpha.
