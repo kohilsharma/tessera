@@ -1,0 +1,77 @@
+# 44. Preview hosting: one small instance, containers, pulled releases
+
+Date: 2026-12-10
+Status: Accepted
+Amends: ADR-0041 (hosting target and backup destination, for now) and ADR-0015 (the hosted
+instance runs in containers; development stays native). Brings spec 07's deployment forward for
+the Preview only; where they differ, this record overrides spec 07.
+
+## Context
+
+Spec 07 deploys last, on one OVH Singapore VPS with OVH Object Storage backups, and the
+2026-11-14 amendment to ADR-0041 defers OVH until the product is finished. Tessera now needs a
+hosted instance earlier: to rehearse the release, backup and recovery path that every later stage
+reuses, and to show the current product to invited people. Hosting starts on AWS. Leaving it
+must stay a restore and a DNS change, not a rewrite.
+
+## Decision
+
+**The Preview** is an invite-only hosted instance of the current product. Sign-up is closed
+(Clerk invitations only). Preview invitations are not alpha invitations: spec 07's invitation
+gate and ADR-0041's "complete the agreed release journeys before invitations" still govern the
+alpha.
+
+**Host.** One EC2 t4g.small (arm64, 2 GiB) in ap-south-1, with CPU credits in standard mode so a
+burst throttles instead of billing. Measured on the live stack over a full hour that included the
+clustering and graph passes: peak working set about 1.1 GiB, average 0.14 core against a
+sustained baseline of 0.4 core. Swap and the firehose bound below cover the rest.
+
+**Shape.** Docker Compose on the instance: Caddy, web, API, the three workers and one Beat (one
+server image, several commands), Postgres with pgvector, and Redis. ADR-0015's native layout stays
+the development layout.
+
+**Releases are pulled.** CI builds arm64 images on GitHub-hosted arm64 runners and pushes them to
+GHCR. A timer on the instance pulls the release tag and restarts what changed. CI holds no cloud
+credentials and the instance opens no inbound SSH port: operator shell access, such as the
+cutover restore, goes through SSM Session Manager on the instance role. Rollback deploys the
+previous tag, so Alembic migrations stay backward compatible for one release. OpenTofu under
+`infra/aws/` creates the AWS pieces.
+
+**Front.** Cloudflare (free plan) for DNS, proxy and TLS. The instance admits 80 and 443 only from
+Cloudflare's address ranges.
+
+**Backups.** restic, encrypted, to S3 and to a second store outside AWS, because closing the
+account closes the bucket. This replaces, for now, the "later OVH S3-compatible destination" in
+ADR-0041's amendment.
+
+**Firehose bound.** The Retention Window becomes a setting, seven days by default. The Preview runs
+two days, so the database fits the instance's disk and page cache.
+
+**Which database is the record.** Until the Preview runs always-on, the development database is
+primary and the Preview's database is disposable. Going always-on is one cutover: restore the
+latest backup on the instance, stop the development Beat, and work on clones afterwards. Two
+primaries never ingest at once.
+
+**Serving rights stay open.** Invite-only limits who sees what Tessera serves; it grants no right
+to serve it. Terms Class serving (ADR-0032) is unchanged, and spec 07's requirement to settle
+serving rights still stands before the alpha and before any public access.
+
+**Identity.** The Preview uses a Clerk production instance on its own domain. Production user ids
+differ from development ones, so ADR-0043's import and reconciliation apply.
+
+## Considered options
+
+- **OVH Singapore now (ADR-0041's target).** Deferred, not rejected. Nothing in the Compose file,
+  images or pull timer is AWS-specific.
+- **A 4 GiB instance.** Several times the cost; the measured working set fits 2 GiB with a bounded
+  firehose.
+- **Push deploys (CI to the cloud provider's identity, registry and run-command services).** Ties
+  CI to one provider's identity. Pulling from GHCR works the same on any later host.
+- **Zero-downtime deploys (Kamal).** A few seconds of restart per release is acceptable for an
+  invite-only Preview.
+
+## Consequences
+
+- Leaving AWS means restoring the restic backup on another Linux host and pointing DNS at it. Only
+  `infra/aws/` and the S3 repository are AWS-specific.
+- The instance holds a long-lived read-only registry token, kept outside the repo.
