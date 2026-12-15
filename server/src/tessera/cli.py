@@ -15,6 +15,7 @@ from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
 from tessera.embeddings.reembed import DEFAULT_BATCH, run_command as run_re_embed
 from tessera.embeddings.bench import DEFAULT_MAX_TOKENS, run_command as run_embedding_bench
+from tessera.generation.acceptance import DEFAULT_MAX_CALLS, run_command as run_generation_acceptance
 from tessera.generation.verify_hashes import compare_selection, verify_hashes
 from tessera.settings import Settings
 
@@ -184,6 +185,19 @@ def main(argv: list[str] | None = None) -> int:
     bench_parity.add_argument("--a", required=True)
     bench_parity.add_argument("--b", required=True)
     bench_parity.add_argument("--out", required=True, help="directory for parity.md and parity.json")
+    acc = commands.add_parser("generation-acceptance", help="measure a synthesis candidate through run_generation on a clone (ADR-0045)")
+    acc_commands = acc.add_subparsers(dest="acceptance_command", required=True)
+    acc_cases = acc_commands.add_parser("cases", help="write the N most recently updated Stories with two accepted members, both Lenses each")
+    acc_cases.add_argument("--count", type=int, required=True)
+    acc_cases.add_argument("--out", required=True, help="case file to write")
+    acc_run = acc_commands.add_parser("run", help="run every case with the configured provider; write report.md and report.json")
+    acc_run.add_argument("--cases", required=True)
+    acc_run.add_argument("--out", required=True, help="directory for report.md and report.json")
+    acc_run.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS, help="never send more provider calls than this")
+    acc_stored = acc_commands.add_parser("stored", help="the same totals from GenerationRuns already on the clone, with no call")
+    acc_stored.add_argument("--provider", required=True, help="the provider origin recorded on the runs")
+    acc_stored.add_argument("--model", required=True)
+    acc_stored.add_argument("--out", required=True, help="directory for report.md and report.json")
     reembed = commands.add_parser("re-embed", help="move every stored Article vector to the configured embedding model, then recompute Story centroids (ADR-0040)")
     reembed.add_argument("--apply", action="store_true", help="write; without it, print the counts and stop")
     reembed.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="Articles per provider request and per commit")
@@ -214,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
         return verify_evidence(args.ts_selection)
     if args.command == "re-embed":
         return run_re_embed(args)
+    if args.command == "generation-acceptance":
+        return run_generation_acceptance(args)
     if args.command == "embedding-bench":
         return run_embedding_bench(args)
     try:
