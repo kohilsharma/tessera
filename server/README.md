@@ -265,8 +265,8 @@ job is never forced open.
 ## Embedding bench (PV-04, #197; ADR-0045)
 
 Measures which embedding model finds the Articles a reader should see together, and whether two hosts serving the same weights
-agree. Run it against a restored clone, never the `tessera` database (the guard refuses it); it needs only `DATABASE_URL`.
-It creates a scratch table `bench_vectors` on the clone, outside Alembic.
+agree. Run it against a restored clone, never the `tessera` database (refused even with `TESSERA_ALLOW_REFERENCE=1`); it needs only `DATABASE_URL`.
+It creates a scratch table `bench_vectors` on the clone, outside Alembic, and drops its rows for Articles no longer embedded.
 
 ```
 uv run tessera embedding-bench cases  --out cases.json
@@ -284,6 +284,6 @@ uv run tessera embedding-bench parity --a NAME --b NAME --out DIR
   `bench_vectors`, then writes `DIR/report.md` and `report.json`: recall@5, MRR@10 and the failed-embedding count per candidate,
   beside the stored vectors scored as "current model (formed these Stories, so biased upward)". Re-running resumes: a candidate
   embeds only the Articles it lacks, matched by candidate name only, so give a changed model, host or input style a new name. It refuses to start if characters / 4 over the remaining hosted work exceeds `--max-tokens`,
-  and stops if a host returns a vector that is not 1024 wide.
+  and stops if a host returns a vector that is not 1024 wide. A failed batch is retried one Article at a time.
 - `parity` writes `DIR/parity.md` and `parity.json`: per-Article cosine between two candidates, with min, 1st percentile and mean.
   It exits 1 unless the minimum is at least 0.99, and lists the Articles below it.

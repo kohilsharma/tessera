@@ -22,7 +22,7 @@ import httpx
 from sqlalchemy import Engine, create_engine, text
 
 from tessera.db.engine import database_url
-from tessera.db.guards import Refused, refuse_reference_database
+from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.embeddings import (
     INPUT_STYLES,
     EmbeddingProvider,
@@ -100,6 +100,10 @@ def ensure_table(engine: Engine) -> None:
             "CREATE TABLE IF NOT EXISTS bench_vectors (candidate text NOT NULL, article_id uuid NOT NULL, "
             "embedding vector(1024) NOT NULL, PRIMARY KEY (candidate, article_id))"
         ))
+        # the table has no FK: drop vectors of Articles pruned or unembedded since the last run, so they never rank or count
+        conn.execute(text(
+            "DELETE FROM bench_vectors b WHERE NOT EXISTS (SELECT 1 FROM articles a WHERE a.id = b.article_id AND a.embedding IS NOT NULL)"
+        ))
 
 
 # --- cases ---------------------------------------------------------------------------------------------------------------
@@ -146,11 +150,13 @@ def estimate_tokens(chars: int) -> int:
 
 
 def embed_corpus(engine: Engine, candidate: Candidate, provider: EmbeddingProvider, pending: list[tuple[str, str]]) -> str:
-    """Returns the last error text of a failed batch, or "". A failed batch stores nothing, so a resumed run retries it. A vector of the
-    wrong width raises `WrongDimensions` and stops the run: nothing of that model can be compared."""
+    """Returns the last error text of a failed request, or "". A failed batch is retried one Article at a time, so one bad Article
+    fails alone; what still fails stores nothing, and a resumed run retries it. A vector of the wrong width raises `WrongDimensions`
+    and stops the run: nothing of that model can be compared."""
     last_error = ""
-    for start in range(0, len(pending), BATCH):
-        batch = pending[start:start + BATCH]
+
+    def embed(batch: list[tuple[str, str]]) -> bool:
+        nonlocal last_error
         try:
             vectors = provider.embed_batch([t for _, t in batch], "passage")
         except WrongDimensions:
@@ -158,12 +164,19 @@ def embed_corpus(engine: Engine, candidate: Candidate, provider: EmbeddingProvid
         except (RuntimeError, httpx.HTTPError) as error:
             key = getattr(provider, "api_key", "")  # a host may echo the key in an error body, and this text goes into the report
             last_error = f"{type(error).__name__}: {str(error).replace(key, '***') if key else str(error)}"[:200]
-            continue
+            return False
         with engine.begin() as conn:
             conn.execute(
                 text("INSERT INTO bench_vectors (candidate, article_id, embedding) VALUES (:c, CAST(:a AS uuid), CAST(:v AS vector)) ON CONFLICT DO NOTHING"),
                 [{"c": candidate.name, "a": article, "v": to_vector_literal(vector)} for (article, _), vector in zip(batch, vectors)],
             )
+        return True
+
+    for start in range(0, len(pending), BATCH):
+        batch = pending[start:start + BATCH]
+        if not embed(batch) and len(batch) > 1:
+            for item in batch:
+                embed([item])
     return last_error
 
 
@@ -337,6 +350,8 @@ def run_command(args) -> int:
     try:
         url = database_url()
         refuse_reference_database(url)
+        if url.database == REFERENCE_DATABASE:  # the bench writes bench_vectors: no override, not even TESSERA_ALLOW_REFERENCE
+            raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': run the bench on a restored clone")
         engine = create_engine(url)
         try:
             if args.bench_command == "cases":

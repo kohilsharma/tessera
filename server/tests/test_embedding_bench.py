@@ -247,6 +247,31 @@ def test_the_command_refuses_the_reference_database(tmp_path, monkeypatch, capsy
         assert "refusing to touch the database named 'tessera'" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
+    monkeypatch.setenv("TESSERA_ALLOW_REFERENCE", "1")  # stack.env sets it; the bench still refuses
+    for argv in (["cases", "--out", "c.json"], ["parity", "--a", "x", "--b", "y", "--out", "o"]):
+        assert main(["embedding-bench", *argv]) == 1
+        assert "refusing to touch the database named 'tessera'" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_one_bad_article_fails_alone_and_pruned_articles_leave_the_bench(seed):
+    def host(request):
+        inputs = json.loads(request.content)["input"]
+        if any(t.startswith("b0\n") for t in inputs):
+            return httpx.Response(400, text="too long")
+        return httpx.Response(200, json={"data": [{"embedding": MockEmbeddingProvider().embed(t), "index": i} for i, t in enumerate(inputs)]})
+
+    hosted = Candidate("hosted", "https://host/v1", "m", "plain", "K")
+    with httpx.Client(transport=httpx.MockTransport(host)) as client:
+        row = by_name(run_bench(seed.engine, case_doc(seed), [hosted], max_tokens=10_000, environ={"K": "k"}, client=client))["hosted"]
+    assert (row["embedded"], row["failed"]) == (len(seed.corpus) - 1, 1) and "too long" in row["lastError"]
+
+    run_bench(seed.engine, case_doc(seed), MOCKS[:1], max_tokens=1)
+    seed.sql("UPDATE articles SET embedding = NULL WHERE id = :i", i=seed.loose)
+    run_bench(seed.engine, case_doc(seed), MOCKS[:1], max_tokens=1)
+    assert seed.held("mockA") == len(seed.corpus) - 1
+    assert parity(seed.engine, "mockA", "mockA")["compared"] == len(seed.corpus) - 1
+
 
 def test_the_three_commands_end_to_end_on_a_clone(seed, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
