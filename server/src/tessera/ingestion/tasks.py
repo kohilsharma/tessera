@@ -78,11 +78,16 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
         heartbeat_url = task.app.worker_context.heartbeat_url
         if not heartbeat_url:
             return
-        logging.getLogger("httpx").setLevel(logging.WARNING)  # its INFO request line contains the secret URL
+        # httpx's INFO request line contains the secret URL; quiet it for this call only, so fetch.py keeps its logs.
+        httpx_log = logging.getLogger("httpx")
+        level = httpx_log.level
+        httpx_log.setLevel(logging.WARNING)
         try:
             httpx.get(heartbeat_url, timeout=10).raise_for_status()
         except Exception as error:
             log.warning("heartbeat ping failed: %s", type(error).__name__)
+        finally:
+            httpx_log.setLevel(level)
 
 
 def build_worker_context(database_url: str, redis_url: str, celery: Celery, retention_window_days: int,

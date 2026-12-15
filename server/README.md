@@ -240,7 +240,7 @@ local UUID. `web/parity/live/run-import.sh` is the live acceptance run: imported
 
 ## Scheduler ownership and recovery (S01-23)
 
-`cd server && uv run tessera beat` owns the UTC schedules: ingestion at second 0 of each quarter hour, clustering hourly at :05,
+`cd server && uv run tessera beat` owns the UTC schedules: ingestion and the heartbeat ping at second 0 of each quarter hour, clustering hourly at :05,
 and graph resolution hourly at :20. Start the three existing workers in separate terminals, each with concurrency 1. Beat
 refuses another owner; Beat and workers refuse remaining BullMQ repeatables in their Redis. A 30-second lease renews at most
 every five seconds. Beat exits on lease loss or Redis failure; restart it after inspecting the outage. Missed intervals are
