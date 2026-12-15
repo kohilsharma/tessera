@@ -38,7 +38,7 @@ def embed_into(session: Session, pending: list[Article]) -> None:
         return
     vectors = MockEmbeddingProvider().embed_batch([f"{a.title}\n{a.analysisText}" for a in pending], "passage")
     for article, vector in zip(pending, vectors, strict=True):
-        session.execute(text('UPDATE articles SET embedding = CAST(:v AS vector) WHERE id = :id'),
+        session.execute(text('UPDATE articles SET embedding = CAST(:v AS vector), "embeddingModel" = \'mock\' WHERE id = :id'),
                         {"id": article.id, "v": to_vector_literal(vector)})
 
 

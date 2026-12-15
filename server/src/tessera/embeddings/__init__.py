@@ -33,6 +33,11 @@ class EmbeddingProvider(Protocol):
     def embed_batch(self, texts: list[str], kind: EmbeddingKind = "passage") -> list[list[float]]: ...
 
 
+def embedding_model_id(provider: EmbeddingProvider) -> str:
+    """What a stored vector records as its maker (`embeddingModel`): the hosted model's id, `mock` for the Mock (it has none)."""
+    return getattr(provider, "model", None) or "mock"
+
+
 def to_vector_literal(vector: list[float]) -> str:
     """pgvector's text input. Python's float repr differs from JavaScript's (`1.0`, `1e-07`); pgvector reads both the same."""
     return "[" + ",".join(repr(x) for x in vector) + "]"

@@ -9,7 +9,7 @@ from sqlalchemy.engine import Engine
 
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.lib.cache import Cache
-from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_sql
+from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_set_sql
 
 ASSIGNMENT_DECISIONS = ("accept", "reject")
 AssignmentDecision = Literal["accept", "reject"]
@@ -64,7 +64,7 @@ def decide_pending_assignment(
             # update clock moves with it.
             conn.execute(
                 text('UPDATE "stories" s SET "firstSeenAt" = LEAST(s."firstSeenAt", a."publishedAt"), "lastSeenAt" = GREATEST(s."lastSeenAt", a."publishedAt"), '
-                     f'"embedding" = {accepted_centroid_sql("s")}, "lastUpdatedAt" = now() FROM "articles" a WHERE s."id" = :story AND a."id" = :article'),
+                     f'{accepted_centroid_set_sql("s")}, "lastUpdatedAt" = now() FROM "articles" a WHERE s."id" = :story AND a."id" = :article'),
                 {"story": story_id, "article": article_id},
             )
     if cache is not None:

@@ -198,6 +198,26 @@ A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmer
 either stack.
 
 
+## Re-embedding (PV-05, #198; ADR-0040)
+
+`articles.embeddingModel` and `stories.embeddingModel` (Alembic `0005`) name the model that made each stored vector: the configured
+`EMBEDDING_MODEL`, or `mock`. `legacy` marks every vector that existed before versioning (its model was never recorded), and `mixed` on
+a Story means its accepted members' vectors came from different models. Every writer of an Article vector or a centroid sets it; a
+NULL vector has a NULL model.
+
+```
+uv run tessera re-embed                                # counts per model, how many would move; changes nothing
+uv run tessera re-embed --apply [--batch 32]           # move every off-model Article vector, then recompute Story centroids
+```
+
+- Run it on a clone, with the workers stopped; it refuses the database named `tessera`, and refuses when the embedding settings resolve
+  to the Mock (`--allow-mock` is for tests). It needs `DATABASE_URL` and the `EMBEDDING_*` settings the clustering worker reads.
+- An Article's vector and model change in one UPDATE; the vector is never set to NULL, so no pending proposal is voided and no
+  `storyId` or `storyAssignmentStatus` changes. Each batch commits, so an interrupted run resumes: a rerun touches only Articles not
+  yet on the target model. Centroids are recomputed once at the end, so a stopped run leaves them on the old model until a rerun.
+- It does not recalibrate the clustering thresholds, rescore `storyAssignmentScore`, or clear the Redis caches (a search cache key
+  already includes the model); those are PV-22 and PV-23.
+
 ## Graph worker (S01-22)
 
 The Admin trigger (`POST /api/v1/graph/resolution-runs`) publishes `graph.run.v1` on queue `graph` and answers `202`; a worker runs the

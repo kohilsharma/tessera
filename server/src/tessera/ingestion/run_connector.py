@@ -231,7 +231,7 @@ def reconcile_with_held(
             # before an Admin can accept a score for reporting Tessera no longer holds.
             session.execute(
                 text("""UPDATE "articles"
-                         SET "embedding" = NULL,
+                         SET "embedding" = NULL, "embeddingModel" = NULL,
                              "storyId" = CASE WHEN "storyAssignmentStatus" = :pending THEN NULL ELSE "storyId" END,
                              "storyAssignmentStatus" = CASE WHEN "storyAssignmentStatus" = :pending THEN NULL ELSE "storyAssignmentStatus" END,
                              "storyAssignmentScore" = CASE WHEN "storyAssignmentStatus" = :pending THEN NULL ELSE "storyAssignmentScore" END

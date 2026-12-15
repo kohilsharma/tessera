@@ -28,3 +28,14 @@ def accepted_centroid_sql(story_alias: str) -> str:
         f'WHERE member."storyId" = {story_alias}."id" AND {accepted_membership_sql("member")} '
         f'AND member."embedding" IS NOT NULL)'
     )
+
+
+def accepted_centroid_set_sql(story_alias: str) -> str:
+    """The SET fragment every centroid writer uses: the centroid, and the model that made it (the one model all its accepted
+    members' vectors share, `mixed` when they differ, NULL when there is no centroid). Never write one without the other."""
+    member = 'member."embeddingModel"'
+    return (
+        f'"embedding" = {accepted_centroid_sql(story_alias)}, "embeddingModel" = '
+        f'(SELECT CASE WHEN count(*) = 0 THEN NULL WHEN count({member}) = count(*) AND count(DISTINCT {member}) = 1 THEN min({member}) ELSE \'mixed\' END '
+        f'FROM "articles" member WHERE member."storyId" = {story_alias}."id" AND {accepted_membership_sql("member")} AND member."embedding" IS NOT NULL)'
+    )
