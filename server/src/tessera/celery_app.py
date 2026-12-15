@@ -36,6 +36,7 @@ def make_celery_app(redis_url: str) -> Celery:
         beat_scheduler="tessera.jobs:BeatScheduler",
         beat_max_loop_interval=5,
         beat_schedule={
+            "heartbeat-quarter-hour": {"task": "heartbeat.ping.v1", "schedule": crontab(minute="*/15"), "options": {"queue": INGESTION_QUEUE}},
             "ingestion-quarter-hour": {"task": "ingestion.tick.v1", "schedule": crontab(minute="*/15"), "options": {"queue": INGESTION_QUEUE}},
             "clustering-hourly": {"task": "clustering.tick.v1", "schedule": crontab(minute=5), "options": {"queue": CLUSTERING_QUEUE}},
             "graph-hourly": {"task": "graph.tick.v1", "schedule": crontab(minute=20), "options": {"queue": GRAPH_QUEUE}},

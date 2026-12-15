@@ -11,7 +11,7 @@ settings = Settings(database_url=database, redis_url=redis_url, embedding_provid
 app = make_celery_app(redis_url)
 if family == "ingestion":
     from tessera.ingestion.tasks import build_worker_context, register_tasks
-    context = build_worker_context(database, redis_url, app, settings.retention_window_days)
+    context = build_worker_context(database, redis_url, app, settings.retention_window_days, settings.heartbeat_url)
     context.deps.fetch_text = lambda _url: (Path(__file__).parent / "ingestion/rss/npr-world.xml").read_text()
 elif family == "clustering":
     from tessera.clustering.tasks import build_worker_context, register_tasks

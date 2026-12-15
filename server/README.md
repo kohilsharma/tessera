@@ -32,7 +32,8 @@ name, like the Alembic commands. Settings come from the environment (or a `serve
 `.env.example` where the meaning matches: `DATABASE_URL`, `REDIS_URL`, `LOG_LEVEL`,
 `AUTH_RATE_LIMIT_WINDOW_MS` / `_MAX` (60000 / 30) and `GENERATION_RATE_LIMIT_WINDOW_MS` / `_MAX`
 (60000 / 10). `REDIS_URL` is required: the rate limits count in Redis. Invalid limit values fall back to
-the reference defaults. Auth and generation share the reference's Redis bucket per client address.
+the reference defaults. `HEARTBEAT_URL` is the Healthchecks.io ping URL; empty disables it. Auth and
+generation share the reference's Redis bucket per client address.
 uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, so behind the Next rewrite the limiter keys on
 the browser address, where Express keys on the socket address (Next itself). Keep that default.
 

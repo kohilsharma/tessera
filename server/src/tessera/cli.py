@@ -51,7 +51,8 @@ def run_worker() -> int:
     try:
         settings = Settings()  # type: ignore[call-arg]
         celery = make_celery_app(settings.redis_url)
-        context = build_worker_context(settings.database_url, settings.redis_url, celery, settings.retention_window_days)
+        context = build_worker_context(settings.database_url, settings.redis_url, celery, settings.retention_window_days,
+                                       settings.heartbeat_url)
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
