@@ -164,10 +164,16 @@ def test_the_run_refuses_over_the_token_cap_before_any_request(seed):
 def test_a_failed_request_counts_as_failed_embeddings_and_a_wrong_width_stops_the_run(seed):
     hosted = Candidate("hosted", "https://host/v1", "bge-m3", "plain", "BENCH_KEY")
     with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(400, text="bad key"))) as client:
-        report = run_bench(seed.engine, case_doc(seed), [hosted], max_tokens=10_000, environ={"BENCH_KEY": "k"}, client=client)
+        report = run_bench(seed.engine, case_doc(seed), [hosted], max_tokens=10_000, environ={"BENCH_KEY": "sk-1"}, client=client)
     row = by_name(report)["hosted"]
     assert (row["embedded"], row["failed"], row["recallAt5"]) == (0, len(seed.corpus), 0.0)
     assert "400 bad key" in row["lastError"]
+
+    echo = lambda r: httpx.Response(401, text="invalid key sk-secret-123")  # noqa: E731
+    with httpx.Client(transport=httpx.MockTransport(echo)) as client:
+        report = run_bench(seed.engine, case_doc(seed), [Candidate("echo", "https://host/v1", "m", "plain", "K")], max_tokens=10_000,
+                           environ={"K": "sk-secret-123"}, client=client)
+    assert "sk-secret-123" not in json.dumps(report) and "invalid key ***" in by_name(report)["echo"]["lastError"]
 
     wide = lambda r: httpx.Response(200, json={"data": [{"embedding": [0.5] * 1025}] * len(json.loads(r.content)["input"])})  # noqa: E731
     with httpx.Client(transport=httpx.MockTransport(wide)) as client:
@@ -211,6 +217,11 @@ def test_parity_of_a_candidate_with_itself_passes_at_one_and_different_vector_sp
     assert apart["pass"] is False and len(apart["below"]) == len(seed.corpus) and apart["min"] < 0.99
     with pytest.raises(Refused, match="no vectors for candidate 'nobody'"):
         parity(seed.engine, "mockA", "nobody")
+
+
+def test_parity_on_a_clone_that_never_ran_the_bench_is_a_refusal(seed):
+    with pytest.raises(Refused, match="no vectors for candidate 'a'"):
+        parity(seed.engine, "a", "b")
 
 
 def test_two_hosts_serving_the_same_vectors_agree(seed):

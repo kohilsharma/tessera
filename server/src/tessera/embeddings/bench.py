@@ -41,7 +41,6 @@ MAX_CHARS = 24_000  # Qwen3-Embedding accepts 8,192 tokens; characters / 4 stays
 DEFAULT_MAX_TOKENS = 7_000_000  # under Workers AI's free daily allocation at 1,075 neurons per million tokens
 RECALL_K, MRR_K = 5, 10
 PARITY_FLOOR = 0.99
-LISTED_BELOW_FLOOR = 50  # the Markdown lists this many; report.json lists them all
 NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -107,6 +106,7 @@ def ensure_table(engine: Engine) -> None:
 
 def build_cases(engine: Engine) -> dict:
     with engine.connect() as conn:
+        conn.execute(text("SET TRANSACTION READ ONLY"))  # `cases` only reads, so it cannot write even if the reference guard were overridden
         rows = conn.execute(text(
             f'SELECT "storyId", id FROM articles a WHERE {accepted_membership_sql("a")} AND embedding IS NOT NULL ORDER BY "storyId", id'
         )).all()
@@ -156,7 +156,8 @@ def embed_corpus(engine: Engine, candidate: Candidate, provider: EmbeddingProvid
         except WrongDimensions:
             raise
         except (RuntimeError, httpx.HTTPError) as error:
-            last_error = f"{type(error).__name__}: {str(error)[:200]}"
+            key = getattr(provider, "api_key", "")  # a host may echo the key in an error body, and this text goes into the report
+            last_error = f"{type(error).__name__}: {str(error).replace(key, '***') if key else str(error)}"[:200]
             continue
         with engine.begin() as conn:
             conn.execute(
@@ -286,6 +287,7 @@ def render_report(report: dict) -> str:
 
 def parity(engine: Engine, a: str, b: str) -> dict:
     """Per-Article cosine between two candidates' vectors, rounded to six places (pgvector's float32 sums leave a 1.0 at 0.9999999)."""
+    ensure_table(engine)  # a clone that never ran `run` gets the "no vectors" refusal, not a missing-table traceback
     cosine = ("SELECT x.article_id, round((1 - (x.embedding <=> y.embedding))::numeric, 6)::float8 AS cosine FROM bench_vectors x "
               "JOIN bench_vectors y ON y.article_id = x.article_id WHERE x.candidate = :a AND y.candidate = :b")
     with engine.connect() as conn:
@@ -316,8 +318,8 @@ def render_parity(result: dict) -> str:
     ]
     below = result["below"]
     if below:
-        lines += ["", f"Articles below {result['floor']} ({len(below)}" + (f", first {LISTED_BELOW_FLOOR} shown" if len(below) > LISTED_BELOW_FLOOR else "") + "):", ""]
-        lines += [f"- {row['articleId']}  {row['cosine']:.6f}" for row in below[:LISTED_BELOW_FLOOR]]
+        lines += ["", f"Articles below {result['floor']} ({len(below)}):", ""]
+        lines += [f"- {row['articleId']}  {row['cosine']:.6f}" for row in below]
     return "\n".join(lines) + "\n"
 
 

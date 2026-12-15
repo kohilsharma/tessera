@@ -283,7 +283,7 @@ uv run tessera embedding-bench parity --a NAME --b NAME --out DIR
 - `run` embeds every Article that has a stored vector (title and analysis text, cut to 24,000 characters), per candidate, into
   `bench_vectors`, then writes `DIR/report.md` and `report.json`: recall@5, MRR@10 and the failed-embedding count per candidate,
   beside the stored vectors scored as "current model (formed these Stories, so biased upward)". Re-running resumes: a candidate
-  embeds only the Articles it lacks. It refuses to start if characters / 4 over the remaining hosted work exceeds `--max-tokens`,
+  embeds only the Articles it lacks, matched by candidate name only, so give a changed model, host or input style a new name. It refuses to start if characters / 4 over the remaining hosted work exceeds `--max-tokens`,
   and stops if a host returns a vector that is not 1024 wide.
 - `parity` writes `DIR/parity.md` and `parity.json`: per-Article cosine between two candidates, with min, 1st percentile and mean.
   It exits 1 unless the minimum is at least 0.99, and lists the Articles below it.
