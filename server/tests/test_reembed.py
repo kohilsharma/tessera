@@ -86,7 +86,7 @@ def test_revision_0005_adds_the_column_and_marks_only_existing_vectors_legacy(em
 
 # --- the writers ----------------------------------------------------------------------------------------------------------
 
-def test_clustering_records_mock_on_the_articles_it_embeds_and_the_centroid_it_builds(w):
+def test_clustering_records_mock_on_the_articles_it_embeds(w):
     first, second = w.publisher("one.example"), w.publisher("two.example")
     story = w.story("An event")
     member = w.article(first, "member", model="legacy", story=story, status="auto_accepted", score=1)
@@ -200,8 +200,9 @@ def test_refuses_a_batch_size_below_one(w, capsys):
     assert "--batch" in capsys.readouterr().err
 
 
-def test_refuses_the_reference_database_by_name(capsys):
-    reference = Settings(database_url="postgresql://tessera:tessera@localhost:5433/tessera", redis_url="redis://unused",
+def test_refuses_the_reference_database_by_name_even_with_the_override(monkeypatch, capsys):
+    monkeypatch.setenv("TESSERA_ALLOW_REFERENCE", "1")
+    reference = Settings(database_url="postgresql://tessera:tessera@127.0.0.1:1/tessera", redis_url="redis://unused",
                          embedding_provider="mock", _env_file=None)
 
     assert run_command(command_args(apply=True), reference) == 1

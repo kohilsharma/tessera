@@ -14,7 +14,7 @@ from sqlalchemy.engine import Engine
 
 from tessera.clustering.run import recompute_story_centroids
 from tessera.db.engine import to_sqlalchemy_url
-from tessera.db.guards import Refused, refuse_reference_database
+from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.embeddings import EmbeddingProvider, MockEmbeddingProvider, create_embedding_provider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.settings import Settings
 
@@ -48,10 +48,10 @@ def reembed_articles(engine: Engine, embedder: EmbeddingProvider, batch_size: in
         vectors = embedder.embed_batch([embedding_text(row.title, row.analysisText) for row in rows], "passage")
         with engine.begin() as conn:
             for row, vector in zip(rows, vectors, strict=True):
-                # `embedding IS NOT NULL`: if enrichment cleared the vector meanwhile, its text changed; leave it to clustering.
+                # Skip a vector cleared by enrichment or re-embedded by clustering meanwhile: its text changed; leave it to clustering.
                 done += conn.execute(
                     text('UPDATE "articles" SET "embedding" = CAST(:vector AS vector), "embeddingModel" = :model '
-                         'WHERE "id" = :id AND "embedding" IS NOT NULL'),
+                         'WHERE "id" = :id AND "embedding" IS NOT NULL AND "embeddingModel" IS DISTINCT FROM :model'),
                     {"vector": to_vector_literal(vector), "model": model, "id": row.id},
                 ).rowcount
     return done
@@ -68,6 +68,8 @@ def run_command(args: argparse.Namespace, settings: Settings | None = None) -> i
         settings = settings or Settings()  # type: ignore[call-arg]
         url = to_sqlalchemy_url(settings.database_url)
         refuse_reference_database(url)
+        if url.database == REFERENCE_DATABASE:  # overwrites every vector: no override, not even TESSERA_ALLOW_REFERENCE
+            raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': re-embed a restored clone")
         if args.batch < 1:
             raise Refused("--batch must be at least 1.")
         embedder = create_embedding_provider(settings)
@@ -86,10 +88,10 @@ def run_command(args: argparse.Namespace, settings: Settings | None = None) -> i
             return 0
         try:
             moved = reembed_articles(engine, embedder, args.batch)
+            recompute_story_centroids(engine)
         except Exception as error:  # noqa: BLE001  committed batches stay; say so, then a rerun resumes
             print(f"stopped: {error}. Batches already committed stay; rerun to resume.", file=sys.stderr)
             return 1
-        recompute_story_centroids(engine)
         print(f"re-embedded {moved} to {model}; Story centroids recomputed")
         _print_counts(engine, "Article vectors by model now:")
     finally:
