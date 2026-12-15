@@ -15,8 +15,17 @@ from tessera.settings import Settings
 
 EMBEDDING_DIMENSIONS = 1024
 EmbeddingKind = Literal["query", "passage"]
+# `plain` sends the text unchanged (bge-m3). `instruct` sends passages unchanged and wraps a query in the task line the
+# Qwen3-Embedding model card gives: `def get_detailed_instruct(task_description, query): return f'Instruct: {task_description}\nQuery:{query}'`
+# (no space after `Query:`). The task line is the card's with "web search query / passages" put in news terms.
+INPUT_STYLES = ("prefix", "input_type", "plain", "instruct")
+INSTRUCT_TASK = "Given a news search query, retrieve relevant news articles"
 MASK = 0xFFFFFFFF
 TIMEOUT = httpx.Timeout(30.0)
+
+
+class WrongDimensions(RuntimeError):
+    """A host returned a vector that is not 1024 wide. Distinct from a failed request: nothing can be stored from this model."""
 
 
 class EmbeddingProvider(Protocol):
@@ -118,9 +127,19 @@ class GeminiEmbeddingProvider:
 
 
 class OpenAIEmbeddingProvider:
-    def __init__(self, api_key: str, model: str, api_base: str, input_style: str = "prefix", client: httpx.Client | None = None) -> None:
+    def __init__(self, api_key: str, model: str, api_base: str, input_style: str = "prefix", client: httpx.Client | None = None,
+                 exact_dimensions: bool = False) -> None:
         self.api_key, self.model, self.api_base, self.input_style = api_key, model, api_base, input_style
         self.client = client or httpx.Client(timeout=TIMEOUT)
+        # The app truncates a wider vector (a Matryoshka model); the embedding bench must not, or it would compare cut-down vectors.
+        self.exact_dimensions = exact_dimensions
+
+    def _inputs(self, texts: list[str], kind: EmbeddingKind) -> list[str]:
+        if self.input_style == "prefix":
+            return [f"{kind}: {t}" for t in texts]
+        if self.input_style == "instruct" and kind == "query":
+            return [f"Instruct: {INSTRUCT_TASK}\nQuery:{t}" for t in texts]
+        return texts
 
     def embed(self, text: str, kind: EmbeddingKind = "passage") -> list[float]:
         return self.embed_batch([text], kind)[0]
@@ -128,7 +147,7 @@ class OpenAIEmbeddingProvider:
     def embed_batch(self, texts: list[str], kind: EmbeddingKind = "passage") -> list[list[float]]:
         if not texts:
             return []
-        body: dict = {"model": self.model, "input": [f"{kind}: {t}" for t in texts] if self.input_style == "prefix" else texts}
+        body: dict = {"model": self.model, "input": self._inputs(texts, kind)}
         if self.input_style == "input_type":
             body["input_type"] = kind
         parsed = post_json_with_retry(self.client, f"{self.api_base.removesuffix('/')}/embeddings", self.api_key, body, "embeddings")
@@ -142,8 +161,10 @@ class OpenAIEmbeddingProvider:
         return out
 
     def _stored(self, values: list[float]) -> list[float]:
+        if self.exact_dimensions and len(values) != EMBEDDING_DIMENSIONS:
+            raise WrongDimensions(f"{self.model} returned {len(values)} dimensions, need exactly {EMBEDDING_DIMENSIONS} (ADR-0017)")
         if len(values) < EMBEDDING_DIMENSIONS:
-            raise RuntimeError(f"{self.model} returned {len(values)} dimensions, need at least {EMBEDDING_DIMENSIONS} (ADR-0017)")
+            raise WrongDimensions(f"{self.model} returned {len(values)} dimensions, need at least {EMBEDDING_DIMENSIONS} (ADR-0017)")
         return _normalize([float(v) for v in values[:EMBEDDING_DIMENSIONS]])
 
 
@@ -175,6 +196,6 @@ def create_embedding_provider(settings: Settings) -> EmbeddingProvider:
     style = settings.embedding_input_style.strip() or "prefix"
     model = _required(settings.embedding_model, "EMBEDDING_MODEL")
     base = _required(settings.embedding_api_base, "EMBEDDING_API_BASE")
-    if style not in ("prefix", "input_type"):
-        raise ValueError(f'EMBEDDING_INPUT_STYLE must be prefix or input_type; got "{style}"')
+    if style not in INPUT_STYLES:
+        raise ValueError(f'EMBEDDING_INPUT_STYLE must be {", ".join(INPUT_STYLES[:-1])}, or {INPUT_STYLES[-1]}; got "{style}"')
     return OpenAIEmbeddingProvider(openai_key, model, base, style)

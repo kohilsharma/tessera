@@ -13,6 +13,7 @@ from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
+from tessera.embeddings.bench import DEFAULT_MAX_TOKENS, run_command as run_embedding_bench
 from tessera.generation.verify_hashes import compare_selection, verify_hashes
 from tessera.settings import Settings
 
@@ -170,6 +171,18 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--allow-live-keys", action="store_true", help="allow a production (sk_live_) Clerk key")
     ver = commands.add_parser("verify-evidence", help="read-only: recompute stored EvidenceSet and content hashes on a clone")
     ver.add_argument("--ts-selection", help="JSON from the reference selectEvidence (select_evidence_dump.ts at 43ce581) for the same database; compare Python selection to it")
+    bench = commands.add_parser("embedding-bench", help="measure embedding candidates on a clone, and cross-host vector parity (ADR-0045)")
+    bench_commands = bench.add_subparsers(dest="bench_command", required=True)
+    bench_commands.add_parser("cases", help="write the case file from accepted Story membership").add_argument("--out", required=True, help="case file to write")
+    bench_run = bench_commands.add_parser("run", help="embed the corpus per candidate into bench_vectors and write report.md and report.json")
+    bench_run.add_argument("--cases", required=True)
+    bench_run.add_argument("--candidates", required=True, help="JSON list of {name, api_base, model, input_style, api_key_env}")
+    bench_run.add_argument("--out", required=True, help="directory for report.md and report.json")
+    bench_run.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS, help="refuse to start above this estimate (characters / 4)")
+    bench_parity = bench_commands.add_parser("parity", help="compare two candidates' vectors per Article; fails below cosine 0.99")
+    bench_parity.add_argument("--a", required=True)
+    bench_parity.add_argument("--b", required=True)
+    bench_parity.add_argument("--out", required=True, help="directory for parity.md and parity.json")
     commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
@@ -194,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_beat()
     if args.command == "verify-evidence":
         return verify_evidence(args.ts_selection)
+    if args.command == "embedding-bench":
+        return run_embedding_bench(args)
     try:
         settings = Settings()  # type: ignore[call-arg]
         url = to_sqlalchemy_url(settings.database_url)
