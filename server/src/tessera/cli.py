@@ -133,7 +133,7 @@ def run_prune() -> int:
         pruned = prune_expired_gdelt_articles(engine, settings.retention_window_days)
     finally:
         engine.dispose()
-    print(f"pruned {pruned} Articles older than {settings.retention_window_days} days")
+    print(f"pruned {pruned} Articles stored more than {settings.retention_window_days} days ago")
     return 0
 
 

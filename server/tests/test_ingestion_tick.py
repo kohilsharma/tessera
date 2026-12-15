@@ -29,7 +29,7 @@ class FakeQueue:
         return True
 
 
-DEFAULT_RETENTION_DAYS = Settings(database_url="postgresql://unused", redis_url="redis://unused", _env_file=None).retention_window_days
+DEFAULT_RETENTION_DAYS = Settings.model_fields["retention_window_days"].default
 
 
 def context(world: World, queue=None, retention_window_days=DEFAULT_RETENTION_DAYS) -> WorkerContext:  # noqa: F811
@@ -173,7 +173,7 @@ def test_the_cutoff_is_seven_days_to_the_millisecond_and_takes_an_injected_clock
     now = datetime(2026, 11, 12, 12, 0, 0, 999_999, tzinfo=UTC)
     on_the_line = rows.stored(gkg, datetime(2026, 11, 5, 12, 0, 0, 999_000, tzinfo=UTC))  # exactly the cutoff, truncated to ms: kept (`<`)
     just_before = rows.stored(gkg, datetime(2026, 11, 5, 12, 0, 0, 998_000, tzinfo=UTC))
-    assert prune_expired_gdelt_articles(world.engine, DEFAULT_RETENTION_DAYS, now) == 1
+    assert prune_expired_gdelt_articles(world.engine, 7, now) == 1
     assert rows.held() == [on_the_line] and just_before not in rows.held()
 
 
@@ -238,7 +238,7 @@ def test_the_prune_command_refuses_the_reference_database_and_prunes_a_clone_wit
     monkeypatch.setenv("DATABASE_URL", world.engine.url.render_as_string(hide_password=False))
     monkeypatch.setenv("RETENTION_WINDOW_DAYS", "2")
     assert main(["prune"]) == 0
-    assert capsys.readouterr().out == "pruned 1 Articles older than 2 days\n"
+    assert capsys.readouterr().out == "pruned 1 Articles stored more than 2 days ago\n"
     assert rows.held() == []
 
 

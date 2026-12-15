@@ -103,7 +103,7 @@ class Settings(BaseSettings):
     @field_validator("retention_window_days", mode="before")
     @classmethod
     def retention_window(cls, value, info: ValidationInfo):
-        return env_number("RETENTION_WINDOW_DAYS", value, cls.model_fields[info.field_name].default, low=1, high=365)
+        return env_number(info.field_name.upper(), value, cls.model_fields[info.field_name].default, low=1, high=365)
 
     @model_validator(mode="after")
     def review_band_is_below_the_automatic_bar(self):
