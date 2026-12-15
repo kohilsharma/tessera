@@ -261,3 +261,29 @@ The switch from Node is done (S01-27, 2026-11-17) and `scripts/bullmq-jobs.cjs` 
 still refuse a Redis that holds BullMQ repeatables (`tessera.jobs.refuse_bullmq_schedules`), so a stale Redis from the old stack
 fails loudly; inspect and clear its `bull:*` keys by hand after reconciling them against Postgres run rows. An active locked
 job is never forced open.
+
+## Embedding bench (PV-04, #197; ADR-0045)
+
+Measures which embedding model finds the Articles a reader should see together, and whether two hosts serving the same weights
+agree. Run it against a restored clone, never the `tessera` database (refused even with `TESSERA_ALLOW_REFERENCE=1`); it needs only `DATABASE_URL`.
+It creates a scratch table `bench_vectors` on the clone, outside Alembic, and drops its rows for Articles no longer embedded.
+
+```
+uv run tessera embedding-bench cases  --out cases.json
+uv run tessera embedding-bench run    --cases cases.json --candidates candidates.json --out DIR [--max-tokens 7000000]
+uv run tessera embedding-bench parity --a NAME --b NAME --out DIR
+```
+
+- `cases` writes one case per Article that is an accepted member of a Story with at least two accepted members holding stored
+  vectors; its relevant set is the other members. The file is `{"version": 1, "cases": [...]}`; `kind: "query"` cases are reserved
+  for spec 02, and `run` skips and counts any kind it does not know.
+- `candidates.json` is a list of `{"name", "api_base", "model", "input_style", "api_key_env"}`. `api_key_env` names the
+  environment variable that holds the key; keys never go in a file or a report. `input_style` is `prefix`, `input_type`, `plain`
+  (bge-m3) or `instruct` (Qwen3-Embedding). `{"name": "mock1", "api_base": "mock"}` is the only way to get the Mock.
+- `run` embeds every Article that has a stored vector (title and analysis text, cut to 24,000 characters), per candidate, into
+  `bench_vectors`, then writes `DIR/report.md` and `report.json`: recall@5, MRR@10 and the failed-embedding count per candidate,
+  beside the stored vectors scored as "current model (formed these Stories, so biased upward)". Re-running resumes: a candidate
+  embeds only the Articles it lacks, matched by candidate name only, so give a changed model, host or input style a new name. It refuses to start if characters / 4 over the remaining hosted work exceeds `--max-tokens`,
+  and stops if a host returns a vector that is not 1024 wide. A failed batch is retried one Article at a time.
+- `parity` writes `DIR/parity.md` and `parity.json`: per-Article cosine between two candidates, with min, 1st percentile and mean.
+  It exits 1 unless the minimum is at least 0.99, and lists the Articles below it.

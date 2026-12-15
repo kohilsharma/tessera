@@ -16,6 +16,7 @@ from tessera.embeddings import (
     GeminiEmbeddingProvider,
     MockEmbeddingProvider,
     OpenAIEmbeddingProvider,
+    WrongDimensions,
     create_embedding_provider,
 )
 from tessera.settings import Settings
@@ -90,7 +91,7 @@ def test_selection_prefers_gemini_over_an_openai_key_and_honours_an_explicit_cho
         ({"embedding_api_key": "k", "embedding_model": "m"}, "EMBEDDING_API_BASE is required for the selected embedding provider"),
         (
             {"embedding_api_key": "k", "embedding_model": "m", "embedding_api_base": "b", "embedding_input_style": "suffix"},
-            'EMBEDDING_INPUT_STYLE must be prefix or input_type; got "suffix"',
+            'EMBEDDING_INPUT_STYLE must be prefix, input_type, plain, or instruct; got "suffix"',
         ),
     ],
 )
@@ -214,3 +215,38 @@ def test_openai_honours_retry_after_with_number_semantics(monkeypatch, raw, expe
     ])
     OpenAIEmbeddingProvider("k", "m", "https://h", client=client).embed("t")
     assert delays == [expected]
+
+
+# --- input styles and exact width (PV-04, #197) -----------------------------------------------------------------------------
+
+QWEN_QUERY = "Instruct: Given a news search query, retrieve relevant news articles\nQuery:{}"
+
+
+@pytest.mark.parametrize(
+    ("style", "kind", "expected"),
+    [
+        ("plain", "passage", ["a", "b"]),
+        ("plain", "query", ["a", "b"]),
+        ("instruct", "passage", ["a", "b"]),
+        ("instruct", "query", [QWEN_QUERY.format("a"), QWEN_QUERY.format("b")]),
+    ],
+)
+def test_plain_and_instruct_send_the_texts_described(style, kind, expected):
+    calls, client = recording([httpx.Response(200, json={"data": [{"embedding": VALUES}, {"embedding": VALUES}]})])
+    OpenAIEmbeddingProvider("k", "m", "https://h", style, client=client).embed_batch(["a", "b"], kind)
+    assert json.loads(calls[0].content) == {"model": "m", "input": expected}
+
+
+def test_selection_accepts_the_two_new_styles():
+    base = {"embedding_api_key": "k", "embedding_model": "m", "embedding_api_base": "https://h"}
+    for style in ("plain", "instruct"):
+        assert create_embedding_provider(settings(**base, embedding_input_style=style)).input_style == style
+
+
+def test_an_exact_provider_refuses_a_wider_vector_that_the_default_truncates():
+    wide = [1.0] + [0.0] * EMBEDDING_DIMENSIONS
+    _, client = recording([httpx.Response(200, json={"data": [{"embedding": wide}]})])
+    assert len(OpenAIEmbeddingProvider("k", "m", "https://h", client=client).embed("t")) == EMBEDDING_DIMENSIONS
+    _, client = recording([httpx.Response(200, json={"data": [{"embedding": wide}]})])
+    with pytest.raises(WrongDimensions, match="m returned 1025 dimensions, need exactly 1024"):
+        OpenAIEmbeddingProvider("k", "m", "https://h", client=client, exact_dimensions=True).embed("t")
