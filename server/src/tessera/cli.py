@@ -118,7 +118,7 @@ def run_tick() -> int:
 
 
 def run_prune() -> int:
-    """Runs the GDELT retention prune once. Needs only DATABASE_URL; refuses the reference database."""
+    """Runs the GDELT retention prune once. Opens Postgres only; REDIS_URL is read but Redis is never connected."""
     from tessera.ingestion.retention import prune_expired_gdelt_articles
 
     try:
@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
     commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
-    commands.add_parser("prune", help="run the GDELT retention prune once without Redis or a worker")
+    commands.add_parser("prune", help="run the GDELT retention prune once without a Redis connection or worker")
     commands.add_parser("beat", help="own the three UTC schedules; refuses another Beat or leftover BullMQ schedules")
     seed = commands.add_parser("seed", help="converge demo fixtures and import their accounts into Clerk development (Mock embeddings)")
     seed.add_argument("--allow-non-fixture-users", action="store_true", help="allow seeding a database that also holds non-fixture users")

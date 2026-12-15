@@ -46,7 +46,8 @@ Graph settings use the same environment/dotenv source: `GRAPH_ENTITY_PROMOTION_F
 Blank values use the defaults; invalid values refuse app startup, as in the reference.
 
 `RETENTION_WINDOW_DAYS` (7, range 1-365) sets how long the GDELT firehose is kept and the window the
-graph reports. `uv run tessera prune` applies it once without Redis, a worker or a connector run.
+graph reports. `uv run tessera prune` applies it once without opening a Redis connection, a worker or a
+connector run.
 
 Conventions every route follows (they are what the Express reference does):
 
