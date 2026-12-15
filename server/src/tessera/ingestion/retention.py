@@ -20,7 +20,6 @@ from sqlalchemy.engine import Engine
 
 from tessera.generation.evidence import truncate_ms
 
-GDELT_RETENTION_DAYS = 7
 EXPIRING_KINDS = ("gdelt_gkg", "gdelt_doc")
 
 # shortcut: one unbatched DELETE per tick, no LIMIT (as in the reference). A database restored from a week-old dump deletes
@@ -36,8 +35,8 @@ PRUNE_SQL = text("""
 """)
 
 
-def prune_expired_gdelt_articles(engine: Engine, now: datetime | None = None) -> int:
+def prune_expired_gdelt_articles(engine: Engine, days: int, now: datetime | None = None) -> int:
     """Returns how many Articles were deleted."""
     moment = truncate_ms(now or datetime.now(UTC))
     with engine.begin() as conn:
-        return conn.execute(PRUNE_SQL, {"cutoff": moment - timedelta(days=GDELT_RETENTION_DAYS), "kinds": list(EXPIRING_KINDS)}).rowcount
+        return conn.execute(PRUNE_SQL, {"cutoff": moment - timedelta(days=days), "kinds": list(EXPIRING_KINDS)}).rowcount

@@ -45,6 +45,9 @@ Graph settings use the same environment/dotenv source: `GRAPH_ENTITY_PROMOTION_F
 `GRAPH_VIEW_THEME_FACETS` (12, 1-100), and `GRAPH_VIEW_EDGE_CITATIONS` (20, 1-200).
 Blank values use the defaults; invalid values refuse app startup, as in the reference.
 
+`RETENTION_WINDOW_DAYS` (7, range 1-365) sets how long the GDELT firehose is kept and the window the
+graph reports. `uv run tessera prune` applies it once without Redis, a worker or a connector run.
+
 Conventions every route follows (they are what the Express reference does):
 
 - Return `tessera.lib.encoding.JSONResponse`, not a bare dict. FastAPI's own encoder prints a datetime

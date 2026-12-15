@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from tessera.graph.config import (
     ENTITY_PROMOTION_FLOOR,
-    GDELT_RETENTION_DAYS,
     VIEW_EDGE_CITATIONS,
     VIEW_EDGES_PER_ENTITY,
     VIEW_NODE_CAP,
@@ -208,7 +207,7 @@ def test_the_corpus_window_is_stated_over_the_reporting_its_edges_cite_and_nothi
     assert body["articleCount"] == len(cited)
     assert body["from"] == iso(cited[0][1]) and body["to"] == iso(cited[-1][1])
     assert body["to"] < iso(alone_published)
-    assert (body["retainedDays"], body["promotionFloor"]) == (GDELT_RETENTION_DAYS, FLOOR) == (7, 5)
+    assert (body["retainedDays"], body["promotionFloor"]) == (g.h.client.app.state.settings.retention_window_days, FLOOR) == (7, 5)
 
 
 def test_a_student_and_an_investor_read_one_graph(g):
@@ -487,7 +486,7 @@ def test_a_bad_bound_refuses_to_load_like_the_reference():
 def test_dotenv_graph_settings_reach_all_three_read_handlers(g, tmp_path, monkeypatch):
     values = {
         "graph_entity_promotion_floor": 7, "graph_view_nodes": 3, "graph_view_edges_per_entity": 1,
-        "graph_view_theme_facets": 1, "graph_view_edge_citations": 2,
+        "graph_view_theme_facets": 1, "graph_view_edge_citations": 2, "retention_window_days": 2,
     }
     for field in values:
         monkeypatch.delenv(field.upper(), raising=False)
@@ -502,12 +501,16 @@ def test_dotenv_graph_settings_reach_all_three_read_handlers(g, tmp_path, monkey
         g.theme(article_id, "A")
         g.theme(article_id, "B")
     body = graph(g)
-    assert body["promotionFloor"] == 7 and len(body["nodes"]) == 3
+    assert (body["promotionFloor"], body["retainedDays"]) == (7, 2) and len(body["nodes"]) == 3
     assert len(body["edges"]) < 3  # one strongest tie per end, rather than the default six
     body = neighbourhood(g, "Ada")
-    assert body["promotionFloor"] == 7 and len(body["nodes"]) == 3 and len(body["themes"]) == 1
+    assert (body["promotionFloor"], body["retainedDays"]) == (7, 2)
+    assert len(body["nodes"]) == 3 and len(body["themes"]) == 1
     evidence = citations(g, "Ada", "Babbage")
     assert evidence["weight"] == 4 and len(evidence["citations"]) == 2
+    g.h.add_user("user_a", role="admin")
+    queue = get(g.h, "/graph/merge-proposals", sub="user_a")
+    assert queue.status_code == 200 and queue.json()["retainedDays"] == 2
 
 
 @pytest.mark.parametrize("raw, expected", [("\ufeff", 50), ("\u001c", None), ("201", None), ("2.5", None), ("0x10", 16)])

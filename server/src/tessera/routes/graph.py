@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from tessera.auth.deps import current_user, require_role
 from tessera.db.models import User
 from tessera.db.session import get_session
-from tessera.graph.config import GDELT_RETENTION_DAYS
 from tessera.graph.merge import MERGE_PROPOSAL_DECISIONS, decide_merge_proposal
 from tessera.graph.view import load_edge_citations, load_entity_neighbourhood, load_graph_view, load_proposal_citations
 from tessera.lib.encoding import JSONResponse
@@ -116,7 +115,7 @@ def merge_proposals(request: Request, _admin: User = Depends(admin_only), sessio
         for row in rows
     ]
     # The corpus this queue reads, on the surface that draws it: the exemption AGENTS.md grants the graph seam is granted on that condition.
-    return JSONResponse({**to_envelope(items, query.page, query.page_size, total), "retainedDays": GDELT_RETENTION_DAYS})
+    return JSONResponse({**to_envelope(items, query.page, query.page_size, total), "retainedDays": request.app.state.settings.retention_window_days})
 
 
 # The decision. PATCH on the proposal: accept and refuse are one field's two values on one held row, and there is nothing for the
