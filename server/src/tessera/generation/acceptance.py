@@ -139,7 +139,7 @@ def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_ca
     ][:OUTPUTS_SHOWN]
     return {
         "version": 1, "provider": deps.provider, "model": deps.model, "maxCalls": max_calls, "providerCalls": counted.calls,
-        "stopped": stopped, "totals": totals([(r["status"], r["failureCode"], r["durationMs"]) for r in ran]),
+        "reused": sum(1 for row in cases if row["outcome"] == "reused"), "stopped": stopped, "totals": totals([(r["status"], r["failureCode"], r["durationMs"]) for r in ran]),
         "cases": cases, "outputs": outputs,
     }
 
@@ -171,7 +171,7 @@ def render_report(report: dict, title: str = "Generation acceptance") -> str:
     ]
     if "cases" not in report:
         return "\n".join(lines) + "\n"
-    lines.insert(4, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call.")
+    lines.insert(4, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call: {report['reused']} cases reused a run, and show that run's duration.")
     if report["stopped"]:
         lines.insert(5, "**Stopped at the call cap.** Cases marked not_run were not attempted; a stopped_mid_case case froze evidence and wrote no run.")
     lines += ["", "| Story | Lens | Outcome | Status | failureCode | ms |", "|---|---|---|---|---|---|"]

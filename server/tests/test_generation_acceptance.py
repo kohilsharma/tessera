@@ -98,7 +98,8 @@ def test_a_run_reports_the_stored_runs_and_a_second_run_reuses_every_one_without
     counting.calls = 0
     second = run_acceptance(seed.engine, mock_deps(counting), doc, max_calls=20)
     assert counting.calls == 0 and second["providerCalls"] == 0
-    assert [c["outcome"] for c in second["cases"]] == ["reused"] * 6
+    assert [c["outcome"] for c in second["cases"]] == ["reused"] * 6 and second["reused"] == 6
+    assert second["totals"] == first["totals"]
     assert len(seed.runs()) == 6
     json.dumps(second)  # report.json must serialize: no UUID or datetime left in it
 
