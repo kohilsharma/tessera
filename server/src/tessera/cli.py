@@ -13,6 +13,7 @@ from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
+from tessera.embeddings.reembed import DEFAULT_BATCH, run_command as run_re_embed
 from tessera.embeddings.bench import DEFAULT_MAX_TOKENS, run_command as run_embedding_bench
 from tessera.generation.verify_hashes import compare_selection, verify_hashes
 from tessera.settings import Settings
@@ -183,6 +184,10 @@ def main(argv: list[str] | None = None) -> int:
     bench_parity.add_argument("--a", required=True)
     bench_parity.add_argument("--b", required=True)
     bench_parity.add_argument("--out", required=True, help="directory for parity.md and parity.json")
+    reembed = commands.add_parser("re-embed", help="move every stored Article vector to the configured embedding model, then recompute Story centroids (ADR-0040)")
+    reembed.add_argument("--apply", action="store_true", help="write; without it, print the counts and stop")
+    reembed.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="Articles per provider request and per commit")
+    reembed.add_argument("--allow-mock", action="store_true", help="allow the Mock provider (tests only)")
     commands.add_parser("worker", help="run the Celery worker for the ingestion queue (concurrency 1)")
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
@@ -207,6 +212,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_beat()
     if args.command == "verify-evidence":
         return verify_evidence(args.ts_selection)
+    if args.command == "re-embed":
+        return run_re_embed(args)
     if args.command == "embedding-bench":
         return run_embedding_bench(args)
     try:

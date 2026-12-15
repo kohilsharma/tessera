@@ -23,11 +23,11 @@ from sqlalchemy.engine import Connection, Engine
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, review_threshold
 from tessera.clustering.naming import name_new_story, story_slug
-from tessera.embeddings import EmbeddingProvider, to_vector_literal
+from tessera.embeddings import EmbeddingProvider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.lib.cache import Cache
-from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_sql
+from tessera.lib.story_membership import ACCEPTED_ASSIGNMENT, PENDING_ASSIGNMENT, accepted_centroid_set_sql, accepted_centroid_sql
 from tessera.lib.text_modes import CLUSTERABLE_TEXT_MODES
 from tessera.synthesis import SynthesisProvider
 
@@ -126,17 +126,18 @@ def embed_eligible_articles(engine: Engine, embedder: EmbeddingProvider, batch_s
                  'WHERE "embedding" IS NULL AND "analysisTextMode" = ANY(CAST(:modes AS varchar[])) ORDER BY "publishedAt" DESC'),
             {"modes": CLUSTERABLE_TEXT_MODES},
         ).all()
+    model = embedding_model_id(embedder)
     embedded = 0
     start = 0.0
     while start < len(pending):
         batch = pending[math.trunc(start): math.trunc(start + batch_size)]  # `slice` truncates its bounds
-        vectors = embedder.embed_batch([f"{row.title}\n{row.analysisText or ''}" for row in batch], "passage")
+        vectors = embedder.embed_batch([embedding_text(row.title, row.analysisText) for row in batch], "passage")
         for row, vector in zip(batch, vectors):
             with engine.begin() as conn:
                 result = conn.execute(
-                    text('UPDATE "articles" SET "embedding" = CAST(:vector AS vector) '
+                    text('UPDATE "articles" SET "embedding" = CAST(:vector AS vector), "embeddingModel" = :model '
                          'WHERE "id" = :id AND "embedding" IS NULL AND "analysisTextMode" = :mode'),
-                    {"vector": to_vector_literal(vector), "id": row.id, "mode": row.analysisTextMode},
+                    {"vector": to_vector_literal(vector), "model": model, "id": row.id, "mode": row.analysisTextMode},
                 )
                 embedded += result.rowcount
         start += batch_size
@@ -148,7 +149,7 @@ def recompute_story_centroids(engine: Engine) -> None:
     members only (#50): a pending assignment carries this Story's id but is a proposal about it, and letting one into the mean would
     let a borderline guess move the centroid that scores the next candidate."""
     with engine.begin() as conn:
-        conn.execute(text(f'UPDATE "stories" s SET "embedding" = {accepted_centroid_sql("s")}'))
+        conn.execute(text(f'UPDATE "stories" s SET {accepted_centroid_set_sql("s")}'))
 
 
 def load_candidates(engine: Engine) -> list[Candidate]:
@@ -223,7 +224,7 @@ def assign_to_story(engine: Engine, candidate: Candidate, story: NearestStory, s
             return True
         conn.execute(
             text('UPDATE "stories" s SET "firstSeenAt" = LEAST(s."firstSeenAt", :published), "lastSeenAt" = GREATEST(s."lastSeenAt", :published), '
-                 f'"embedding" = {accepted_centroid_sql("s")}, "lastUpdatedAt" = now() WHERE s."id" = :story'),
+                 f'{accepted_centroid_set_sql("s")}, "lastUpdatedAt" = now() WHERE s."id" = :story'),
             {"story": story.id, "published": candidate.publishedAt},
         )
         return True

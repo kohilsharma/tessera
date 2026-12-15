@@ -15,7 +15,7 @@ from sqlalchemy.engine import Connection, Engine
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.lib.cache import Cache
 from tessera.lib.encoding import dumps
-from tessera.lib.story_membership import PENDING_ASSIGNMENT, accepted_centroid_sql, accepted_membership_sql
+from tessera.lib.story_membership import PENDING_ASSIGNMENT, accepted_centroid_set_sql, accepted_membership_sql
 
 
 def _row(row: Any) -> dict[str, Any]:
@@ -90,7 +90,7 @@ def _merge(conn: Connection, survivor_id: uuid.UUID, merged_id: uuid.UUID) -> di
     # the old span rather than fail the merge. It is also an accepted-membership change by hand, so the update clock moves.
     conn.execute(
         text(f'UPDATE "stories" s SET "firstSeenAt" = COALESCE({_accepted_span("min")}, s."firstSeenAt"), "lastSeenAt" = COALESCE({_accepted_span("max")}, s."lastSeenAt"), '
-             f'"embedding" = {accepted_centroid_sql("s")}, "lastUpdatedAt" = now() WHERE s."id" = :id'),
+             f'{accepted_centroid_set_sql("s")}, "lastUpdatedAt" = now() WHERE s."id" = :id'),
         {"id": survivor_id},
     )
     # The proposals rescored against the new centroid: a moved proposal's score was measured against a Story that no longer exists,
@@ -171,12 +171,12 @@ def _unmerge(conn: Connection, merge_id: uuid.UUID) -> dict[str, Any]:
         if ids:
             conn.execute(text(f'UPDATE "{table}" SET "storyId" = :story WHERE "id" = ANY(CAST(:ids AS uuid[]))'), {"story": merged_id, "ids": ids})
     conn.execute(
-        text(f'UPDATE "stories" SET "embedding" = {accepted_centroid_sql("stories")}, '
+        text(f'UPDATE "stories" SET {accepted_centroid_set_sql("stories")}, '
              f'"firstSeenAt" = COALESCE((SELECT min("publishedAt") FROM "articles" WHERE "storyId" = :id AND {accepted_membership_sql("articles")}), "firstSeenAt"), '
              f'"lastSeenAt" = COALESCE((SELECT max("publishedAt") FROM "articles" WHERE "storyId" = :id AND {accepted_membership_sql("articles")}), "lastSeenAt") '
              'WHERE "id" = :id'),
         {"id": merged_id},
     )
-    conn.execute(text(f'UPDATE "stories" SET "embedding" = {accepted_centroid_sql("stories")} WHERE "id" = :id'), {"id": survivor_id})
+    conn.execute(text(f'UPDATE "stories" SET {accepted_centroid_set_sql("stories")} WHERE "id" = :id'), {"id": survivor_id})
     conn.execute(text('DELETE FROM "story_merge_records" WHERE "id" = :id'), {"id": merge_id})
     return {"status": "unmerged", "survivorStoryId": survivor_id, "restoredStoryId": merged_id, "restoredArticles": len(articles)}
