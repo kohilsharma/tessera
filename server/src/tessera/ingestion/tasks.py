@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
 from celery import Celery
 from redis import Redis
 from sqlalchemy import create_engine, text
@@ -30,6 +31,7 @@ class WorkerContext:
     queue: jobs.JobQueue
     deps: RunConnectorDeps
     retention_window_days: int
+    heartbeat_url: str = ""
 
 
 def handle_run_connector(context: WorkerContext, payload: dict[str, Any]) -> None:
@@ -71,8 +73,25 @@ def handle_tick(context: WorkerContext) -> tuple[int, int]:
 def register_tasks(app: Celery, context: WorkerContext) -> None:
     jobs.register_tasks(app, jobs.INGESTION, context, handle_run_connector, handle_tick)
 
+    @app.task(name="heartbeat.ping.v1", bind=True)
+    def heartbeat_ping_v1(task: Any) -> None:
+        heartbeat_url = task.app.worker_context.heartbeat_url
+        if not heartbeat_url:
+            return
+        # httpx's INFO request line contains the secret URL; quiet it for this call only, so fetch.py keeps its logs.
+        httpx_log = logging.getLogger("httpx")
+        level = httpx_log.level
+        httpx_log.setLevel(logging.WARNING)
+        try:
+            httpx.get(heartbeat_url, timeout=10).raise_for_status()
+        except Exception as error:
+            log.warning("heartbeat ping failed: %s", type(error).__name__)
+        finally:
+            httpx_log.setLevel(level)
 
-def build_worker_context(database_url: str, redis_url: str, celery: Celery, retention_window_days: int) -> WorkerContext:
+
+def build_worker_context(database_url: str, redis_url: str, celery: Celery, retention_window_days: int,
+                         heartbeat_url: str = "") -> WorkerContext:
     url = to_sqlalchemy_url(database_url)
     refuse_reference_database(url)
     redis = Redis.from_url(redis_url)
@@ -82,4 +101,5 @@ def build_worker_context(database_url: str, redis_url: str, celery: Celery, rete
         queue=jobs.JobQueue(jobs.INGESTION, celery, redis, engine),
         deps=RunConnectorDeps(cache=Cache(Redis.from_url(redis_url, socket_timeout=0.5, socket_connect_timeout=0.5))),
         retention_window_days=retention_window_days,
+        heartbeat_url=heartbeat_url,
     )

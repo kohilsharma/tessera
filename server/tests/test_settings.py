@@ -27,6 +27,16 @@ def test_a_finite_fractional_limit_is_not_replaced_with_the_default():
     assert settings.auth_rate_limit_max == 1.5
 
 
+def test_heartbeat_url_is_optional_and_read_from_the_environment(monkeypatch):
+    monkeypatch.delenv("HEARTBEAT_URL", raising=False)
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)
+    assert settings.heartbeat_url == ""
+
+    monkeypatch.setenv("HEARTBEAT_URL", "https://health.example/ping")
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)
+    assert settings.heartbeat_url == "https://health.example/ping"
+
+
 def test_retention_window_defaults_to_seven_whole_days(monkeypatch):
     monkeypatch.delenv("RETENTION_WINDOW_DAYS", raising=False)
     settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)

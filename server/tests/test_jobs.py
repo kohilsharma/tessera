@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from redis import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -56,15 +57,91 @@ def test_one_beat_publishes_the_reference_intervals_over_two_controlled_hours(re
             now += timedelta(seconds=1)
             while scheduler.tick() == 0:
                 pass
-        assert [r.llen(q) for q in ("ingestion", "clustering", "graph")] == [8, 2, 2]
-        assert {datetime.fromisoformat(json.loads(message)["headers"]["id"].split(".v1:")[1]).minute
-                for message in r.lrange("ingestion", 0, -1)} == {0, 15, 30, 45}
+        assert [r.llen(q) for q in ("ingestion", "clustering", "graph")] == [16, 2, 2]
+        ingestion = [json.loads(message) for message in r.lrange("ingestion", 0, -1)]
+        assert [sum(message["headers"]["task"] == task for message in ingestion)
+                for task in ("ingestion.tick.v1", "heartbeat.ping.v1")] == [8, 8]
+        assert {datetime.fromisoformat(message["headers"]["id"].split(".v1:")[1]).minute
+                for message in ingestion} == {0, 15, 30, 45}
         assert all(datetime.fromisoformat(json.loads(message)["headers"]["id"].split(".v1:")[1]).minute == 5
                    for message in r.lrange("clustering", 0, -1))
         assert all(datetime.fromisoformat(json.loads(message)["headers"]["id"].split(".v1:")[1]).minute == 20
                    for message in r.lrange("graph", 0, -1))
     finally:
         scheduler.close()
+
+
+def test_beat_schedules_the_heartbeat_on_ingestion_every_quarter_hour(redis_url):
+    entry = make_celery_app(redis_url).conf.beat_schedule["heartbeat-quarter-hour"]
+    assert entry["task"] == "heartbeat.ping.v1"
+    assert entry["schedule"].minute == {0, 15, 30, 45}
+    assert entry["options"] == {"queue": "ingestion"}
+
+
+def test_heartbeat_task_without_a_url_makes_no_request(redis_url, monkeypatch):
+    import tessera.ingestion.tasks as ingestion_tasks
+
+    app = make_celery_app(redis_url)
+    ingestion_tasks.register_tasks(app, SimpleNamespace(heartbeat_url=""))
+    monkeypatch.setattr(ingestion_tasks.httpx, "get", lambda *_args, **_kwargs: pytest.fail("heartbeat sent"))
+
+    app.tasks["heartbeat.ping.v1"].apply(throw=True)
+
+
+def test_heartbeat_task_gets_the_configured_url_once_without_logging_it(h, redis_url, r, monkeypatch, caplog):
+    import tessera.ingestion.tasks as ingestion_tasks
+
+    url = "https://health.example/ping"
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        return httpx.Response(200, request=request)
+
+    def get(configured_url, timeout):
+        assert (configured_url, timeout) == (url, 10)
+        with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+            return client.get(configured_url, timeout=timeout)
+
+    app = make_celery_app(redis_url)
+    ingestion_tasks.register_tasks(app, SimpleNamespace(heartbeat_url=url))
+    monkeypatch.setattr(ingestion_tasks.httpx, "get", get)
+
+    with caplog.at_level(logging.INFO):
+        app.tasks["heartbeat.ping.v1"].apply(throw=True)
+    assert [(str(request.url), request.method) for request in requests] == [(url, "GET")]
+    assert url not in caplog.text
+    assert h.sql("SELECT count(*) FROM job_deliveries")[0][0] == 0
+    assert r.dbsize() == 0
+
+
+@pytest.mark.parametrize(("failure", "error_type"), [("status", "HTTPStatusError"), ("connection", "ConnectError")])
+def test_heartbeat_task_swallows_failures_and_logs_only_their_type(redis_url, monkeypatch, caplog, failure, error_type):
+    import tessera.ingestion.tasks as ingestion_tasks
+
+    url = "https://health.example/secret-path"
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        if failure == "status":
+            return httpx.Response(500, request=request)
+        raise httpx.ConnectError("connection refused", request=request)
+
+    def get(configured_url, timeout):
+        assert (configured_url, timeout) == (url, 10)
+        with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+            return client.get(configured_url, timeout=timeout)
+
+    app = make_celery_app(redis_url)
+    ingestion_tasks.register_tasks(app, SimpleNamespace(heartbeat_url=url))
+    monkeypatch.setattr(ingestion_tasks.httpx, "get", get)
+
+    with caplog.at_level(logging.WARNING, logger="tessera.ingestion"):
+        app.tasks["heartbeat.ping.v1"].apply(throw=True)
+    assert [record.getMessage() for record in caplog.records] == [f"heartbeat ping failed: {error_type}"]
+    assert len(requests) == 1
+    assert url not in caplog.text
 
 
 def test_two_controlled_hours_execute_one_domain_run_per_interval(h, redis_url, r, monkeypatch):
