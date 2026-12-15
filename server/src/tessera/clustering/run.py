@@ -23,7 +23,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, review_threshold
 from tessera.clustering.naming import name_new_story, story_slug
-from tessera.embeddings import EmbeddingProvider, embedding_model_id, to_vector_literal
+from tessera.embeddings import EmbeddingProvider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.lib.cache import Cache
@@ -116,11 +116,6 @@ def void_proposals_awaiting_re_embedding(engine: Engine) -> None:
                  'WHERE "storyAssignmentStatus" = :pending AND "embedding" IS NULL'),
             {"pending": PENDING_ASSIGNMENT},
         )
-
-
-def embedding_text(title: str, analysis_text: str | None) -> str:
-    """The one text an Article is embedded from, so a re-embedding (`tessera re-embed`) reads what clustering read."""
-    return f"{title}\n{analysis_text or ''}"
 
 
 def embed_eligible_articles(engine: Engine, embedder: EmbeddingProvider, batch_size: float) -> int:

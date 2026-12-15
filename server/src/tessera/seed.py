@@ -15,7 +15,7 @@ from tessera.auth.accounts import FIXTURE_EMAILS, import_users, require_clerk
 from tessera.auth.clerk import ClerkGateway
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.db.models import Article, IngestionConnector, IntelligenceBrief, Publisher, Story, User
-from tessera.embeddings import MockEmbeddingProvider, to_vector_literal
+from tessera.embeddings import MockEmbeddingProvider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
 from tessera.graph.resolution import run_entity_resolution
@@ -36,10 +36,11 @@ BRIEF_TITLE = "AI Accelerator Supply Chain Watch"
 def embed_into(session: Session, pending: list[Article]) -> None:
     if not pending:
         return
-    vectors = MockEmbeddingProvider().embed_batch([f"{a.title}\n{a.analysisText}" for a in pending], "passage")
+    embedder = MockEmbeddingProvider()
+    vectors = embedder.embed_batch([embedding_text(a.title, a.analysisText) for a in pending], "passage")
     for article, vector in zip(pending, vectors, strict=True):
-        session.execute(text('UPDATE articles SET embedding = CAST(:v AS vector), "embeddingModel" = \'mock\' WHERE id = :id'),
-                        {"id": article.id, "v": to_vector_literal(vector)})
+        session.execute(text('UPDATE articles SET embedding = CAST(:v AS vector), "embeddingModel" = :m WHERE id = :id'),
+                        {"id": article.id, "v": to_vector_literal(vector), "m": embedding_model_id(embedder)})
 
 
 def seed_all(engine: Engine, clerk: ClerkGateway | None, settings: Settings, *, allow_non_fixture_users: bool = False) -> None:

@@ -11,9 +11,9 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
 
-from tessera.clustering.run import ClusteringDeps, embedding_text, recompute_story_centroids, run_clustering
+from tessera.clustering.run import ClusteringDeps, recompute_story_centroids, run_clustering
 from tessera.db.engine import alembic_config
-from tessera.embeddings import MockEmbeddingProvider, to_vector_literal
+from tessera.embeddings import MockEmbeddingProvider, embedding_text, to_vector_literal
 from tessera.embeddings.reembed import counts_by_model, reembed_articles, run_command
 from tessera.settings import Settings
 from tests.test_clustering import StubNamer, axis_vector
@@ -101,16 +101,18 @@ def test_clustering_records_mock_on_the_articles_it_embeds_and_the_centroid_it_b
 
 def test_a_centroid_names_the_one_model_its_members_share_else_mixed_and_null_when_empty(w):
     publisher = w.publisher("one.example")
-    shared, mixed, empty = w.story("shared"), w.story("mixed"), w.story("empty")
-    for story, models in ((shared, ("m1", "m1")), (mixed, ("m1", "m2")), (empty, ())):
+    shared, mixed, unrecorded, empty = w.story("shared"), w.story("mixed"), w.story("unrecorded"), w.story("empty")
+    for story, models in ((shared, ("m1", "m1")), (mixed, ("m1", "m2")), (unrecorded, ("m1", "m1")), (empty, ())):
         for i, model in enumerate(models):
             w.article(publisher, f"{story}-{i}", model=model, story=story, status="auto_accepted", score=1)
     # A pending proposal is not a member: its model must not turn a one-model Story into a mixed one.
     w.article(publisher, "proposal", model="m9", story=shared, status="pending_review", score=0.8)
 
+    w.sql('UPDATE articles SET "embeddingModel" = NULL WHERE "storyId" = :s AND title LIKE \'%-0\'', s=unrecorded)  # a vector with no recorded model
+
     recompute_story_centroids(w.engine)
 
-    assert [w.one("stories", s, "embeddingModel")[0] for s in (shared, mixed, empty)] == ["m1", "mixed", None]
+    assert [w.one("stories", s, "embeddingModel")[0] for s in (shared, mixed, unrecorded, empty)] == ["m1", "mixed", "mixed", None]
 
 
 # --- the command ----------------------------------------------------------------------------------------------------------
@@ -191,6 +193,11 @@ def test_refuses_the_mock_without_allow_mock(w, capsys):
 
     assert "Mock" in capsys.readouterr().err
     assert counts_by_model(w.engine) == {"legacy": 1}
+
+
+def test_refuses_a_batch_size_below_one(w, capsys):
+    assert run_command(command_args(batch=0), settings_for(w.url, embedding_provider="mock")) == 1
+    assert "--batch" in capsys.readouterr().err
 
 
 def test_refuses_the_reference_database_by_name(capsys):

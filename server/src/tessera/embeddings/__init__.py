@@ -38,6 +38,11 @@ def embedding_model_id(provider: EmbeddingProvider) -> str:
     return getattr(provider, "model", None) or "mock"
 
 
+def embedding_text(title: str, analysis_text: str | None) -> str:
+    """The one text an Article is embedded from: clustering, the seed and `tessera re-embed` all read it."""
+    return f"{title}\n{analysis_text or ''}"
+
+
 def to_vector_literal(vector: list[float]) -> str:
     """pgvector's text input. Python's float repr differs from JavaScript's (`1.0`, `1e-07`); pgvector reads both the same."""
     return "[" + ",".join(repr(x) for x in vector) + "]"

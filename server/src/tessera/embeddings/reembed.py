@@ -12,10 +12,10 @@ import sys
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
-from tessera.clustering.run import embedding_text, recompute_story_centroids
+from tessera.clustering.run import recompute_story_centroids
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
-from tessera.embeddings import EmbeddingProvider, MockEmbeddingProvider, create_embedding_provider, embedding_model_id, to_vector_literal
+from tessera.embeddings import EmbeddingProvider, MockEmbeddingProvider, create_embedding_provider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.settings import Settings
 
 DEFAULT_BATCH = 32
