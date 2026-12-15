@@ -18,7 +18,6 @@ from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
 from tessera.graph.config import (
-    GDELT_RETENTION_DAYS,
     GRAPH_EXCLUDED_NAMES_SQL,
     NEIGHBOURHOOD_DEPTH,
     PROPOSAL_SAMPLE_ARTICLES,
@@ -219,7 +218,7 @@ def load_graph_view(session: Session, settings: Settings) -> dict[str, Any]:
         else []
     )
     return {
-        "retainedDays": GDELT_RETENTION_DAYS,
+        "retainedDays": settings.retention_window_days,
         "promotionFloor": settings.graph_entity_promotion_floor,
         "entityCount": substrate.entityCount,
         "articleCount": substrate.articleCount,
@@ -252,7 +251,7 @@ def load_entity_neighbourhood(session: Session, entity_id: str, theme: str | Non
         else []
     )
     return {
-        "retainedDays": GDELT_RETENTION_DAYS,
+        "retainedDays": settings.retention_window_days,
         "promotionFloor": settings.graph_entity_promotion_floor,
         "depth": NEIGHBOURHOOD_DEPTH,
         "focus": {

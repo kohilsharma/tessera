@@ -51,7 +51,7 @@ def run_worker() -> int:
     try:
         settings = Settings()  # type: ignore[call-arg]
         celery = make_celery_app(settings.redis_url)
-        context = build_worker_context(settings.database_url, settings.redis_url, celery)
+        context = build_worker_context(settings.database_url, settings.redis_url, celery, settings.retention_window_days)
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
@@ -117,6 +117,26 @@ def run_tick() -> int:
     return 0
 
 
+def run_prune() -> int:
+    """Runs the GDELT retention prune once. Opens Postgres only; REDIS_URL is read but Redis is never connected."""
+    from tessera.ingestion.retention import prune_expired_gdelt_articles
+
+    try:
+        settings = Settings()  # type: ignore[call-arg]
+        url = to_sqlalchemy_url(settings.database_url)
+        refuse_reference_database(url)
+    except Refused as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    engine = create_engine(url)
+    try:
+        pruned = prune_expired_gdelt_articles(engine, settings.retention_window_days)
+    finally:
+        engine.dispose()
+    print(f"pruned {pruned} Articles stored more than {settings.retention_window_days} days ago")
+    return 0
+
+
 def run_beat() -> int:
     from tessera.celery_app import make_celery_app
     from tessera.jobs import broker_redis, refuse_bullmq_schedules
@@ -153,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("clustering-worker", help="run the Celery worker for the clustering queue (concurrency 1, its own process)")
     commands.add_parser("graph-worker", help="run the Celery worker for the graph queue (concurrency 1, its own process)")
     commands.add_parser("tick", help="publish one ingestion tick: fan out to the enabled connectors, then prune the GDELT firehose")
+    commands.add_parser("prune", help="run the GDELT retention prune once without a Redis connection or worker")
     commands.add_parser("beat", help="own the three UTC schedules; refuses another Beat or leftover BullMQ schedules")
     seed = commands.add_parser("seed", help="converge demo fixtures and import their accounts into Clerk development (Mock embeddings)")
     seed.add_argument("--allow-non-fixture-users", action="store_true", help="allow seeding a database that also holds non-fixture users")
@@ -166,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_graph_worker()
     if args.command == "tick":
         return run_tick()
+    if args.command == "prune":
+        return run_prune()
     if args.command == "beat":
         return run_beat()
     if args.command == "verify-evidence":

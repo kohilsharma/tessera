@@ -63,6 +63,3 @@ NEIGHBOURHOOD_DEPTH = 1
 # A facet list is only a filter while a reader can take it in at a glance; a drawer lists the newest reporting.
 VIEW_THEME_FACETS = 12
 VIEW_EDGE_CITATIONS = 20
-
-# `backend/src/ingestion/retention.ts`: the firehose half ages out after this many days..
-GDELT_RETENTION_DAYS = 7

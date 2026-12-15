@@ -250,11 +250,11 @@ def test_schema_refuses_invalid_publisher_ratings(seeded, values, constraint):
 
 
 def test_fixture_articles_and_annotations_outlive_retention(seeded):
-    engine, _, _ = seeded
+    engine, _, settings = seeded
     with engine.begin() as conn:
         conn.execute(text('UPDATE articles SET "createdAt" = \'2020-01-01T00:00:00Z\''))
     before = database_snapshot(engine)
-    assert prune_expired_gdelt_articles(engine) == 0
+    assert prune_expired_gdelt_articles(engine, settings.retention_window_days) == 0
     assert database_snapshot(engine) == before
 
 

@@ -25,3 +25,16 @@ def test_a_finite_fractional_limit_is_not_replaced_with_the_default():
     settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1",
                         auth_rate_limit_max="1.5", _env_file=None)
     assert settings.auth_rate_limit_max == 1.5
+
+
+def test_retention_window_defaults_to_seven_whole_days(monkeypatch):
+    monkeypatch.delenv("RETENTION_WINDOW_DAYS", raising=False)
+    settings = Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)
+    assert settings.retention_window_days == 7
+
+
+@pytest.mark.parametrize("value", ["0", "366", "1.5"])
+def test_retention_window_refuses_values_outside_one_to_365_whole_days(monkeypatch, value):
+    monkeypatch.setenv("RETENTION_WINDOW_DAYS", value)
+    with pytest.raises(ValueError, match=f'RETENTION_WINDOW_DAYS must be an integer between 1 and 365, got "{value}"'):
+        Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)

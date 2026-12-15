@@ -77,7 +77,10 @@ def test_two_controlled_hours_execute_one_domain_run_per_interval(h, redis_url, 
     add_connector(h)
     apps = {family: make_celery_app(redis_url) for family in ("ingestion", "clustering", "graph")}
     config = Settings(database_url="postgresql://unused", redis_url=redis_url, embedding_provider="mock", synthesis_provider="mock", _env_file=None)
-    ingestion_tasks(apps["ingestion"], IngestionContext(h._engine, JobQueue(INGESTION, apps["ingestion"], r, h._engine), RunConnectorDeps(fetch_text=lambda _url: FEED.read_text())))
+    ingestion_tasks(apps["ingestion"], IngestionContext(
+        h._engine, JobQueue(INGESTION, apps["ingestion"], r, h._engine), RunConnectorDeps(fetch_text=lambda _url: FEED.read_text()),
+        h.client.app.state.settings.retention_window_days,
+    ))
     clustering_tasks(apps["clustering"], ClusteringContext(h._engine, JobQueue(CLUSTERING, apps["clustering"], r, h._engine), config))
     graph_tasks(apps["graph"], GraphContext(h._engine, JobQueue(GRAPH, apps["graph"], r, h._engine), config))
     beat = make_celery_app(redis_url)
@@ -116,7 +119,9 @@ def test_late_duplicate_of_a_scheduled_tick_cannot_fan_out_twice(h, redis_url, r
 
     connector = add_connector(h)
     app = make_celery_app(redis_url)
-    register_tasks(app, WorkerContext(h._engine, JobQueue(INGESTION, app, r, h._engine), RunConnectorDeps()))
+    register_tasks(app, WorkerContext(
+        h._engine, JobQueue(INGESTION, app, r, h._engine), RunConnectorDeps(), h.client.app.state.settings.retention_window_days,
+    ))
     task_id = "ingestion.tick.v1:2026-11-13T10:00:00+00:00"
     app.tasks["ingestion.tick.v1"].apply(task_id=task_id, throw=True)
     assert r.llen("ingestion") == 1
@@ -158,7 +163,9 @@ def test_duplicate_delivery_through_a_real_worker_creates_one_run_and_survives_r
     if family == "ingestion":
         connector = add_connector(h)
         payload, key, table = {"connectorId": connector}, f"tessera:ingestion:run:{connector}", "ingestion_runs"
-        ingestion_tasks(app, IngestionContext(h._engine, queue, RunConnectorDeps(fetch_text=lambda _url: FEED.read_text())))
+        ingestion_tasks(app, IngestionContext(
+            h._engine, queue, RunConnectorDeps(fetch_text=lambda _url: FEED.read_text()), settings.retention_window_days,
+        ))
     elif family == "clustering":
         clustering_tasks(app, ClusteringContext(h._engine, queue, settings))
         table = "clustering_runs"

@@ -10,11 +10,13 @@ from types import SimpleNamespace
 import pytest
 
 from tessera.celery_app import INGESTION_QUEUE
+from tessera.cli import main
 from tessera.ingestion import tasks
-from tessera.ingestion.retention import GDELT_RETENTION_DAYS, prune_expired_gdelt_articles
+from tessera.ingestion.retention import prune_expired_gdelt_articles
 from tessera.ingestion.tasks import WorkerContext, handle_tick
 from tessera.ingestion.run_connector import RunConnectorDeps
 from tessera.jobs import INGESTION, JobQueue
+from tessera.settings import Settings
 from tests.test_ingestion_run import World, world  # noqa: F401
 
 
@@ -27,8 +29,13 @@ class FakeQueue:
         return True
 
 
-def context(world: World, queue=None) -> WorkerContext:  # noqa: F811
-    return WorkerContext(engine=world.engine, queue=queue or FakeQueue(), deps=RunConnectorDeps())
+DEFAULT_RETENTION_DAYS = Settings.model_fields["retention_window_days"].default
+
+
+def context(world: World, queue=None, retention_window_days=DEFAULT_RETENTION_DAYS) -> WorkerContext:  # noqa: F811
+    return WorkerContext(
+        engine=world.engine, queue=queue or FakeQueue(), deps=RunConnectorDeps(), retention_window_days=retention_window_days,
+    )
 
 
 def days_ago(days: float) -> datetime:
@@ -36,8 +43,8 @@ def days_ago(days: float) -> datetime:
 
 
 # A minute either side of the boundary, so the assertion is about the boundary and not about how long the test took to run.
-EXPIRED = lambda: days_ago(GDELT_RETENTION_DAYS) - timedelta(minutes=1)  # noqa: E731
-INSIDE = lambda: days_ago(GDELT_RETENTION_DAYS) + timedelta(minutes=1)  # noqa: E731
+EXPIRED = lambda: days_ago(DEFAULT_RETENTION_DAYS) - timedelta(minutes=1)  # noqa: E731
+INSIDE = lambda: days_ago(DEFAULT_RETENTION_DAYS) + timedelta(minutes=1)  # noqa: E731
 
 
 class Rows:
@@ -68,7 +75,18 @@ def rows(world):  # noqa: F811
 
 
 def prune(world):  # noqa: F811
-    return prune_expired_gdelt_articles(world.engine)
+    return prune_expired_gdelt_articles(world.engine, DEFAULT_RETENTION_DAYS)
+
+
+def test_the_prune_honors_an_explicit_window(world, rows):  # noqa: F811
+    gkg = world.connector(kind="gdelt_gkg", endpoint="http://x.example/lastupdate.txt")
+    three_days_old = rows.stored(gkg, days_ago(3))
+
+    assert prune_expired_gdelt_articles(world.engine, 7) == 0
+    assert rows.held() == [three_days_old]
+
+    assert prune_expired_gdelt_articles(world.engine, 2) == 1
+    assert rows.held() == []
 
 
 def test_removes_gkg_rows_past_the_seven_day_boundary_and_keeps_the_ones_inside_it(world, rows):  # noqa: F811
@@ -155,7 +173,7 @@ def test_the_cutoff_is_seven_days_to_the_millisecond_and_takes_an_injected_clock
     now = datetime(2026, 11, 12, 12, 0, 0, 999_999, tzinfo=UTC)
     on_the_line = rows.stored(gkg, datetime(2026, 11, 5, 12, 0, 0, 999_000, tzinfo=UTC))  # exactly the cutoff, truncated to ms: kept (`<`)
     just_before = rows.stored(gkg, datetime(2026, 11, 5, 12, 0, 0, 998_000, tzinfo=UTC))
-    assert prune_expired_gdelt_articles(world.engine, now) == 1
+    assert prune_expired_gdelt_articles(world.engine, 7, now) == 1
     assert rows.held() == [on_the_line] and just_before not in rows.held()
 
 
@@ -186,7 +204,7 @@ def test_the_tick_ages_rows_out_alongside_enqueueing_the_fleet(world, rows):  # 
 def test_a_prune_that_raises_cannot_hold_the_fleet_up(world, monkeypatch):  # noqa: F811
     live = world.connector(endpoint="http://127.0.0.1:1/feed.xml")
     queue = FakeQueue()
-    monkeypatch.setattr(tasks, "prune_expired_gdelt_articles", lambda _engine: (_ for _ in ()).throw(RuntimeError("lock timeout")))
+    monkeypatch.setattr(tasks, "prune_expired_gdelt_articles", lambda _engine, _days: (_ for _ in ()).throw(RuntimeError("lock timeout")))
 
     with pytest.raises(RuntimeError, match="lock timeout"):
         handle_tick(context(world, queue))
@@ -196,6 +214,32 @@ def test_a_prune_that_raises_cannot_hold_the_fleet_up(world, monkeypatch):  # no
 
 def test_a_tick_with_no_connectors_still_prunes(world, rows):  # noqa: F811
     assert handle_tick(context(world)) == (0, 0)
+
+
+def test_the_tick_uses_the_configured_retention_window(world, rows):  # noqa: F811
+    gkg = world.connector(kind="gdelt_gkg", endpoint="http://x.example/lastupdate.txt")
+    rows.stored(gkg, days_ago(3))
+
+    assert handle_tick(context(world, retention_window_days=2)) == (1, 1)
+    assert rows.held() == []
+
+
+def test_the_prune_command_refuses_the_reference_database_and_prunes_a_clone_without_redis(world, rows, tmp_path, monkeypatch, capsys):  # noqa: F811
+    gkg = world.connector(kind="gdelt_gkg", endpoint="http://x.example/lastupdate.txt")
+    rows.stored(gkg, days_ago(3))
+    monkeypatch.chdir(tmp_path)  # Settings must not read the developer's real server/.env.
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:1/unreachable")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:1/tessera")
+    monkeypatch.delenv("TESSERA_ALLOW_REFERENCE", raising=False)
+
+    assert main(["prune"]) == 1
+    assert "refusing to touch the database named 'tessera'" in capsys.readouterr().err
+
+    monkeypatch.setenv("DATABASE_URL", world.engine.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("RETENTION_WINDOW_DAYS", "2")
+    assert main(["prune"]) == 0
+    assert capsys.readouterr().out == "pruned 1 Articles stored more than 2 days ago\n"
+    assert rows.held() == []
 
 
 # --- publishing it by hand ---------------------------------------------------------------------------------------------------
@@ -236,6 +280,7 @@ def test_a_real_worker_executes_a_published_tick_runs_the_fanned_out_jobs_and_pr
     celery = make_celery_app(redis_url)
     tasks.register_tasks(celery, WorkerContext(
         engine=world.engine, queue=JobQueue(INGESTION, celery, client, world.engine), deps=gkg_deps("20260830190000", {"20260830190000": "ok"}),
+        retention_window_days=DEFAULT_RETENTION_DAYS,
     ))
     JobQueue(INGESTION, celery, client, world.engine).enqueue_tick()
     with start_worker(celery, queues=[INGESTION_QUEUE], pool="solo", perform_ping_check=False, loglevel="WARNING", shutdown_timeout=30):

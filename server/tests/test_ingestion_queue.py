@@ -49,7 +49,10 @@ def enqueue(queue, connector) -> bool:
 
 def run_task(h, queue, deps=None):  # noqa: F811
     """The registered run task, as a worker executes it: receipt claim, lock held, then the job."""
-    register_tasks(queue.celery, WorkerContext(engine=h._engine, queue=queue, deps=deps or RunConnectorDeps()))
+    register_tasks(queue.celery, WorkerContext(
+        engine=h._engine, queue=queue, deps=deps or RunConnectorDeps(),
+        retention_window_days=h.client.app.state.settings.retention_window_days,
+    ))
     return queue.celery.tasks["ingestion.run_connector.v1"]
 
 
@@ -134,6 +137,7 @@ def test_a_real_worker_runs_the_job_records_the_run_and_frees_the_connector(h, r
     context = WorkerContext(
         engine=h._engine, queue=JobQueue(INGESTION, celery, r, h._engine),
         deps=RunConnectorDeps(fetch_text=lambda _url: FEED.read_text(encoding="utf-8"), fetch_page=lambda _u: pytest.fail("no page fetch")),
+        retention_window_days=h.client.app.state.settings.retention_window_days,
     )
     register_tasks(celery, context)
     done = threading.Event()

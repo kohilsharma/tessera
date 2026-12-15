@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     market_read_cache_ttl_seconds: str = ""
     market_read_max_tokens: int | float = 2_000
     comparable_stories_cache_ttl_seconds: str = ""
+    retention_window_days: int = 7
     clustering_recency_window_hours: int | float = 168
     clustering_similarity_threshold: int | float = 0.85
     clustering_embed_batch_size: int | float = 32
@@ -98,6 +99,11 @@ class Settings(BaseSettings):
     @classmethod
     def merge_similarity(cls, value, info: ValidationInfo):
         return env_fraction(info.field_name.upper(), value, cls.model_fields[info.field_name].default)
+
+    @field_validator("retention_window_days", mode="before")
+    @classmethod
+    def retention_window(cls, value, info: ValidationInfo):
+        return env_number(info.field_name.upper(), value, cls.model_fields[info.field_name].default, low=1, high=365)
 
     @model_validator(mode="after")
     def review_band_is_below_the_automatic_bar(self):

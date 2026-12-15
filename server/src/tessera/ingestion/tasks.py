@@ -29,6 +29,7 @@ class WorkerContext:
     engine: Engine
     queue: jobs.JobQueue
     deps: RunConnectorDeps
+    retention_window_days: int
 
 
 def handle_run_connector(context: WorkerContext, payload: dict[str, Any]) -> None:
@@ -62,7 +63,7 @@ def handle_tick(context: WorkerContext) -> tuple[int, int]:
     inside one job and the per-connector dedupe would stop deduplicating. Enqueued first, so a prune that raises cannot hold the
     fleet up: it fails the tick job, which the worker logs."""
     enqueued = enqueue_enabled_connectors(context)
-    pruned = prune_expired_gdelt_articles(context.engine)
+    pruned = prune_expired_gdelt_articles(context.engine, context.retention_window_days)
     log.info("ingestion tick", extra={"enqueued": enqueued, "pruned": pruned})
     return enqueued, pruned
 
@@ -71,7 +72,7 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
     jobs.register_tasks(app, jobs.INGESTION, context, handle_run_connector, handle_tick)
 
 
-def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> WorkerContext:
+def build_worker_context(database_url: str, redis_url: str, celery: Celery, retention_window_days: int) -> WorkerContext:
     url = to_sqlalchemy_url(database_url)
     refuse_reference_database(url)
     redis = Redis.from_url(redis_url)
@@ -80,4 +81,5 @@ def build_worker_context(database_url: str, redis_url: str, celery: Celery) -> W
         engine=engine,
         queue=jobs.JobQueue(jobs.INGESTION, celery, redis, engine),
         deps=RunConnectorDeps(cache=Cache(Redis.from_url(redis_url, socket_timeout=0.5, socket_connect_timeout=0.5))),
+        retention_window_days=retention_window_days,
     )
