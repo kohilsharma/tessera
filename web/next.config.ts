@@ -5,6 +5,7 @@ import { API_ORIGIN } from "./src/api/origin";
 // layer keeps the relative URLs the reference uses (ADR-0041, ticket S01-04).
 
 const config: NextConfig = {
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` }];
   },
