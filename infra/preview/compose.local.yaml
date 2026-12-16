@@ -1,0 +1,43 @@
+# All paths resolve relative to compose.yaml, including the root build context.
+x-local-server: &local-server
+  image: tessera-server:preview-local
+  build:
+    context: ../..
+    dockerfile: server/Dockerfile
+  volumes:
+    - ${UPLOADS_HOST_DIR:-/tmp/tessera-preview-uploads}:/data/uploads
+  environment:
+    EMBEDDING_PROVIDER: mock
+    SYNTHESIS_PROVIDER: mock
+    MARKET_PROVIDER: mock
+    HEARTBEAT_URL: ""
+    CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+    CLERK_JWT_KEY: ${CLERK_JWT_KEY}
+    CLERK_ISSUER: ${CLERK_ISSUER}
+    CLERK_AUTHORIZED_PARTIES: http://127.0.0.1:3100,http://localhost:3100
+
+services:
+  migrate:
+    <<: *local-server
+  api:
+    <<: *local-server
+  ingestion-worker:
+    <<: *local-server
+  clustering-worker:
+    <<: *local-server
+  graph-worker:
+    <<: *local-server
+  beat:
+    <<: *local-server
+  web:
+    image: tessera-web:preview-local
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+        API_ORIGIN: http://api:8000
+    environment:
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+    ports:
+      - "127.0.0.1:3100:3000"
