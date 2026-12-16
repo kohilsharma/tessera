@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublic } from "./proxy";
+import { isPublic } from "./publicPaths";
 
 describe("public paths", () => {
   it.each([
