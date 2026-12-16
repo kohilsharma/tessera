@@ -17,7 +17,7 @@ request() {
   local response tail
   response=$(curl --disable --silent --show-error --connect-timeout 5 --max-time 30 \
     --write-out $'\n%{http_code}\n%{redirect_url}.' "$base$1" 2>/dev/null) || fail "GET $1 failed"
-  response=${response%.}
+  response=${response%.}  # the trailing dot keeps $(...) from stripping the empty redirect line
   location=${response##*$'\n'}
   tail=${response%$'\n'*}
   status=${tail##*$'\n'}
@@ -35,7 +35,8 @@ printf 'PASS: public page 200\n'
 
 request /dashboard
 [[ "$status" == 307 || "$status" == 308 ]] || fail 'dashboard did not return 307 or 308'
-[[ "$location" == "$base/login" ]] || fail 'dashboard did not redirect to /login'
+# Path only: behind the tunnel Next may build the Location from an internal origin.
+[[ "$location" =~ ^(https?://[^/]+)?/login$ ]] || fail 'dashboard did not redirect to /login'
 printf 'PASS: signed-out dashboard redirects to /login\n'
 
 request /api/v1/auth/me

@@ -62,6 +62,11 @@ try:
         responses[route] = original
     responses["/dashboard"] = (308, "", base + "/login")
     assert run().returncode == 0
+    responses["/dashboard"] = (307, "", "http://web:3000/login")
+    assert run().returncode == 0
+    responses["/dashboard"] = (307, "", "http://web:3000/login/elsewhere")
+    assert run().returncode != 0
+    responses["/dashboard"] = (307, "", "/login")
     assert run("--compose").returncode != 0
     with tempfile.TemporaryDirectory() as directory:
         docker = Path(directory) / "docker"
