@@ -1,0 +1,117 @@
+name: tessera-preview
+
+x-server: &server
+  image: ${SERVER_IMAGE:-ghcr.io/kohilsharma/tessera-server:preview}
+  restart: unless-stopped
+  env_file: ${APP_ENV_FILE:-/etc/tessera/app.env}
+  environment: &server-env
+    DATABASE_URL: postgresql://tessera:${POSTGRES_PASSWORD}@postgres:5432/${PREVIEW_DATABASE:-tessera_preview}
+    REDIS_URL: redis://redis:6379/0
+    UPLOADS_DIR: /data/uploads
+    RETENTION_WINDOW_DAYS: 2
+    TESSERA_ALLOW_REFERENCE: "0"
+  volumes:
+    - ${UPLOADS_HOST_DIR:-/var/lib/tessera/uploads}:/data/uploads
+  networks: [preview]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+x-worker: &worker
+  <<: *server
+  stop_grace_period: 15m
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tessera
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${PREVIEW_DATABASE:-tessera_preview}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [preview]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U tessera -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # shortcut: no persistence, so queued tasks are lost on restart; add AOF if a lost tick matters.
+    command: [redis-server, --save, "", --appendonly, "no"]
+    networks: [preview]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    <<: *server
+    restart: "no"
+    command: [alembic, upgrade, head]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *server
+    # shortcut: one uvicorn process caps API throughput; add workers when load needs it.
+    command: [uvicorn, "tessera.app:create_app", --factory, --host, 0.0.0.0, --port, "8000", --workers, "1"]
+    environment:
+      <<: *server-env
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  ingestion-worker:
+    <<: *worker
+    command: [tessera, worker]
+
+  clustering-worker:
+    <<: *worker
+    command: [tessera, clustering-worker]
+
+  graph-worker:
+    <<: *worker
+    command: [tessera, graph-worker]
+
+  beat:
+    <<: *worker
+    command: [tessera, beat]
+    profiles: [beat]
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/kohilsharma/tessera-web:preview}
+    restart: unless-stopped
+    env_file: ${APP_ENV_FILE:-/etc/tessera/app.env}
+    environment:
+      API_ORIGIN: http://api:8000
+    networks: [preview]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres:
+
+networks:
+  preview:
+    # shortcut: fixed subnet must be free on the host (PV-13 pins the tunnel in it); change it here if it clashes.
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
