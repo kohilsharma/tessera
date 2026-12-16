@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Existing release tag to point the :preview tag at
+        required: true
+        type: string
+
+concurrency: release
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: ${{ inputs.release || github.ref_name }}
+  SERVER_IMAGE: ghcr.io/kohilsharma/tessera-server
+  WEB_IMAGE: ghcr.io/kohilsharma/tessera-web
+
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Require Preview Clerk key
+        env:
+          CLERK_KEY: ${{ vars.PREVIEW_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$CLERK_KEY" ]; then
+            echo "::error::Set repository variable PREVIEW_CLERK_PUBLISHABLE_KEY before releasing."
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push server
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.SERVER_IMAGE }}:${{ env.RELEASE }}
+          labels: org.opencontainers.image.source=https://github.com/kohilsharma/tessera
+      - name: Build and push web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: web/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ env.WEB_IMAGE }}:${{ env.RELEASE }}
+          labels: org.opencontainers.image.source=https://github.com/kohilsharma/tessera
+          build-args: |
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PREVIEW_CLERK_PUBLISHABLE_KEY }}
+            API_ORIGIN=http://api:8000
+
+  promote:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Validate release tag
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE" =~ ^v[A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::release must be a v-prefixed container tag (at most 128 characters)."
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check both release manifests before promotion
+        run: |
+          docker buildx imagetools inspect "$SERVER_IMAGE:$RELEASE"
+          docker buildx imagetools inspect "$WEB_IMAGE:$RELEASE"
+      - name: Point both :preview tags at the release
+        run: |
+          docker buildx imagetools create -t "$SERVER_IMAGE:preview" "$SERVER_IMAGE:$RELEASE"
+          docker buildx imagetools create -t "$WEB_IMAGE:preview" "$WEB_IMAGE:$RELEASE"
