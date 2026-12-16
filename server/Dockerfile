@@ -4,7 +4,7 @@ COPY server/extract/package.json server/extract/package-lock.json ./
 RUN npm ci --omit=dev
 COPY server/extract/readability.mjs ./
 
-FROM python:3.13-slim-trixie
+FROM python:3.15-slim-trixie
 COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /usr/local/bin/uv
 COPY --from=extract /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update \
