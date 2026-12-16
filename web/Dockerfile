@@ -17,7 +17,10 @@ RUN CLERK_SECRET_KEY=sk_test_ci_placeholder npm run build
 
 FROM node:26-trixie-slim
 WORKDIR /app/web
-ENV NODE_ENV=production \
+# The server-side identity read (src/api/serverMe.ts) reads API_ORIGIN at runtime too.
+ARG API_ORIGIN=http://api:8000
+ENV API_ORIGIN=$API_ORIGIN \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0

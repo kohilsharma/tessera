@@ -6,6 +6,7 @@
 .impeccable
 .serena
 .playwright-mcp
+.freebuff
 docs
 project-docs
 backend
@@ -13,7 +14,6 @@ frontend
 agent
 shots
 uploads
-AGENTS.md
 **/AGENTS.md
 CLAUDE.md
 PRODUCT.md
@@ -23,8 +23,6 @@ skills-lock.json
 **/.venv
 **/__pycache__
 **/.env*
-server/.env
-web/.env.local
 **/*.tfstate*
 infra/aws/.terraform
 **/.pytest_cache
