@@ -307,3 +307,25 @@ uv run tessera embedding-bench parity --a NAME --b NAME --out DIR
   and stops if a host returns a vector that is not 1024 wide. A failed batch is retried one Article at a time.
 - `parity` writes `DIR/parity.md` and `parity.json`: per-Article cosine between two candidates, with min, 1st percentile and mean.
   It exits 1 unless the minimum is at least 0.99, and lists the Articles below it.
+
+## Generation acceptance (PV-06, #199; ADR-0045)
+
+Measures whether a synthesis candidate produces cited analyses Tessera accepts, through `run_generation`, the seam the API calls.
+Run it on a restored clone, never the `tessera` database (refused even with `TESSERA_ALLOW_REFERENCE=1`): `run` writes
+GenerationRuns. The provider is the configured one (`SYNTHESIS_*`); the Mock only with `SYNTHESIS_PROVIDER=mock` set explicitly.
+
+```
+uv run tessera generation-acceptance cases  --count N --out cases.json
+uv run tessera generation-acceptance run    --cases cases.json --out DIR [--max-calls 20]
+uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out DIR
+```
+
+- `cases` picks the N most recently updated Stories with at least two accepted members, ordered by Story id, each with both
+  Lenses. Every candidate runs the same file.
+- `run` writes `DIR/report.md` and `report.json`: per case the outcome, status, `failureCode` and duration (`completedAt -
+  startedAt`); totals for valid JSON (completed + `schema_violation` + `invalid_citations` + `below_claim_floor`, over attempted),
+  citation pass (completed over valid JSON), `provider_error` and duration; then the first ten completed outputs as plain text.
+  A run reused under ADR-0027's key costs no call. `--max-calls` is a hard cap: a repair that would pass it is never sent, its
+  case reads `stopped_mid_case`, and a later case that would need a call reads `not_run`; both leave a frozen EvidenceSet and no
+  run. Cases past the cap are still tried, so one that reuses a run still reads `reused`.
+- `stored` reports the same totals from runs already on the clone for one provider origin and model, with no provider call.
