@@ -97,7 +97,7 @@ git push origin v0.1.0
 The release workflow publishes `ghcr.io/kohilsharma/tessera-server:v0.1.0` and
 `ghcr.io/kohilsharma/tessera-web:v0.1.0`, then points both `:preview` tags at them.
 CI uses `GITHUB_TOKEN` and holds no cloud credentials. The instance pulls the
-channel; publishing images alone does not restart it.
+`:preview` tag; publishing images alone does not restart it.
 
 Roll back by promoting an existing release without rebuilding:
 
@@ -106,8 +106,9 @@ gh workflow run release.yml -f release=<previous tag>
 ```
 
 Replace `<previous tag>` with the prior `v*` tag. The workflow checks both release
-manifests before changing either channel tag. Releases and rollbacks share one
-concurrency group, but the two registry tag updates are separate writes. If the
+manifests before changing either `:preview` tag. Releases and rollbacks share one
+concurrency group. GitHub keeps one pending run per group, so a third run cancels
+the waiting one; rerun a cancelled release. The two registry tag updates are separate writes. If the
 second update fails, rerun the workflow for the intended release. Rollback also
 restores the baked Clerk key, and migrations must remain compatible with the
 previous release.

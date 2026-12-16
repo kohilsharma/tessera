@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Existing release tag to promote to preview
+        description: Existing release tag to point the :preview tag at
         required: true
         type: string
 
@@ -66,13 +66,12 @@ jobs:
             NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PREVIEW_CLERK_PUBLISHABLE_KEY }}
             API_ORIGIN=http://api:8000
 
-  channel:
+  promote:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
-      contents: read
       packages: write
     steps:
       - name: Validate release tag
@@ -92,7 +91,7 @@ jobs:
         run: |
           docker buildx imagetools inspect "$SERVER_IMAGE:$RELEASE"
           docker buildx imagetools inspect "$WEB_IMAGE:$RELEASE"
-      - name: Promote preview
+      - name: Point both :preview tags at the release
         run: |
           docker buildx imagetools create -t "$SERVER_IMAGE:preview" "$SERVER_IMAGE:$RELEASE"
           docker buildx imagetools create -t "$WEB_IMAGE:preview" "$WEB_IMAGE:$RELEASE"
