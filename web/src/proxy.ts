@@ -1,4 +1,4 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 // Next 16's name for middleware. Every route except these four needs a session (spec 01,
@@ -6,7 +6,10 @@ import { NextResponse } from "next/server";
 // /register stays open when signed in: a Clerk user with no local account is sent back there
 // to finish. Only a session is checked here. Role and active state are the API's to decide, on
 // every request, from the local row.
-const isPublic = createRouteMatcher(["/", "/status(.*)", "/login(.*)", "/register(.*)"]);
+export function isPublic(pathname: string) {
+  // Preserve the old (.*) suffixes: /statusx, /loginx and /registerx are public too.
+  return pathname === "/" || pathname.startsWith("/status") || pathname.startsWith("/login") || pathname.startsWith("/register");
+}
 
 export default clerkMiddleware(async (auth, req) => {
   const { isAuthenticated } = await auth();
@@ -15,7 +18,7 @@ export default clerkMiddleware(async (auth, req) => {
   if (isAuthenticated && (pathname === "/" || pathname.startsWith("/login"))) {
     return NextResponse.redirect(new URL("/dashboard", req.url));
   }
-  if (!isAuthenticated && !isPublic(req)) {
+  if (!isAuthenticated && !isPublic(pathname)) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 });

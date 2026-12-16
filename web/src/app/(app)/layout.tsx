@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 
-// The authenticated route group: the Clerk-aware proxy (src/proxy.ts) already turned signed-out
-// visitors away, so every page in here has a session and wears the full chrome.
-export default function AuthenticatedLayout({ children }: { children: ReactNode }) {
+// Check the session here too, in case a request bypasses the proxy matcher.
+export default async function AuthenticatedLayout({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = await auth();
+  if (!isAuthenticated) redirect("/login");
+
   return <AppShell>{children}</AppShell>;
 }
