@@ -47,6 +47,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # requires-python pins 3.13; a newer base makes uv download its own Python.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       all:
         patterns: ["*"]
