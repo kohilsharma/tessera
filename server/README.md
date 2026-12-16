@@ -326,5 +326,6 @@ uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out D
   startedAt`); totals for valid JSON (completed + `schema_violation` + `invalid_citations` + `below_claim_floor`, over attempted),
   citation pass (completed over valid JSON), `provider_error` and duration; then the first ten completed outputs as plain text.
   A run reused under ADR-0027's key costs no call. `--max-calls` is a hard cap: a repair that would pass it is never sent, its
-  case reads `stopped_mid_case` (its EvidenceSet stays frozen, no run is written), and the rest read `not_run`.
+  case reads `stopped_mid_case`, and a later case that would need a call reads `not_run`; both leave a frozen EvidenceSet and no
+  run. Cases past the cap are still tried, so one that reuses a run still reads `reused`.
 - `stored` reports the same totals from runs already on the clone for one provider origin and model, with no provider call.

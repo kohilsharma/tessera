@@ -7,9 +7,8 @@ so it refuses the reference database with no override.
 
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
 
 from sqlalchemy import Engine, create_engine, text
 
@@ -17,11 +16,13 @@ from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.generation.config import GENERATION_LENSES
 from tessera.generation.run import GenerationDeps, run_generation
+from tessera.lib.list_query import js_trim
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
+from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
 
 CASES_VERSION = 1
+REPORT_VERSION = 1
 DEFAULT_MAX_CALLS = 20
 OUTPUTS_SHOWN = 10
 # The failures whose answer parsed as JSON: the model spoke the format, then Tessera's checks refused the content.
@@ -83,7 +84,7 @@ class CallCapReached(BaseException):  # noqa: N818
 
 @dataclass
 class _Counted:
-    inner: Any
+    inner: SynthesisProvider
     max_calls: int
     calls: int = 0
 
@@ -100,7 +101,7 @@ def _plain(claim: dict) -> dict:
 
 def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_calls: int) -> dict:
     counted = _Counted(deps.synth, max_calls)
-    counted_deps = GenerationDeps(counted, deps.provider, deps.model, deps.max_tokens, deps.timeout_ms)  # the identity, so the reuse key, is unchanged
+    counted_deps = replace(deps, synth=counted)  # the identity, so the reuse key, is unchanged
     cases: list[dict] = []
     run_ids: list[str] = []
     views: dict[str, dict] = {}
@@ -109,13 +110,14 @@ def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_ca
         story_id, lens = str(case["storyId"]), str(case["lens"])
         row = {"storyId": story_id, "lens": lens, "outcome": "not_run", "runId": None, "status": None, "failureCode": None, "durationMs": None}
         cases.append(row)
-        if stopped or counted.calls >= max_calls:
-            stopped = True
-            continue
+        # Past the cap a case is still tried: reuse is checked before any call, so a reused run is still counted.
+        calls_before = counted.calls
         try:
             outcome = run_generation(engine, counted_deps, story_id, lens, None)
         except CallCapReached:
-            row["outcome"], stopped = "stopped_mid_case", True  # its EvidenceSet was frozen; no run was written
+            # Its EvidenceSet was frozen and no run was written; not_run when the cap allowed this case no call at all.
+            row["outcome"] = "stopped_mid_case" if counted.calls > calls_before else "not_run"
+            stopped = True
             continue
         row["outcome"] = outcome.status
         if outcome.view is not None:
@@ -138,7 +140,7 @@ def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_ca
         for row in ran if row["status"] == "completed"
     ][:OUTPUTS_SHOWN]
     return {
-        "version": 1, "provider": deps.provider, "model": deps.model, "maxCalls": max_calls, "providerCalls": counted.calls,
+        "version": REPORT_VERSION, "provider": deps.provider, "model": deps.model, "maxCalls": max_calls, "providerCalls": counted.calls,
         "reused": sum(1 for row in cases if row["outcome"] == "reused"), "stopped": stopped, "totals": totals([(r["status"], r["failureCode"], r["durationMs"]) for r in ran]),
         "cases": cases, "outputs": outputs,
     }
@@ -148,7 +150,7 @@ def stored_report(engine: Engine, provider: str, model: str) -> dict:
     with engine.connect() as conn:
         conn.execute(text("SET TRANSACTION READ ONLY"))
         rows = conn.execute(text(f"{RUN_ROW_SQL} WHERE provider = :p AND model = :m"), {"p": provider, "m": model}).all()
-    return {"version": 1, "provider": provider, "model": model, "totals": totals([(r.status, r.failureCode, r.ms) for r in rows])}
+    return {"version": REPORT_VERSION, "provider": provider, "model": model, "totals": totals([(r.status, r.failureCode, r.ms) for r in rows])}
 
 
 # --- the report ------------------------------------------------------------------------------------------------------------
@@ -173,7 +175,7 @@ def render_report(report: dict, title: str = "Generation acceptance") -> str:
         return "\n".join(lines) + "\n"
     lines.insert(4, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call: {report['reused']} cases reused a run, and show that run's duration.")
     if report["stopped"]:
-        lines.insert(5, "**Stopped at the call cap.** Cases marked not_run were not attempted; a stopped_mid_case case froze evidence and wrote no run.")
+        lines.insert(5, "**Stopped at the call cap.** A not_run case got no call and a stopped_mid_case case was cut off mid-repair; both froze evidence and wrote no run.")
     lines += ["", "| Story | Lens | Outcome | Status | failureCode | ms |", "|---|---|---|---|---|---|"]
     lines += [f"| {c['storyId']} | {c['lens']} | {c['outcome']} | {c['status'] or ''} | {c['failureCode'] or ''} | {'' if c['durationMs'] is None else c['durationMs']} |"
               for c in report["cases"]]
@@ -207,7 +209,7 @@ def run_command(args, settings: Settings | None = None) -> int:
             if args.max_calls < 0:
                 raise Refused("--max-calls must be 0 or more")
             identity = synthesis_provider_identity(settings)
-            if identity.provider == "mock" and settings.synthesis_provider.strip().lower() != "mock":  # ADR-0033: never a silent fallback
+            if identity.provider == "mock" and js_trim(settings.synthesis_provider).lower() != "mock":  # ADR-0033: never a silent fallback
                 raise Refused("the synthesis provider resolves to the Mock because no key is set; set SYNTHESIS_PROVIDER=mock to mean it")
             # As the API builds them (routes/generation.py), so a candidate is measured on the path readers use.
             deps = GenerationDeps(create_synthesis_provider(settings), identity.provider, identity.model,

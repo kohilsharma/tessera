@@ -117,6 +117,23 @@ def test_max_calls_one_stops_after_one_provider_call_and_says_so(seed):
     assert "stopped" in render_report(report).lower()
 
 
+def test_cases_past_the_cap_still_count_a_reused_run(seed):
+    seed.story()
+    doc = build_cases(seed.engine, 1)
+    run_acceptance(seed.engine, mock_deps(), {"version": 1, "cases": doc["cases"][:1]}, max_calls=20)
+    report = run_acceptance(seed.engine, mock_deps(), doc, max_calls=0)
+    assert [c["outcome"] for c in report["cases"]] == ["reused", "not_run"] and report["reused"] == 1 and report["stopped"]
+    assert report["providerCalls"] == 0
+
+
+def test_the_reference_is_refused_even_with_the_override(seed, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("TESSERA_ALLOW_REFERENCE", "1")
+    reference = Settings(database_url="postgresql://tessera:tessera@127.0.0.1:1/tessera", redis_url="redis://unused", _env_file=None,
+                         synthesis_provider="mock")
+    assert run_command(args(acceptance_command="stored", provider="mock", model="mock", out=str(tmp_path)), reference) == 1
+    assert "restored clone" in capsys.readouterr().err  # the harness's own refusal, not a failed connection
+
+
 def test_a_repair_that_would_exceed_the_cap_is_never_sent_and_records_no_run(seed):
     story = seed.story()
     bad = claims(claim("consensus", ["A9"]))
