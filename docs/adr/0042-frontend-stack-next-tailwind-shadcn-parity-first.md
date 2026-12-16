@@ -20,8 +20,8 @@ look exactly as they do now.
 
 ## Decision
 
-**Framework: Next.js App Router**, TypeScript, React 19.2 (the reference's version), exact pinned
-versions, in `web/`. Same-origin `/api/v1/*` is rewritten to FastAPI (`API_ORIGIN`, default
+**Framework: Next.js App Router**, TypeScript, React 19.3 (amended below; 19.2 matched the reference), exact
+pinned versions, in `web/`. Same-origin `/api/v1/*` is rewritten to FastAPI (`API_ORIGIN`, default
 `http://localhost:8000`), so the fetch layer keeps the relative URLs the reference uses. Routes
 live in two groups: public (the signed-out `Masthead`) and authenticated (a placeholder for S01-06).
 One client provider owns the `QueryClient`, created once per browser tab and per request on the
@@ -78,3 +78,11 @@ fails above a small pixel threshold, keeping the diff images. Page tickets add t
   (role and mode behaviour) and the fetch plumbing in `api/client.ts`. `RefusedState`, the motion
   vocabulary and the Base UI primitives were not.
 - When `frontend/` is retired, ADR-0030 becomes purely historical and the byte-identity test goes.
+
+## Amendment: React 19.3 (2026-12-16, #237)
+
+React 19.2 was chosen to match the reference build. The reference was retired in S01-28 (#147),
+so nothing ties `web/` to that version any more. The founder approved React 19.3 with the grouped
+dependency update in #237. Exact pinned versions and the no-visual-change rule before spec 05
+still hold; the public pages of #237 were screenshot-compared against `main` at 1440 px, and only
+the status page's check time differed.
