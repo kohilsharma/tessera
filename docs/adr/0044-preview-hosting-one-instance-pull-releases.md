@@ -5,6 +5,7 @@ Status: Accepted
 Amends: ADR-0041 (hosting target and backup destination, for now) and ADR-0015 (the hosted
 instance runs in containers; development stays native). Brings spec 07's deployment forward for
 the Preview only; where they differ, this record overrides spec 07.
+Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
 
 ## Context
 
@@ -26,7 +27,7 @@ burst throttles instead of billing. Measured on the live stack over a full hour 
 clustering and graph passes: peak working set about 1.1 GiB, average 0.14 core against a
 sustained baseline of 0.4 core. Swap and the firehose bound below cover the rest.
 
-**Shape.** Docker Compose on the instance: Caddy, web, API, the three workers and one Beat (one
+**Shape.** Docker Compose on the instance: cloudflared, web, API, the three workers and one Beat (one
 server image, several commands), Postgres with pgvector, and Redis. ADR-0015's native layout stays
 the development layout.
 
@@ -37,8 +38,15 @@ cutover restore, goes through SSM Session Manager on the instance role. Rollback
 previous tag, so Alembic migrations stay backward compatible for one release. OpenTofu under
 `infra/aws/` creates the AWS pieces.
 
-**Front.** Cloudflare (free plan) for DNS, proxy and TLS. The instance admits 80 and 443 only from
-Cloudflare's address ranges.
+**Front.** Cloudflare (free plan) for DNS, TLS and a locally-managed Cloudflare Tunnel. A
+`cloudflared` container dials out, so the instance admits no inbound traffic. Its routing lives in
+the repo and names no hostname: paths matching `^/api/v1/` go to the API, everything else to the
+web container. The tunnel credential is a secret on the instance, and the DNS record points at the
+tunnel. The API trusts forwarding headers only from the tunnel container's fixed address, so the
+rate limiter keeps one bucket per reader. Why: the instance runs only while the founder works, and
+a stopped and started instance gets a new public IPv4; a tunnel needs no Elastic IP, no
+DNS-editing token on the instance, no origin certificate, no Cloudflare address list in the
+security group and no Caddy. Leaving Cloudflare means adding a reverse proxy back.
 
 **Backups.** restic, encrypted, to S3 and to a second store outside AWS, because closing the
 account closes the bucket. This replaces, for now, the "later OVH S3-compatible destination" in
@@ -67,6 +75,10 @@ differ from development ones, so ADR-0043's import and reconciliation apply.
   firehose.
 - **Push deploys (CI to the cloud provider's identity, registry and run-command services).** Ties
   CI to one provider's identity. Pulling from GHCR works the same on any later host.
+- **Caddy behind Cloudflare's proxy (this record's first Front).** Ports 80 and 443 open to
+  Cloudflare's address ranges, with an origin certificate. Dropped on 2026-12-11: each start's new
+  public IPv4 needs an Elastic IP (charged while stopped) or a DNS-editing token on the instance,
+  and the address list, certificate and Caddy container are three more things to keep current.
 - **Zero-downtime deploys (Kamal).** A few seconds of restart per release is acceptable for an
   invite-only Preview.
 

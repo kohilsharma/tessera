@@ -1,0 +1,6 @@
+# Locally-managed tunnel routing (ADR-0044 Front). No tunnel id or hostname here: both stay off the repo.
+ingress:
+  # The path is a regex, unanchored unless it starts with ^.
+  - path: ^/api/v1/
+    service: http://api:8000
+  - service: http://web:3000

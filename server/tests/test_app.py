@@ -1,16 +1,19 @@
 """The HTTP seam: `create_app()` driven over ASGI, as the Express hardening and health tests drive `createApp()`."""
 
+import asyncio
 import gzip
 import logging
 import re
 import uuid
 
+import httpx
 import pytest
 import redis
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlalchemy.engine import URL
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from tessera.app import create_app
 from tessera.lib.encoding import JSONResponse
@@ -314,3 +317,33 @@ def test_the_window_comes_from_settings(make_app):
     limited = [client.post("/api/v1/auth/login", json={}) for _ in range(2)][1]
     assert limited.headers["retry-after"] == "120"
     assert limited.headers["ratelimit-policy"] == "1;w=120"
+
+
+def test_forwarded_addresses_are_trusted_only_from_the_tunnel(migrated_database: URL, redis_url: str):
+    """PV-13: behind the Preview's cloudflared (172.30.0.10), each reader keeps their own bucket."""
+    redis.from_url(redis_url).flushdb()
+    settings = Settings(
+        database_url=migrated_database.render_as_string(hide_password=False),
+        redis_url=redis_url,
+        generation_rate_limit_max=1,
+        _env_file=None,
+    )
+    app = ProxyHeadersMiddleware(create_app(settings), trusted_hosts="172.30.0.10")
+
+    async def flashcard_status(peer: str, forwarded: str | None = None) -> int:
+        headers = {"X-Forwarded-For": forwarded} if forwarded else {}
+        transport = httpx.ASGITransport(app=app, client=(peer, 5000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://preview.invalid") as client:
+            return (await client.post("/api/v1/flashcards", json={}, headers=headers)).status_code
+
+    async def scenario() -> list[int]:
+        tunnel, other = "172.30.0.10", "172.30.0.20"
+        return [
+            await flashcard_status(tunnel, "198.51.100.7"),  # (a) two readers, two buckets
+            await flashcard_status(tunnel, "203.0.113.9"),
+            await flashcard_status(tunnel, "203.0.113.66, 198.51.100.7"),  # (b) forged left entry: rightmost untrusted wins
+            await flashcard_status(other, "192.0.2.1"),  # (c) untrusted peer: header ignored, the peer is the bucket
+            await flashcard_status(other, "192.0.2.2"),
+        ]
+
+    assert asyncio.run(scenario()) == [401, 401, 429, 401, 429]
