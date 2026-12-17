@@ -64,6 +64,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/kohilsharma/tessera
           build-args: |
             NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.PREVIEW_CLERK_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.PREVIEW_SENTRY_DSN_WEB }}
             API_ORIGIN=http://api:8000
 
   promote:

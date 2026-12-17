@@ -10,6 +10,7 @@ x-server: &server
     UPLOADS_DIR: /data/uploads
     RETENTION_WINDOW_DAYS: 2
     TESSERA_ALLOW_REFERENCE: "0"
+    SENTRY_ENVIRONMENT: preview
   volumes:
     - ${UPLOADS_HOST_DIR:-/var/lib/tessera/uploads}:/data/uploads
   networks: [preview]

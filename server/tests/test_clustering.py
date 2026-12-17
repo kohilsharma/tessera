@@ -11,14 +11,18 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import sentry_sdk
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, STORY_NAMING_TIMEOUT_MS, review_threshold
 from tessera.clustering.run import ClusteringDeps, run_clustering
+from tessera.error_tracking import init_error_tracking
+from tessera.settings import Settings
 from tessera.embeddings import EMBEDDING_DIMENSIONS, MockEmbeddingProvider, to_vector_literal
 from tessera.generation.evidence import truncate_ms
 from tessera.synthesis import MockSynthesisProvider, SynthesisRequest
 from tests.test_auth import h  # noqa: F401  (the app, database and in-memory Clerk fixture)
 from tests.test_readers import API
+from tests.conftest import SENTRY_STUB_DSN
 
 SIMILARITY = 0.85
 REVIEW = review_threshold(SIMILARITY)
@@ -368,6 +372,15 @@ def test_a_run_that_could_not_embed_is_recorded_failed_with_the_reason(w):
     run = w.cluster(FailingEmbedder())
     assert run["status"] == "failed" and "429 rate limited" in run["errorSummary"] and run["completedAt"] is not None
     assert w.sql("SELECT status FROM clustering_runs") == [("failed",)]
+
+
+def test_a_failed_pass_reaches_error_tracking_once(w, sentry_events):
+    init_error_tracking(Settings(database_url="postgresql://unused", redis_url="redis://unused", sentry_dsn=SENTRY_STUB_DSN, _env_file=None))
+    events = sentry_events()
+    w.article(w.publisher("one.example"), "needs a vector")
+    assert w.cluster(FailingEmbedder())["status"] == "failed"
+    sentry_sdk.flush()
+    assert len(events) == 1 and "429 rate limited" in str(events[0]["exception"])
 
 
 def test_a_succeeded_run_row_carries_the_ledger_and_no_error(w):

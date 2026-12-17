@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import sentry_sdk
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
@@ -402,6 +403,7 @@ def run_clustering(engine: Engine, deps: ClusteringDeps) -> dict[str, Any]:
             recompute_story_centroids(engine)
     except Exception as exc:  # noqa: BLE001  a failed pass is a row, not a crash (ADR-0026)
         log.exception("clustering pass failed")
+        sentry_sdk.capture_exception()  # the run records the failure and returns, so Celery's hook never sees it
         status, error_summary = "failed", str(exc)
 
     completed = truncate_ms(datetime.now(UTC))

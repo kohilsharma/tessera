@@ -19,6 +19,7 @@ from tessera.celery_app import make_celery_app
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import refuse_reference_database
 from tessera.embeddings import create_embedding_provider
+from tessera.error_tracking import init_error_tracking
 from tessera.jobs import CLUSTERING, GRAPH, INGESTION, JobQueue
 from tessera.lib.cache import Cache
 from tessera.lib.errors import install_error_handlers
@@ -47,6 +48,7 @@ def create_app(
     """`verifier` and `clerk` override what the settings build, for tests."""
     settings = settings or Settings()  # type: ignore[call-arg]  # fields come from the environment
     configure_logging(settings.log_level)
+    init_error_tracking(settings)
     built_verifier, built_clerk = build_identity(settings)
     url = to_sqlalchemy_url(settings.database_url)
     refuse_reference_database(url)
