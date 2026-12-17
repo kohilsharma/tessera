@@ -1,16 +1,19 @@
 """The HTTP seam: `create_app()` driven over ASGI, as the Express hardening and health tests drive `createApp()`."""
 
+import asyncio
 import gzip
 import logging
 import re
 import uuid
 
+import httpx
 import pytest
 import redis
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlalchemy.engine import URL
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from tessera.app import create_app
 from tessera.lib.encoding import JSONResponse
@@ -318,11 +321,6 @@ def test_the_window_comes_from_settings(make_app):
 
 def test_forwarded_addresses_are_trusted_only_from_the_tunnel(migrated_database: URL, redis_url: str):
     """PV-13: behind the Preview's cloudflared (172.30.0.10), each reader keeps their own bucket."""
-    import asyncio
-
-    import httpx
-    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
-
     redis.from_url(redis_url).flushdb()
     settings = Settings(
         database_url=migrated_database.render_as_string(hide_password=False),
