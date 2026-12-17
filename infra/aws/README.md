@@ -104,10 +104,15 @@ The `file/` suffixes become files in `/etc/tessera/`.
 /tessera/preview/host/RESTIC_REPOSITORY
 /tessera/preview/host/RESTIC_REPOSITORY_OFFSITE
 /tessera/preview/host/RESTIC_PASSWORD_FILE
+/tessera/preview/host/RCLONE_CONFIG
 /tessera/preview/file/tunnel-credentials.json
 /tessera/preview/file/restic-password
 /tessera/preview/file/rclone.conf
 ```
+
+Set `host/RESTIC_PASSWORD_FILE` to `/etc/tessera/restic-password` and
+`host/RCLONE_CONFIG` to `/etc/tessera/rclone.conf`, so backup commands read the
+files rendered here. Use a separate off-provider repository for the Preview.
 
 The role can read only this parameter subtree. Its explicit deny prevents
 `AmazonSSMManagedInstanceCore` from granting reads elsewhere. KMS decryption is
