@@ -542,6 +542,7 @@ def run_connector(engine: Engine, connector: ConnectorRow, deps: RunConnectorDep
         summary = [*notes, *item_failures]
         finish("succeeded", "; ".join(summary) if summary else None)
     except Exception as err:  # noqa: BLE001 - any fault in the run itself is a failed run with its reason on the row
+        # Not sent to error tracking (PV-14), unlike clustering and graph: a dead feed fails every 15 minutes.
         log.warning("ingestion run failed", extra={"connectorId": str(connector.id), "error": str(err)})
         # Anything discovered but not yet classified when the run itself fails is a failed item too: every persisted run keeps
         # one outcome per discovery.

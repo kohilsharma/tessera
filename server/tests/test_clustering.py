@@ -15,6 +15,8 @@ import sentry_sdk
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, STORY_NAMING_TIMEOUT_MS, review_threshold
 from tessera.clustering.run import ClusteringDeps, run_clustering
+from tessera.error_tracking import init_error_tracking
+from tessera.settings import Settings
 from tessera.embeddings import EMBEDDING_DIMENSIONS, MockEmbeddingProvider, to_vector_literal
 from tessera.generation.evidence import truncate_ms
 from tessera.synthesis import MockSynthesisProvider, SynthesisRequest
@@ -373,7 +375,7 @@ def test_a_run_that_could_not_embed_is_recorded_failed_with_the_reason(w):
 
 
 def test_a_failed_pass_reaches_error_tracking_once(w, sentry_events):
-    sentry_sdk.init(dsn=SENTRY_STUB_DSN)  # what the worker process does when SENTRY_DSN is set (PV-14)
+    init_error_tracking(Settings(database_url="postgresql://unused", redis_url="redis://unused", sentry_dsn=SENTRY_STUB_DSN, _env_file=None))
     events = sentry_events()
     w.article(w.publisher("one.example"), "needs a vector")
     assert w.cluster(FailingEmbedder())["status"] == "failed"
