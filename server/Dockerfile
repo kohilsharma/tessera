@@ -19,6 +19,8 @@ WORKDIR /app/server
 COPY server/pyproject.toml server/uv.lock server/alembic.ini ./
 COPY server/src ./src
 COPY scripts/schema-fingerprint.sql /app/scripts/schema-fingerprint.sql
+COPY infra/preview/ /opt/tessera/ops/
+COPY scripts/restore-verify.sh scripts/schema-fingerprint.sql /opt/tessera/ops/scripts/
 COPY --from=extract /app/server/extract ./extract
 # Readability resolves extract/ relative to its source file, so keep the editable install.
 RUN uv sync --locked --no-dev
