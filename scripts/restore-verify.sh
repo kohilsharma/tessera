@@ -339,7 +339,7 @@ cmd_snapshot() {
   {
     echo "created_utc	$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "database	$db"
-    echo "git_head	$(git -C "$REPO" rev-parse HEAD)"
+    echo "git_head	$(git -C "$REPO" rev-parse HEAD 2>/dev/null || printf unavailable)"
     echo "postgres	$(sql "$db" "SELECT version();")"
     echo "extensions	$(sql "$db" "SELECT string_agg(extname||' '||extversion, ', ' ORDER BY extname) FROM pg_extension;")"
   } > "$out/meta.tsv"
