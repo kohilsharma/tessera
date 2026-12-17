@@ -12,6 +12,7 @@ import traceback
 import zlib
 from uuid import uuid4
 
+import sentry_sdk
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -100,6 +101,7 @@ class RequestContextMiddleware:
             await self.app(scope, receive, send_with_id)
         except Exception as exc:
             mark_error_code(scope, "internal_error")
+            sentry_sdk.capture_exception(exc)  # caught here, so Sentry's ASGI hook never sees it; a no-op with no DSN
             # The cause belongs in the operator's log, not in the body.
             log(
                 "error",

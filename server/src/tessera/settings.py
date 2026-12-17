@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     redis_url: str
     log_level: str = "info"
     heartbeat_url: str = ""
+    # Error tracking (PV-14): empty means Sentry is never initialised.
+    sentry_dsn: str = ""
+    sentry_environment: str = "development"
     # Where Brief cover images live (ADR-0015). Unset means `uploads/` under the working directory, like the reference.
     uploads_dir: str | None = None
     auth_rate_limit_window_ms: int | float = Field(60_000, gt=0)

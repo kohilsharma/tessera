@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import { API_ORIGIN } from "./src/api/origin";
 
 // Same-origin /api/v1 through Next, so the browser never needs CORS and the fetch
@@ -12,4 +13,5 @@ const config: NextConfig = {
   },
 };
 
-export default config;
+// No source-map upload and no build telemetry: the build stays offline and needs no Sentry token.
+export default withSentryConfig(config, { sourcemaps: { upload: false }, telemetry: false, silent: true });

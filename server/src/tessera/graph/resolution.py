@@ -16,6 +16,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import sentry_sdk
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
@@ -312,6 +313,7 @@ def run_entity_resolution(engine: Engine, settings: Settings) -> dict[str, Any]:
         tally.update(promoted=counts.promoted, demoted=demoted, edgesBuilt=edges_built, merged=merged, proposed=proposed)
     except Exception as exc:  # noqa: BLE001  a failed pass is a row, not a crash
         log.exception("entity resolution pass failed")
+        sentry_sdk.capture_exception()  # the run records the failure and returns, so Celery's hook never sees it
         status, error_summary = "failed", _failure_message(exc)
 
     return _finish_run(engine, run_id, status, ledger(), error_summary)

@@ -13,6 +13,7 @@ from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
+from tessera.error_tracking import track_worker_errors
 from tessera.embeddings.reembed import DEFAULT_BATCH, run_command as run_re_embed
 from tessera.embeddings.bench import DEFAULT_MAX_TOKENS, run_command as run_embedding_bench
 from tessera.generation.acceptance import DEFAULT_MAX_CALLS, run_command as run_generation_acceptance
@@ -60,6 +61,7 @@ def run_worker() -> int:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
     register_tasks(celery, context)
+    track_worker_errors(settings)
     celery.worker_main(["worker", "-Q", INGESTION_QUEUE, "-c", "1", "-l", "info", "-n", "ingestion@%h"])
     return 0
 
@@ -78,6 +80,7 @@ def run_clustering_worker() -> int:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
     register_tasks(celery, context)
+    track_worker_errors(settings)
     celery.worker_main(["worker", "-Q", CLUSTERING_QUEUE, "-c", "1", "-l", "info", "-n", "clustering@%h"])
     return 0
 
@@ -96,6 +99,7 @@ def run_graph_worker() -> int:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
     register_tasks(celery, context)
+    track_worker_errors(settings)
     celery.worker_main(["worker", "-Q", GRAPH_QUEUE, "-c", "1", "-l", "info", "-n", "graph@%h"])
     return 0
 

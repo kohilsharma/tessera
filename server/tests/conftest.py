@@ -7,7 +7,7 @@ shaped like a database TypeORM built (a `migrations` ledger, no `alembic_version
 
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import psycopg
 import pytest
@@ -125,3 +125,25 @@ def no_provider_keys(monkeypatch) -> None:
     for name in [n for n in os.environ if n.startswith(("SYNTHESIS_", "EMBEDDING_", "MARKET_", "GEMINI_"))]:
         monkeypatch.delenv(name)
 
+
+
+# PV-14: a DSN nothing listens on; `sentry_events` captures envelopes before the transport would send them.
+SENTRY_STUB_DSN = "http://public@127.0.0.1:9/1"
+
+
+@pytest.fixture
+def sentry_events(monkeypatch) -> Iterator[Callable[[], list[dict]]]:
+    """Call after Sentry is initialised: returns the list each captured error event is appended to."""
+    import sentry_sdk
+
+    def capture() -> list[dict]:
+        events: list[dict] = []
+        transport = sentry_sdk.get_client().transport
+        monkeypatch.setattr(transport, "capture_envelope", lambda envelope: events.extend(
+            item.payload.json for item in envelope.items if item.headers.get("type") == "event"))
+        return events
+
+    yield capture
+    sentry_sdk.get_client().close()
+    sentry_sdk.get_global_scope().set_client(None)  # back to the non-recording client for the rest of the suite
+    assert not sentry_sdk.is_initialized()
