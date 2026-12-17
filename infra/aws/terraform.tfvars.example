@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and fill privately. Never commit the populated file.
+# Required variable names:
+# monthly_budget_usd
+# alert_email
+# Optional variable names:
+# root_volume_gb
+# enable_budget

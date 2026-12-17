@@ -96,3 +96,9 @@ web/parity/output/
 # Populated Preview host config (examples stay tracked).
 infra/preview/**/*.env
 infra/preview/**/tunnel-credentials.json
+
+# Local OpenTofu state and privately populated inputs.
+.terraform/
+*.tfstate*
+*.tfvars
+!terraform.tfvars.example

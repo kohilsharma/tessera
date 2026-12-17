@@ -24,6 +24,7 @@ skills-lock.json
 **/__pycache__
 **/.env*
 **/*.tfstate*
+**/*.tfvars
 infra/aws/.terraform
 **/.pytest_cache
 **/.ruff_cache

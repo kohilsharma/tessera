@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive AWS_REGION=${region}
+export PATH="/snap/bin:$PATH"
+apt-get update
+# Ubuntu 24.04 has no awscli deb; the AWS CLI v2 ships as a classic snap.
+apt-get install -y python3 jq ca-certificates
+snap wait system seed.loaded
+snap install aws-cli --classic
+install -d -m 0700 /etc/tessera
+install -d -m 0755 /opt/tessera/bin
+cat > /opt/tessera/bin/render-env.sh <<'TESSERA_RENDER_ENV'
+${render_env}
+TESSERA_RENDER_ENV
+cat > /opt/tessera/bin/bootstrap.sh <<'TESSERA_BOOTSTRAP'
+${bootstrap}
+TESSERA_BOOTSTRAP
+cat > /opt/tessera/bin/pull.sh <<'TESSERA_PULL'
+${pull}
+TESSERA_PULL
+chmod 0755 /opt/tessera/bin/{render-env,bootstrap,pull}.sh
+cat > /etc/systemd/system/tessera-env.service <<'TESSERA_ENV_UNIT'
+[Unit]
+Description=Render the Tessera Preview parameters
+Wants=network-online.target
+After=network-online.target
+Before=tessera-pull.service tessera-backup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+UMask=0077
+Environment=AWS_REGION=${region}
+Environment=PATH=/snap/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/opt/tessera/bin/render-env.sh
+
+[Install]
+WantedBy=multi-user.target
+TESSERA_ENV_UNIT
+for service in pull backup; do
+  install -d -m 0755 /etc/systemd/system/tessera-$service.service.d
+  cat > /etc/systemd/system/tessera-$service.service.d/env.conf <<'TESSERA_ENV_ORDER'
+[Unit]
+Requires=tessera-env.service
+After=tessera-env.service
+TESSERA_ENV_ORDER
+done
+systemctl daemon-reload
+systemctl enable tessera-env.service
+systemctl start tessera-env.service
+/opt/tessera/bin/bootstrap.sh
