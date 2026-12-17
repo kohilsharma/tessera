@@ -78,11 +78,9 @@ ln -sfn "$staging" "$TESSERA_OPT/ops.next"
 mv -Tf "$TESSERA_OPT/ops.next" "$TESSERA_OPT/ops"
 staging=
 
-if [[ -f "$TESSERA_OPT/ops/host/backup.sh" ]]; then
-  volumes=$(docker volume ls --format '{{.Name}}')
-  if grep -qx 'tessera-preview_postgres' <<<"$volumes"; then
-    "$TESSERA_OPT/ops/host/backup.sh"
-  fi
+volumes=$(docker volume ls --format '{{.Name}}')
+if grep -qx 'tessera-preview_postgres' <<<"$volumes"; then
+  "$TESSERA_OPT/ops/host/backup.sh"
 fi
 "$TESSERA_OPT/bin/tc" up -d --remove-orphans --wait --wait-timeout 300
 # The tunnel bind-mount otherwise retains the old inode after the ops symlink swap.

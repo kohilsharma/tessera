@@ -99,7 +99,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=45min
+TimeoutStartSec=90min
 UMask=0077
 EOF
   for setting in "TESSERA_ETC=$TESSERA_ETC" "TESSERA_OPT=$TESSERA_OPT" "TESSERA_STATE=$TESSERA_STATE" "REGISTRY=$REGISTRY"; do
@@ -133,7 +133,7 @@ Type=oneshot
 TimeoutStartSec=45min
 UMask=0077
 EOF
-  for setting in "TESSERA_ETC=$TESSERA_ETC" "TESSERA_OPT=$TESSERA_OPT" "TESSERA_STATE=$TESSERA_STATE" "REGISTRY=$REGISTRY"; do
+  for setting in "TESSERA_ETC=$TESSERA_ETC" "TESSERA_OPT=$TESSERA_OPT" "TESSERA_STATE=$TESSERA_STATE"; do
     printf 'Environment=%s\n' "$(unit_quote "$setting")"
   done
   backup_path=${TESSERA_OPT//\$/\$\$}/ops/host/backup.sh
@@ -159,6 +159,7 @@ if ! "$write_only"; then
   systemctl daemon-reload
   systemctl enable --now tessera-pull.timer
   # The timer and bootstrap share the same service, so their pulls cannot overlap.
-  systemctl start tessera-pull.service
+  # Schedule backups even if the first pull fails; the shared lock keeps them apart.
   systemctl enable --now tessera-backup.timer
+  systemctl start tessera-pull.service
 fi

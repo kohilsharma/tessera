@@ -379,20 +379,18 @@ cmd_restore() {
   need_isolated "$name"
   init_container
   [ -z "$(sql postgres "SELECT 1 FROM pg_database WHERE datname='$name';")" ] || die "database $name already exists"
+  local dir; dir=$(restore_dir "$name")
+  [ ! -e "$dir" ] || die "$dir already exists"
+  # Record ownership before the database exists, so an interrupted restore can still be dropped.
+  { mkdir -p "$dir" && printf 'restored_from\t%s\n' "$snap" > "$dir/meta.tsv"; } || die "could not record restore ownership for $name"
   local started=$EPOCHREALTIME
   note "create database $name and pg_restore"
   sql postgres "CREATE DATABASE \"$name\";"
   if ! docker exec -i "$PG_CONTAINER" pg_restore -U "$PG_USER" -d "$name" --no-owner --no-privileges --exit-on-error < "$snap/db.dump"; then
-    sql postgres "DROP DATABASE \"$name\";" || true
+    if sql postgres "DROP DATABASE \"$name\";"; then rm -rf "$dir"; fi
     die "pg_restore failed; $name dropped"
   fi
-  local dir; dir=$(restore_dir "$name")
-  [ ! -e "$dir" ] || { sql postgres "DROP DATABASE \"$name\";" || true; die "$dir already exists; restored database $name dropped"; }
-  # Record ownership before copying uploads so a failed copy can still be dropped.
-  if ! { mkdir -p "$dir" && printf 'restored_from\t%s\nrestore_seconds\t%s\n' "$snap" "$(elapsed "$started")" > "$dir/meta.tsv"; }; then
-    sql postgres "DROP DATABASE \"$name\";" || true
-    die "could not record restore ownership for $name"
-  fi
+  printf 'restore_seconds\t%s\n' "$(elapsed "$started")" >> "$dir/meta.tsv"
   cp -a "$snap/uploads" "$dir/uploads"
   cp "$snap/uploads.sha256" "$dir/uploads.sha256"
   note "restored $name in $(awk -F'\t' '$1=="restore_seconds"{print $2}' "$dir/meta.tsv")s; uploads in $dir/uploads"

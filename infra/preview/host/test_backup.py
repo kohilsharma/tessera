@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
         "PRIVATE_SENTINEL='must-not-be-traced'\n"
     )
     (root / "password").write_text("test-only-password")
+    (root / "password").chmod(0o600)
     tc = root / "opt/bin/tc"
     tc.write_text("""#!/usr/bin/env bash
 case "$*" in
@@ -53,7 +54,9 @@ with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     for name in ("etc", "opt/bin", "state", "bin"):
         (root / name).mkdir(parents=True)
-    (root / "etc/host.env").write_text("RESTIC_REPOSITORY='test'\nRESTIC_PASSWORD_FILE='/unused'\n")
+    (root / "etc/host.env").write_text(f"RESTIC_REPOSITORY='test'\nRESTIC_PASSWORD_FILE='{root}/password'\n")
+    (root / "password").write_text("test-only-password")
+    (root / "password").chmod(0o600)
     tc = root / "opt/bin/tc"
     tc.write_text("#!/usr/bin/env bash\necho test-postgres\n")
     tc.chmod(0o755)
@@ -90,5 +93,5 @@ elif 'DROP DATABASE' in query:
                             capture_output=True, text=True)
     assert result.returncode != 0 and "FAIL:" in result.stderr
     assert list((root / "state").glob(".drill.*/tool/restores/*/meta.tsv")), result.stderr
-    assert "Cleanup retained at" in result.stderr
+    assert "cleanup retained at" in result.stderr
 print("PASS: corrupt uploads drop the drill; failed drop retains guarded retry state")

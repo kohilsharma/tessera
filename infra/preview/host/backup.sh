@@ -10,10 +10,12 @@ set -a
 # shellcheck source=/dev/null
 . "$TESSERA_ETC/host.env"
 set +a
+unset GHCR_TOKEN  # Only pull.sh needs the registry token.
 : "${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY}" \
   "${RESTIC_REPOSITORY_OFFSITE:?Set RESTIC_REPOSITORY_OFFSITE}" \
   "${RESTIC_PASSWORD_FILE:?Set RESTIC_PASSWORD_FILE}"
-[[ -r "$RESTIC_PASSWORD_FILE" ]] || { echo 'Cannot read restic password file' >&2; exit 1; }
+[[ -f "$RESTIC_PASSWORD_FILE" && -s "$RESTIC_PASSWORD_FILE" && ! -L "$RESTIC_PASSWORD_FILE" ]] || { echo 'Restic password file must be a nonempty regular file' >&2; exit 1; }
+[[ $(stat -c %a "$RESTIC_PASSWORD_FILE") == 600 ]] || { echo 'Restic password file must have mode 600' >&2; exit 1; }
 [[ "$RESTIC_REPOSITORY" != "$RESTIC_REPOSITORY_OFFSITE" ]] || { echo 'Backup repositories must differ' >&2; exit 1; }
 mkdir -p "$TESSERA_STATE"
 # A release holds this lock through deployment and passes it to its backup child.
@@ -31,8 +33,8 @@ PG_CONTAINER=$("$tc" ps -aq postgres)
 : "${PG_CONTAINER:?Preview Postgres container not found}"
 UPLOADS_SRC=$(jq -er '.services.api.volumes[] | select(.target == "/data/uploads") | .source' <<<"$config")
 export TESSERA_SNAPSHOT_ROOT="$TESSERA_STATE/snapshots"
-restore="$(dirname -- "${BASH_SOURCE[0]}")/../scripts/restore-verify.sh"
-[[ -x "$restore" ]] || restore="$(dirname -- "${BASH_SOURCE[0]}")/../../../scripts/restore-verify.sh"
+restore_verify="$(dirname -- "${BASH_SOURCE[0]}")/../scripts/restore-verify.sh"
+[[ -x "$restore_verify" ]] || restore_verify="$(dirname -- "${BASH_SOURCE[0]}")/../../../scripts/restore-verify.sh"
 running=$("$tc" ps --status running --services)
 services=()
 while IFS= read -r service; do
@@ -55,7 +57,7 @@ trap 'exit 143' TERM
 if (( ${#services[@]} )); then
   "$tc" stop "${services[@]}"
 fi
-"$restore" snapshot --db "$PREVIEW_DATABASE" --out "$staging/snapshot"
+"$restore_verify" snapshot --db "$PREVIEW_DATABASE" --out "$staging/snapshot"
 if (( ${#services[@]} )); then
   "$tc" start "${services[@]}"
 fi

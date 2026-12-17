@@ -280,7 +280,7 @@ The timer runs at 21:30 UTC daily and catches up after downtime. A changed relea
 also backs up before restarting containers. Backup stops the running API, web,
 workers and Beat with Compose's graceful shutdown, snapshots the Preview database
 and uploads, and restarts those same services even if the snapshot fails. Beat
-stays off if it was off. Snapshot failure exits nonzero and blocks the release.
+stays off if it was off. Any backup failure (snapshot, upload, copy, prune or check) exits nonzero and blocks the release.
 The app resumes before restic uploads the snapshot.
 
 Backups carry the `preview` tag. Each run copies them to the second repository,
