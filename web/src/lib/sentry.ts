@@ -6,5 +6,5 @@ export function initErrorTracking(): void {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
   if (!dsn) return;
   // This SDK replaced sendDefaultPii with dataCollection: no user, cookies, headers or bodies. No tracesSampleRate: no tracing.
-  Sentry.init({ dsn, dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] } });
+  Sentry.init({ dsn, dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false } });
 }

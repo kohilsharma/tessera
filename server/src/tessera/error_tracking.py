@@ -17,7 +17,7 @@ def init_error_tracking(settings: Settings) -> None:
         # 3.x replaced send_default_pii with this: no user identity, cookies, headers (the tunnel's carry the reader's
         # address), bodies or frame locals.
         data_collection={"user_info": False, "cookies": {"mode": "off"}, "http_headers": {"request": {"mode": "off"}},
-                         "http_bodies": [], "stack_frame_variables": False},
+                         "http_bodies": [], "url_query_params": {"mode": "off"}, "stack_frame_variables": False},
         traces_sample_rate=0,
     )
 
