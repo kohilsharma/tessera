@@ -17,9 +17,9 @@ mkdir -p "$TESSERA_STATE" "$TESSERA_OPT/bin"
 exec 9>"$TESSERA_STATE/pull.lock"
 flock -n 9 || { echo 'A release pull is already running'; exit 0; }
 
-export APP_ENV_FILE="$TESSERA_ETC/app.env"
-export UPLOADS_HOST_DIR="$TESSERA_STATE/uploads"
-export TUNNEL_CREDENTIALS_FILE="$TESSERA_ETC/tunnel-credentials.json"
+export APP_ENV_FILE=${APP_ENV_FILE:-$TESSERA_ETC/app.env}
+export UPLOADS_HOST_DIR=${UPLOADS_HOST_DIR:-$TESSERA_STATE/uploads}
+export TUNNEL_CREDENTIALS_FILE=${TUNNEL_CREDENTIALS_FILE:-$TESSERA_ETC/tunnel-credentials.json}
 export COMPOSE_PROJECT_NAME=tessera-preview
 export COMPOSE_ENV_FILES="$TESSERA_ETC/compose.env"
 export DOCKER_CONFIG
@@ -70,8 +70,7 @@ done
 previous_server=$(sed -n '1p' "$TESSERA_STATE/last-digests" 2>/dev/null || true)
 # An atomic symlink replacement keeps the previous ops tree intact on extraction failure.
 [[ ! -e "$TESSERA_OPT/ops" || -L "$TESSERA_OPT/ops" ]] || { echo 'ops must be a release symlink' >&2; exit 1; }
-previous=$(readlink "$TESSERA_OPT/ops" || true)
-ln -s "$staging" "$TESSERA_OPT/ops.next"
+ln -sfn "$staging" "$TESSERA_OPT/ops.next"
 mv -Tf "$TESSERA_OPT/ops.next" "$TESSERA_OPT/ops"
 staging=
 
@@ -98,7 +97,9 @@ install -m 755 "$TESSERA_OPT/ops/host/pull.sh" "$TESSERA_OPT/bin/pull.sh.next"
 mv -f "$TESSERA_OPT/bin/pull.sh.next" "$TESSERA_OPT/bin/pull.sh"
 printf '%s\n' "$digests" > "$TESSERA_STATE/last-digests.next"
 mv -f "$TESSERA_STATE/last-digests.next" "$TESSERA_STATE/last-digests"
-if [[ "$previous" == "$TESSERA_OPT"/.ops.* ]]; then
-  rm -rf -- "$previous"
-fi
+# Remove every older release tree, including one left by an earlier failed release.
+current=$(readlink "$TESSERA_OPT/ops")
+for tree in "$TESSERA_OPT"/.ops.*; do
+  [[ "$tree" == "$current" || ! -d "$tree" ]] || rm -rf -- "$tree"
+done
 echo 'Release smoke passed; digests recorded'

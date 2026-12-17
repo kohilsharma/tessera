@@ -93,3 +93,6 @@ docs/demo-runbook.md
 next-env.d.ts
 tsconfig.tsbuildinfo
 web/parity/output/
+# Populated Preview host config (examples stay tracked).
+infra/preview/**/*.env
+infra/preview/**/tunnel-credentials.json
