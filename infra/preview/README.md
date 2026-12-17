@@ -136,7 +136,8 @@ addresses only from the tunnel container's pinned address, `172.30.0.10` on
 `172.30.0.0/24`. The subnet must be free on the host. The `tunnel` profile starts
 `cloudflared` with the routing in `cloudflared/config.yml` (`^/api/v1/` to the API,
 everything else to web); it needs `TUNNEL_ID` in `compose.env` and the credential at
-`/etc/tessera/tunnel-credentials.json`. Local runs leave the profile off. The base file exposes no host ports.
+`/etc/tessera/tunnel-credentials.json`. Local runs leave the profile off. The base file
+exposes no host ports.
 
 For the optional schema check, smoke uses the caller's Compose environment too.
 Export `COMPOSE_ENV_FILES=/etc/tessera/compose.env` before calling smoke with the

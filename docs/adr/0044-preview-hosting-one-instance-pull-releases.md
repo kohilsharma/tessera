@@ -1,11 +1,11 @@
 # 44. Preview hosting: one small instance, containers, pulled releases
 
 Date: 2026-12-10
-Amended 2026-12-11: the Front is a locally-managed Cloudflare Tunnel (PV-13).
 Status: Accepted
 Amends: ADR-0041 (hosting target and backup destination, for now) and ADR-0015 (the hosted
 instance runs in containers; development stays native). Brings spec 07's deployment forward for
 the Preview only; where they differ, this record overrides spec 07.
+Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
 
 ## Context
 

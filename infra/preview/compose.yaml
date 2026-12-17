@@ -67,7 +67,7 @@ services:
     environment:
       <<: *server-env
       # Only the tunnel's pinned address; uvicorn takes the rightmost untrusted X-Forwarded-For entry.
-      FORWARDED_ALLOW_IPS: 172.30.0.10
+      FORWARDED_ALLOW_IPS: &tunnel-ip 172.30.0.10
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
       interval: 10s
@@ -117,7 +117,7 @@ services:
       - /etc/tessera/tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
     networks:
       preview:
-        ipv4_address: 172.30.0.10
+        ipv4_address: *tunnel-ip
     depends_on:
       api:
         condition: service_healthy
@@ -133,3 +133,4 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25  # dynamic addresses stay clear of the pinned tunnel

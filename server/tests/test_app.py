@@ -330,7 +330,7 @@ def test_forwarded_addresses_are_trusted_only_from_the_tunnel(migrated_database:
     )
     app = ProxyHeadersMiddleware(create_app(settings), trusted_hosts="172.30.0.10")
 
-    async def status(peer: str, forwarded: str | None = None) -> int:
+    async def flashcard_status(peer: str, forwarded: str | None = None) -> int:
         headers = {"X-Forwarded-For": forwarded} if forwarded else {}
         transport = httpx.ASGITransport(app=app, client=(peer, 5000))
         async with httpx.AsyncClient(transport=transport, base_url="http://preview.invalid") as client:
@@ -339,11 +339,11 @@ def test_forwarded_addresses_are_trusted_only_from_the_tunnel(migrated_database:
     async def scenario() -> list[int]:
         tunnel, other = "172.30.0.10", "172.30.0.20"
         return [
-            await status(tunnel, "198.51.100.7"),  # (a) two readers, two buckets
-            await status(tunnel, "203.0.113.9"),
-            await status(tunnel, "203.0.113.66, 198.51.100.7"),  # (b) forged left entry: rightmost untrusted wins
-            await status(other, "192.0.2.1"),  # (c) untrusted peer: header ignored, the peer is the bucket
-            await status(other, "192.0.2.2"),
+            await flashcard_status(tunnel, "198.51.100.7"),  # (a) two readers, two buckets
+            await flashcard_status(tunnel, "203.0.113.9"),
+            await flashcard_status(tunnel, "203.0.113.66, 198.51.100.7"),  # (b) forged left entry: rightmost untrusted wins
+            await flashcard_status(other, "192.0.2.1"),  # (c) untrusted peer: header ignored, the peer is the bucket
+            await flashcard_status(other, "192.0.2.2"),
         ]
 
     assert asyncio.run(scenario()) == [401, 401, 429, 401, 429]
