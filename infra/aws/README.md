@@ -121,10 +121,16 @@ From the repository root:
 
 ```sh
 tofu fmt -check -recursive infra/aws
+python3 infra/aws/test_render_env.py
+shellcheck infra/aws/render-env.sh
 cd infra/aws
 tofu init -backend=false
 tofu validate
 ```
+
+The renderer self-check needs Docker Compose and `alpine:3`. It stubs AWS and uses
+temporary paths, then checks values through Compose, a container and Bash. ShellCheck
+can also run with the `koalaman/shellcheck:stable` image if it is not installed locally.
 
 For the emulator rehearsal, start LocalStack with
 `docker run -d -p 127.0.0.1:4566:4566 localstack/localstack`. If the image requires
