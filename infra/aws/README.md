@@ -46,7 +46,7 @@ apply after the founder has populated the parameters. The bucket remains private
 even before its public-access block and encryption configuration are applied; S3
 encrypts new uploads by default, and no object is uploaded by this configuration.
 
-Cloud-init installs the AWS CLI, Python and portable bootstrap dependencies. User data
+Cloud-init installs the AWS CLI (the `aws-cli` snap; Ubuntu 24.04 has no `awscli` package), Python and portable bootstrap dependencies. User data
 embeds `render-env.sh`, `../preview/host/bootstrap.sh` and `../preview/host/pull.sh`
 with `file()` at plan time. A precondition rejects raw user data above 16,384 bytes.
 The enabled `tessera-env.service` renders parameters before the initial bootstrap
@@ -59,7 +59,7 @@ Errors name the parameter without its value.
 An instance replacement destroys its root volume and local data. Changes to embedded
 scripts replace the instance, and selecting a newer Ubuntu AMI can also replace it.
 Take and verify backups before applying a replacement, then restore the Preview clone.
-The backup bucket has no versioning and is not force-deleted.
+The backup bucket has no versioning resource, so it stays unversioned, and is not force-deleted.
 
 ## Parameter names
 

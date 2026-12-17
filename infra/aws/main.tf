@@ -5,7 +5,9 @@ locals {
     render_env = file("${path.module}/render-env.sh")
     bootstrap  = file("${path.module}/../preview/host/bootstrap.sh")
     pull       = file("${path.module}/../preview/host/pull.sh")
+    region     = local.region
   })
+  user_data_limit = 16384
   # Count UTF-8 bytes rather than Unicode characters, including any future script edits.
   user_data_bytes = length(base64encode(local.user_data)) * 3 / 4 - length(regexall("=", base64encode(local.user_data)))
 }
@@ -141,13 +143,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
   }
 }
 
-resource "aws_s3_bucket_versioning" "backups" {
-  bucket = aws_s3_bucket.backups.id
-  versioning_configuration {
-    status = "Suspended"
-  }
-}
-
 resource "aws_s3_bucket_lifecycle_configuration" "backups" {
   bucket = aws_s3_bucket.backups.id
   rule {
@@ -167,7 +162,8 @@ resource "aws_instance" "preview" {
   associate_public_ip_address = true
   vpc_security_group_ids      = [aws_security_group.preview.id]
   iam_instance_profile        = aws_iam_instance_profile.preview.name
-  user_data                   = local.user_data_bytes <= 16384 ? local.user_data : null
+  # Withhold oversized data so the provider cannot print it before the precondition message.
+  user_data                   = local.user_data_bytes <= local.user_data_limit ? local.user_data : null
   user_data_replace_on_change = true
 
   credit_specification {
@@ -187,8 +183,8 @@ resource "aws_instance" "preview" {
 
   lifecycle {
     precondition {
-      condition     = local.user_data_bytes <= 16384
-      error_message = "Rendered EC2 user data exceeds 16384 bytes. Reduce the embedded scripts before applying."
+      condition     = local.user_data_bytes <= local.user_data_limit
+      error_message = "Rendered EC2 user data exceeds ${local.user_data_limit} bytes. Reduce the embedded scripts before applying."
     }
   }
 }

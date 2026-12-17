@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive AWS_REGION=ap-south-1
+export DEBIAN_FRONTEND=noninteractive AWS_REGION=${region}
+export PATH="/snap/bin:$PATH"
 apt-get update
-apt-get install -y awscli python3 jq ca-certificates
+# Ubuntu 24.04 has no awscli deb; the AWS CLI v2 ships as a classic snap.
+apt-get install -y python3 jq ca-certificates
+snap wait system seed.loaded
+snap install aws-cli --classic
 install -d -m 0700 /etc/tessera
 install -d -m 0755 /opt/tessera/bin
 cat > /opt/tessera/bin/render-env.sh <<'TESSERA_RENDER_ENV'
@@ -26,7 +30,8 @@ Before=tessera-pull.service tessera-backup.service
 Type=oneshot
 RemainAfterExit=yes
 UMask=0077
-Environment=AWS_REGION=ap-south-1
+Environment=AWS_REGION=${region}
+Environment=PATH=/snap/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/opt/tessera/bin/render-env.sh
 
 [Install]
