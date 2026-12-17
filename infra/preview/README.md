@@ -173,7 +173,8 @@ sudo /opt/tessera/bin/tc ps
 Bootstrap installs Docker Engine and Compose from Docker's apt repository,
 restic, rclone and jq, adds 2 GiB of swap when no swap is active, and initializes
 the upload directory for UID 10001. It writes its units, enables the five-minute
-timer, and starts one pull. Running bootstrap again preserves data and env values.
+pull timer, starts one pull, then enables the daily backup timer. Running bootstrap
+again preserves data and env values.
 Do not execute it on the development machine.
 
 The first pull extracts Compose, the tunnel config and host tools from the server
@@ -184,7 +185,7 @@ runs smoke including the schema check. A server release also refreshes the
 tunnel's mount. Only a successful smoke records digests and installs the newer
 pull script. Failed extraction preserves the prior ops tree; a failed deployment
 exits nonzero for retry and operator inspection, without automatic rollback.
-Backups are added by the separate backup ticket.
+The backup and restore-drill commands share a lock with the whole release.
 
 Use the installed wrapper for host Compose commands:
 
@@ -210,14 +211,15 @@ rehearsal at the development database or an existing Preview volume.
 The image also carries `scripts/restore-verify.sh` and its fingerprint SQL under
 `/opt/tessera/ops/scripts/`. With no checkout, restore commands must set
 `PG_CONTAINER` from `tc ps -q postgres` and `UPLOADS_SRC` to the host uploads
-directory. The snapshot subcommand still expects Git metadata; the backup ticket
-provides the host snapshot path.
+directory. Snapshot metadata records `git_head` as `unavailable` when no checkout
+exists.
 
 Check unit generation without root, apt or systemctl changes:
 
 ```bash
 python3 infra/preview/host/test_host.py
-shellcheck infra/preview/host/bootstrap.sh infra/preview/host/pull.sh
+python3 infra/preview/host/test_backup.py
+shellcheck infra/preview/host/*.sh
 ```
 
 ## Scheduler and stopping
@@ -242,3 +244,55 @@ operator reconciliation (see `server/README.md`, delivery receipts). Redis has n
 persistence; losing queued messages also requires receipt reconciliation. Keep
 the Postgres volume and upload directory until the rehearsal data is no longer
 needed. No restore, prune or migration command may target the founder's database.
+
+## Backups and restore drill
+
+Set `RESTIC_REPOSITORY` (the Preview S3 bucket),
+`RESTIC_REPOSITORY_OFFSITE` (a new repository path outside AWS), and
+`RESTIC_PASSWORD_FILE` in `/etc/tessera/host.env`. The off-provider path must never
+be the development backup repository. Write the shared password to that root-only
+file, mode 0600; its second copy lives in the founder's password manager. Keep any
+rclone configuration root-only too. Initialize both repositories once before the
+first backup, with these settings exported privately:
+
+```bash
+restic init
+restic -r "$RESTIC_REPOSITORY_OFFSITE" init --from-repo "$RESTIC_REPOSITORY" \
+  --from-password-file "$RESTIC_PASSWORD_FILE" --copy-chunker-params
+```
+
+S3 credentials on the instance come from its role. Instance-role access remains a
+go-live rehearsal check. A local rehearsal uses MinIO access keys in
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`,
+`RESTIC_REPOSITORY=s3:http://127.0.0.1:9000/preview-backup`, and a new local directory
+for `RESTIC_REPOSITORY_OFFSITE`. Use the isolated local Preview stack and restored
+snapshot described above, never the development database or backup repository.
+
+```bash
+sudo systemctl start tessera-backup.service
+sudo journalctl -u tessera-backup.service
+sudo systemctl list-timers tessera-backup.timer
+sudo /opt/tessera/ops/host/restore-drill.sh
+sudo /opt/tessera/ops/host/restore-drill.sh '<off-provider repository>'
+```
+
+The timer runs at 21:30 UTC daily and catches up after downtime. A changed release
+also backs up before restarting containers. Backup stops the running API, web,
+workers and Beat with Compose's graceful shutdown, snapshots the Preview database
+and uploads, and restarts those same services even if the snapshot fails. Beat
+stays off if it was off. Any backup failure (snapshot, upload, copy, prune or check) exits nonzero and blocks the release.
+The app resumes before restic uploads the snapshot.
+
+Backups carry the `preview` tag. Each run copies them to the second repository,
+keeps seven daily and four weekly snapshots per host/tag, prunes, and checks both
+repositories. Plaintext staging under `/var/lib/tessera` is removed on success or
+failure. Provision free disk for the dump, upload copy and restic cache.
+
+The drill accepts an optional repository (S3 by default), restores its latest
+`preview` snapshot to a private temporary directory, then uses
+`restore-verify.sh restore --verify` with a new `tessera_drill_<UTC stamp>` database.
+It compares schema, row/content, EvidenceSet, vector and sequence fingerprints and
+checks the uploads manifest. The drill drops its database, removes its files and
+prints PASS; failures print FAIL and exit nonzero. A failed drop retains its
+cleanup directory and ownership marker; use its `TESSERA_SNAPSHOT_ROOT` with the
+shared tool to retry `drop` before removing that directory. A hard kill or host power loss cannot run cleanup traps.

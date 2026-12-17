@@ -99,7 +99,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=45min
+TimeoutStartSec=90min
 UMask=0077
 EOF
   for setting in "TESSERA_ETC=$TESSERA_ETC" "TESSERA_OPT=$TESSERA_OPT" "TESSERA_STATE=$TESSERA_STATE" "REGISTRY=$REGISTRY"; do
@@ -120,7 +120,38 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-chmod 0644 "$SYSTEMD_DIR/tessera-pull.service" "$SYSTEMD_DIR/tessera-pull.timer"
+{
+  cat <<'EOF'
+[Unit]
+Description=Back up the Tessera Preview
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=45min
+UMask=0077
+EOF
+  for setting in "TESSERA_ETC=$TESSERA_ETC" "TESSERA_OPT=$TESSERA_OPT" "TESSERA_STATE=$TESSERA_STATE"; do
+    printf 'Environment=%s\n' "$(unit_quote "$setting")"
+  done
+  backup_path=${TESSERA_OPT//\$/\$\$}/ops/host/backup.sh
+  printf 'ExecStart=/bin/bash %s\n' "$(unit_quote "$backup_path")"
+} > "$SYSTEMD_DIR/tessera-backup.service"
+cat > "$SYSTEMD_DIR/tessera-backup.timer" <<'EOF'
+[Unit]
+Description=Back up the Tessera Preview daily
+
+[Timer]
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+chmod 0644 "$SYSTEMD_DIR/tessera-pull.service" "$SYSTEMD_DIR/tessera-pull.timer" \
+  "$SYSTEMD_DIR/tessera-backup.service" "$SYSTEMD_DIR/tessera-backup.timer"
 
 if ! "$write_only"; then
   install -m 0755 "$(dirname -- "${BASH_SOURCE[0]}")/pull.sh" "$TESSERA_OPT/bin/pull.sh.next"
@@ -128,5 +159,7 @@ if ! "$write_only"; then
   systemctl daemon-reload
   systemctl enable --now tessera-pull.timer
   # The timer and bootstrap share the same service, so their pulls cannot overlap.
+  # Schedule backups even if the first pull fails; the shared lock keeps them apart.
+  systemctl enable --now tessera-backup.timer
   systemctl start tessera-pull.service
 fi

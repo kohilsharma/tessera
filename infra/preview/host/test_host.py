@@ -19,9 +19,20 @@ with tempfile.TemporaryDirectory() as directory:
     }
     subprocess.run([str(host / "bootstrap.sh"), "--write-units-only"], env=env, check=True)
     shutil.copy2(host / "pull.sh", root / "opt/bin/pull.sh")
+    backup_service = (root / "units/tessera-backup.service").read_text().splitlines()
+    for setting in ("Type=oneshot", "TimeoutStartSec=45min", "UMask=0077"):
+        assert setting in backup_service
+    for name in ("TESSERA_ETC", "TESSERA_OPT", "TESSERA_STATE"):
+        assert f'Environment="{name}={env[name]}"' in backup_service
+    assert f'ExecStart=/bin/bash "{root}/opt/ops/host/backup.sh"' in backup_service
+    backup_timer = (root / "units/tessera-backup.timer").read_text().splitlines()
+    assert "OnCalendar=*-*-* 21:30:00 UTC" in backup_timer
+    assert "Persistent=true" in backup_timer
+    assert "WantedBy=timers.target" in backup_timer
     subprocess.run(
         ["systemd-analyze", "verify", str(root / "units/tessera-pull.service"),
-         str(root / "units/tessera-pull.timer")],
+         str(root / "units/tessera-pull.timer"), str(root / "units/tessera-backup.service"),
+         str(root / "units/tessera-backup.timer")],
         env=env, check=True,
     )
     # A bad/missing host configuration must fail before Docker or digest state changes.

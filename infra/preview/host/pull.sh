@@ -16,6 +16,10 @@ set +a
 mkdir -p "$TESSERA_STATE" "$TESSERA_OPT/bin"
 exec 9>"$TESSERA_STATE/pull.lock"
 flock -n 9 || { echo 'A release pull is already running'; exit 0; }
+# Serialize daily backups and drills with the whole release, including ops replacement.
+exec 8>"$TESSERA_STATE/backup.lock"
+flock -x 8
+export TESSERA_BACKUP_LOCK_HELD=1
 
 export APP_ENV_FILE=${APP_ENV_FILE:-$TESSERA_ETC/app.env}
 export UPLOADS_HOST_DIR=${UPLOADS_HOST_DIR:-$TESSERA_STATE/uploads}
@@ -64,7 +68,7 @@ container=$(docker create "$SERVER_IMAGE")
 docker cp "$container:/opt/tessera/ops/." "$staging/"
 docker rm "$container" >/dev/null
 container=
-for required in compose.yaml smoke.sh host/pull.sh cloudflared/config.yml scripts/restore-verify.sh scripts/schema-fingerprint.sql; do
+for required in compose.yaml smoke.sh host/pull.sh host/backup.sh host/restore-drill.sh cloudflared/config.yml scripts/restore-verify.sh scripts/schema-fingerprint.sql; do
   [[ -s "$staging/$required" ]] || { echo "Missing release file: $required" >&2; exit 1; }
 done
 previous_server=$(sed -n '1p' "$TESSERA_STATE/last-digests" 2>/dev/null || true)
@@ -74,11 +78,9 @@ ln -sfn "$staging" "$TESSERA_OPT/ops.next"
 mv -Tf "$TESSERA_OPT/ops.next" "$TESSERA_OPT/ops"
 staging=
 
-if [[ -f "$TESSERA_OPT/ops/host/backup.sh" ]]; then
-  volumes=$(docker volume ls --format '{{.Name}}')
-  if grep -qx 'tessera-preview_postgres' <<<"$volumes"; then
-    "$TESSERA_OPT/ops/host/backup.sh"
-  fi
+volumes=$(docker volume ls --format '{{.Name}}')
+if grep -qx 'tessera-preview_postgres' <<<"$volumes"; then
+  "$TESSERA_OPT/ops/host/backup.sh"
 fi
 "$TESSERA_OPT/bin/tc" up -d --remove-orphans --wait --wait-timeout 300
 # The tunnel bind-mount otherwise retains the old inode after the ops symlink swap.
