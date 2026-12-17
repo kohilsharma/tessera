@@ -22,6 +22,8 @@ COPY scripts/schema-fingerprint.sql /app/scripts/schema-fingerprint.sql
 COPY --from=extract /app/server/extract ./extract
 # Readability resolves extract/ relative to its source file, so keep the editable install.
 RUN uv sync --locked --no-dev
+COPY infra/preview/ /opt/tessera/ops/
+COPY scripts/restore-verify.sh scripts/schema-fingerprint.sql /opt/tessera/ops/scripts/
 
 ENV PATH="/app/server/.venv/bin:$PATH" \
     UPLOADS_DIR=/data/uploads \

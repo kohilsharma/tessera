@@ -31,3 +31,5 @@ infra/aws/.terraform
 **/*.log
 **/coverage
 web/parity/output
+infra/preview/**/*.env
+infra/preview/**/tunnel-credentials.json

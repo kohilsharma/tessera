@@ -110,12 +110,13 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:2026.12.1
+    user: "0:0"  # The host credential is root-only (0600).
     restart: unless-stopped
     profiles: [tunnel]  # local runs hold no tunnel credential
     command: [tunnel, --no-autoupdate, --config, /etc/cloudflared/config.yml, run, --credentials-file, /etc/cloudflared/credentials.json, "${TUNNEL_ID:-}"]
     volumes:
       - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
-      - /etc/tessera/tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
+      - ${TUNNEL_CREDENTIALS_FILE:-/etc/tessera/tunnel-credentials.json}:/etc/cloudflared/credentials.json:ro
     networks:
       preview:
         ipv4_address: *tunnel-ip

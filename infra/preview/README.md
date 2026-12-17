@@ -143,6 +143,83 @@ For the optional schema check, smoke uses the caller's Compose environment too.
 Export `COMPOSE_ENV_FILES=/etc/tessera/compose.env` before calling smoke with the
 base Compose file on the instance.
 
+## Bootstrap a host
+
+Start with Ubuntu 24.04 and root access. Before bootstrap, create `/etc/tessera`
+as root with mode 0700 and privately write these root-owned files, each mode 0600:
+
+- `compose.env`, based on `compose.env.example`: set `COMPOSE_PROFILES=tunnel`,
+  `POSTGRES_PASSWORD`, `PREVIEW_DATABASE`, `TUNNEL_ID`, `SERVER_IMAGE` and `WEB_IMAGE`.
+  Leave Beat off until the approved always-on cutover.
+- `app.env`, based on `app.env.example`: application and provider settings.
+- `host.env`, based on `host/host.env.example`: `GHCR_USER`, a classic `GHCR_TOKEN`
+  with only `read:packages`, and `PREVIEW_URL` (the Preview host's HTTPS URL).
+  Values must be single-quoted shell assignments. Escape a literal single quote
+  as `'\''`. The script sources this file; systemd does not parse it.
+- `tunnel-credentials.json`, the locally-managed tunnel credential. The
+  cloudflared container runs as root to read this root-only mount.
+
+The provider-specific provisioning step will render these files. This bootstrap
+does not fetch secrets. Copy only `host/bootstrap.sh` and `host/pull.sh` together
+to the host, then run:
+
+```bash
+sudo bash ./bootstrap.sh
+sudo systemctl status tessera-pull.timer
+sudo journalctl -u tessera-pull.service
+sudo /opt/tessera/bin/tc ps
+```
+
+Bootstrap installs Docker Engine and Compose from Docker's apt repository,
+restic, rclone and jq, adds 2 GiB of swap when no swap is active, and initializes
+the upload directory for UID 10001. It writes its units, enables the five-minute
+timer, and starts one pull. Running bootstrap again preserves data and env values.
+Do not execute it on the development machine.
+
+The first pull extracts Compose, the tunnel config and host tools from the server
+image into `/opt/tessera/ops`, so no checkout is needed. Later pulls do nothing
+when both recorded image digests match. A changed release runs the backup hook
+when present and a database volume exists, starts Compose, waits for health, then
+runs smoke including the schema check. A server release also refreshes the
+tunnel's mount. Only a successful smoke records digests and installs the newer
+pull script. Failed extraction preserves the prior ops tree; a failed deployment
+exits nonzero for retry and operator inspection, without automatic rollback.
+Backups are added by the separate backup ticket.
+
+Use the installed wrapper for host Compose commands:
+
+```bash
+sudo /opt/tessera/bin/tc ps
+sudo /opt/tessera/bin/tc stop
+sudo systemctl start tessera-pull.service
+```
+
+Stop `tessera-pull.timer` before deliberate maintenance or a manual version pin.
+The timer cannot overlap its own service; manual pulls also share a file lock.
+The service allows 45 minutes for pulls, backups, graceful worker shutdown and
+smoke. A failed release leaves the previous digest receipt for the next retry.
+Channel tags are promoted separately; see the release section for partial
+promotion recovery.
+
+`TESSERA_ETC`, `TESSERA_OPT` and `TESSERA_STATE` override the three host paths;
+`REGISTRY` defaults to `ghcr.io`. Set both image references in `compose.env` for
+a local registry. Bootstrap bakes these overrides into the wrapper and service.
+The wrapper derives app, upload and tunnel credential paths. Never point a
+rehearsal at the development database or an existing Preview volume.
+
+The image also carries `scripts/restore-verify.sh` and its fingerprint SQL under
+`/opt/tessera/ops/scripts/`. With no checkout, restore commands must set
+`PG_CONTAINER` from `tc ps -q postgres` and `UPLOADS_SRC` to the host uploads
+directory. The snapshot subcommand still expects Git metadata; the backup ticket
+provides the host snapshot path.
+
+Check unit generation without root, apt or systemctl changes:
+
+```bash
+python3 infra/preview/host/test_host.py
+shellcheck infra/preview/host/bootstrap.sh infra/preview/host/pull.sh
+```
+
 ## Scheduler and stopping
 
 Beat is absent by default. Enable it only for the approved always-on cutover, or
