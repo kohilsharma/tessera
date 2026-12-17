@@ -5,6 +5,18 @@ import * as Sentry from "@sentry/nextjs";
 export function initErrorTracking(): void {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
   if (!dsn) return;
-  // This SDK replaced sendDefaultPii with dataCollection: no user, cookies, headers or bodies. No tracesSampleRate: no tracing.
-  Sentry.init({ dsn, dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false } });
+  // This SDK replaced sendDefaultPii with dataCollection. No tracesSampleRate: no tracing.
+  Sentry.init({
+    dsn,
+    maxBreadcrumbs: 0, // breadcrumbs carry console output, clicked elements and fetched URLs
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      databaseQueryData: false,
+      stackFrameVariables: false,
+    },
+  });
 }

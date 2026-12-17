@@ -19,7 +19,17 @@ def init_error_tracking(settings: Settings) -> None:
         data_collection={"user_info": False, "cookies": {"mode": "off"}, "http_headers": {"request": {"mode": "off"}},
                          "http_bodies": [], "url_query_params": {"mode": "off"}, "stack_frame_variables": False},
         traces_sample_rate=0,
+        max_breadcrumbs=0,  # breadcrumbs carry SQL parameters and log fields
+        before_send=_withhold_database_messages,
     )
+
+
+def _withhold_database_messages(event: dict, _hint: dict) -> dict:
+    # A database error's message repeats the values it was given (a reader's email, a search); the server log keeps it.
+    for value in event.get("exception", {}).get("values", []):
+        if (value.get("module") or "").startswith(("psycopg", "sqlalchemy")):
+            value["value"] = "database error (message withheld)"
+    return event
 
 
 def track_worker_errors(settings: Settings) -> Callable[..., None]:
