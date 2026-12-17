@@ -27,7 +27,10 @@ name="tessera_drill_$(date -u +%Y%m%d_%H%M%S)"
 cleanup() {
   local status=$?
   if [[ -f "$TESSERA_SNAPSHOT_ROOT/restores/$name/meta.tsv" ]]; then
-    "$restore" drop "$name" || status=1
+    if ! "$restore" drop "$name"; then
+      echo "FAIL: Preview restore drill $name; Cleanup retained at $staging" >&2
+      exit 1
+    fi
   fi
   if (( status == 0 )); then
     echo "PASS: Preview restore drill $name"

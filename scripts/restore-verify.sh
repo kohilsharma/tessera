@@ -388,10 +388,13 @@ cmd_restore() {
   fi
   local dir; dir=$(restore_dir "$name")
   [ ! -e "$dir" ] || { sql postgres "DROP DATABASE \"$name\";" || true; die "$dir already exists; restored database $name dropped"; }
-  mkdir -p "$dir"
+  # Record ownership before copying uploads so a failed copy can still be dropped.
+  if ! { mkdir -p "$dir" && printf 'restored_from\t%s\nrestore_seconds\t%s\n' "$snap" "$(elapsed "$started")" > "$dir/meta.tsv"; }; then
+    sql postgres "DROP DATABASE \"$name\";" || true
+    die "could not record restore ownership for $name"
+  fi
   cp -a "$snap/uploads" "$dir/uploads"
   cp "$snap/uploads.sha256" "$dir/uploads.sha256"
-  printf 'restored_from\t%s\nrestore_seconds\t%s\n' "$snap" "$(elapsed "$started")" > "$dir/meta.tsv"
   note "restored $name in $(awk -F'\t' '$1=="restore_seconds"{print $2}' "$dir/meta.tsv")s; uploads in $dir/uploads"
   if [ "$verify" -eq 1 ]; then
     local fp="$dir/fingerprint"

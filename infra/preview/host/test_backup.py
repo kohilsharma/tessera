@@ -47,3 +47,48 @@ esac
     assert "must-not-be-traced" not in result.stdout + result.stderr
     assert not list((root / "state").glob(".backup.*"))
 print("PASS: failed snapshot restarts only previously running services; no secret trace or staging")
+
+# A corrupt restored upload tree must not strand an unmarked drill database.
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    for name in ("etc", "opt/bin", "state", "bin"):
+        (root / name).mkdir(parents=True)
+    (root / "etc/host.env").write_text("RESTIC_REPOSITORY='test'\nRESTIC_PASSWORD_FILE='/unused'\n")
+    tc = root / "opt/bin/tc"
+    tc.write_text("#!/usr/bin/env bash\necho test-postgres\n")
+    tc.chmod(0o755)
+    restic = root / "bin/restic"
+    restic.write_text("""#!/usr/bin/env bash
+while [[ $1 != --target ]]; do shift; done
+mkdir -p "$2/snapshot"
+touch "$2/snapshot/db.dump"
+""")
+    restic.chmod(0o755)
+    docker = root / "bin/docker"
+    docker.write_text("""#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+query = sys.stdin.read()
+if 'CREATE DATABASE' in query:
+    Path(os.environ['TESSERA_STATE'], 'created').touch()
+elif 'DROP DATABASE' in query:
+    if os.environ.get('FAIL_DROP'):
+        sys.exit(43)
+    Path(os.environ['TESSERA_STATE'], 'dropped').touch()
+""")
+    docker.chmod(0o755)
+    env = {**os.environ, "TESSERA_ETC": str(root / "etc"),
+           "TESSERA_OPT": str(root / "opt"), "TESSERA_STATE": str(root / "state"),
+           "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"]}
+    result = subprocess.run([str(host / "restore-drill.sh")], env=env,
+                            capture_output=True, text=True)
+    assert result.returncode != 0 and "FAIL:" in result.stderr
+    assert (root / "state/created").exists(), result.stderr
+    assert (root / "state/dropped").exists(), result.stderr
+    assert not list((root / "state").glob(".drill.*"))
+    result = subprocess.run([str(host / "restore-drill.sh")], env={**env, "FAIL_DROP": "1"},
+                            capture_output=True, text=True)
+    assert result.returncode != 0 and "FAIL:" in result.stderr
+    assert list((root / "state").glob(".drill.*/tool/restores/*/meta.tsv")), result.stderr
+    assert "Cleanup retained at" in result.stderr
+print("PASS: corrupt uploads drop the drill; failed drop retains guarded retry state")

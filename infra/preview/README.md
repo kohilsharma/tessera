@@ -293,5 +293,6 @@ The drill accepts an optional repository (S3 by default), restores its latest
 `restore-verify.sh restore --verify` with a new `tessera_drill_<UTC stamp>` database.
 It compares schema, row/content, EvidenceSet, vector and sequence fingerprints and
 checks the uploads manifest. The drill drops its database, removes its files and
-prints PASS; failures print FAIL and exit nonzero. Inspect a failed database-drop
-message before retrying. A hard kill or host power loss cannot run cleanup traps.
+prints PASS; failures print FAIL and exit nonzero. A failed drop retains its
+cleanup directory and ownership marker; use its `TESSERA_SNAPSHOT_ROOT` with the
+shared tool to retry `drop` before removing that directory. A hard kill or host power loss cannot run cleanup traps.
