@@ -132,9 +132,11 @@ Leave optional Compose values unset or empty to use defaults. `DATABASE_URL`,
 `REDIS_URL`, `UPLOADS_DIR`, `RETENTION_WINDOW_DAYS=2` and the disabled reference
 override are set by Compose. The upload bind mount defaults to
 `/var/lib/tessera/uploads`. The API runs one uvicorn worker and trusts forwarded
-addresses only from `FORWARDED_ALLOW_IPS` (default `127.0.0.1`); the tunnel setup
-must set that value to its pinned address on `172.30.0.0/24`. The subnet must be
-free on the host. The base file exposes no host ports.
+addresses only from the tunnel container's pinned address, `172.30.0.10` on
+`172.30.0.0/24`. The subnet must be free on the host. The `tunnel` profile starts
+`cloudflared` with the routing in `cloudflared/config.yml` (`^/api/v1/` to the API,
+everything else to web); it needs `TUNNEL_ID` in `compose.env` and the credential at
+`/etc/tessera/tunnel-credentials.json`. Local runs leave the profile off. The base file exposes no host ports.
 
 For the optional schema check, smoke uses the caller's Compose environment too.
 Export `COMPOSE_ENV_FILES=/etc/tessera/compose.env` before calling smoke with the
