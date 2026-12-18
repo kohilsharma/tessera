@@ -1,7 +1,7 @@
 # 45. Open-weight models, chosen by measurement, free hosts first
 
 Date: 2026-12-10
-Status: Accepted; the comparison and acceptance test are not yet run
+Status: Accepted; embedding model chosen 2026-12-18: BAAI/bge-m3 on Workers AI (PV-21, #214); the generation acceptance test is not yet run
 Extends: ADR-0040 (cost-first providers; a changed embedding model needs a versioned
 re-embedding), ADR-0025 (OpenAI-compatible hosts), ADR-0033 (access and cost; the Mock is never a
 silent fallback). Supersedes, for now, ADR-0041's "OpenRouter for consolidated application AI
