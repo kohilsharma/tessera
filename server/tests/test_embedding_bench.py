@@ -161,6 +161,24 @@ def test_the_run_refuses_over_the_token_cap_before_any_request(seed):
     assert calls == [] and seed.held("hosted") == 0
 
 
+def test_hosted_batches_fit_the_measured_workers_ai_context_limit(seed):
+    for i in range(8):
+        seed.article(f"long {i}", None, axis(5), body="x" * 6000)
+
+    def host(request):
+        inputs = json.loads(request.content)["input"]
+        # This fake tokenizer uses one token per character, with padded batches.
+        if max(map(len, inputs)) * len(inputs) > 60_000:
+            return httpx.Response(400, text="Max context reached")
+        return httpx.Response(200, json={"data": [{"embedding": axis(0), "index": i} for i in range(len(inputs))]})
+
+    hosted = Candidate("hosted", "https://host/v1", "bge-m3", "plain", "K")
+    with httpx.Client(transport=httpx.MockTransport(host)) as client:
+        report = run_bench(seed.engine, case_doc(seed), [hosted], max_tokens=20_000, environ={"K": "k"}, client=client)
+    row = by_name(report)["hosted"]
+    assert (row["embedded"], row["failed"], row["lastError"]) == (len(seed.corpus) + 8, 0, "")
+
+
 def test_a_failed_request_counts_as_failed_embeddings_and_a_wrong_width_stops_the_run(seed):
     hosted = Candidate("hosted", "https://host/v1", "bge-m3", "plain", "BENCH_KEY")
     with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(400, text="bad key"))) as client:
