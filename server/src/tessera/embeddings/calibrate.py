@@ -131,7 +131,7 @@ class Knob:
     label: str
     where: str
     old_value: float
-    mapped: Mapped | None  # None when undefined
+    mapped: Mapped | None  # None when undefined, with the reason in `undefined`
     undefined: str = ""
 
 
@@ -185,7 +185,7 @@ def calibrate(old: Engine, new: Engine) -> Calibration:
 def _deciles(values: list[float]) -> list[float]:
     """min, the nine deciles, max."""
     if len(values) < 2:
-        return values * 11
+        return values * 11  # one value is every decile; none leaves the cells empty
     return [min(values), *statistics.quantiles(values, n=10, method="inclusive"), max(values)]
 
 
@@ -203,14 +203,15 @@ def render_report(result: Calibration, old_name: str, new_name: str) -> str:
             lines.append(f"| {k.label} | {k.where} | {k.old_value:g} | **undefined** | {k.undefined} | |")
             continue
         m = k.mapped
-        lines.append(f"| {k.label} | {k.where} | {m.old_value:g} | **{m.new_value:.4f}** | {m.old_count:,} / {m.old_total:,} "
+        lines.append(f"| {k.label} | {k.where} | {k.old_value:g} | **{m.new_value:.4f}** | {m.old_count:,} / {m.old_total:,} "
                      f"({m.old_share:.2%}) | {m.new_count:,} / {m.new_total:,} ({m.new_share:.2%}) |")
     lines += ["", "## Flags", ""] + ([f"- {flag}" for flag in result.flags] or ["None."])
     lines += ["", "## Deciles", "", "| Distribution | Model | n | min | " + " | ".join(f"p{p}" for p in range(10, 100, 10)) + " | max |",
               "|---|---|---|" + "---|" * 11]
     for name, (old, new) in result.distributions.items():
         for model, values in ((result.old_model, old), (result.new_model, new)):
-            lines.append(f"| {name} | {model} | {len(values):,} | " + " | ".join(f"{v:.4f}" for v in _deciles(values)) + " |")
+            cells = [f"{v:.4f}" for v in _deciles(values)] or ["-"] * 11
+            lines.append(f"| {name} | {model} | {len(values):,} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -241,7 +242,7 @@ def run_command(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.md").write_text(render_report(result, old_url.database, new_url.database))
     for k in result.knobs:
-        print(f"{k.name}: " + (f"{k.mapped.old_value:g} -> {k.mapped.new_value:.4f}" if k.mapped else f"undefined ({k.undefined})"))
+        print(f"{k.name}: " + (f"{k.old_value:g} -> {k.mapped.new_value:.4f}" if k.mapped else f"undefined ({k.undefined})"))
     for flag in result.flags:
         print(f"flag: {flag}")
     print(f"wrote {out / 'report.md'}")

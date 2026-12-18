@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from tessera.embeddings import to_vector_literal
-from tessera.embeddings.calibrate import Undefined, calibrate, map_by_quantile, run_command
+from tessera.embeddings.calibrate import Calibration, Undefined, calibrate, map_by_quantile, render_report, run_command
 from tests.conftest import _database
 from tests.test_clustering import axis_vector
 
@@ -160,3 +160,10 @@ def test_an_undefined_knob_is_reported_and_the_command_stops(migrated_database, 
     assert run_command(argparse.Namespace(old=url_text(migrated_database), new=url_text(new_database), out=str(tmp_path))) == 1
     assert "no mapping for near_duplicate" in capsys.readouterr().err
     assert "| 0.97 | **undefined** | 0 of 3 observations" in (tmp_path / "report.md").read_text()
+
+
+def test_an_empty_distribution_renders_a_whole_row():
+    report = render_report(Calibration("old", "new", [], {"Accepted member pair similarity": ([], [0.5])}, 0, []), "a", "b")
+
+    rows = [line for line in report.splitlines() if line.startswith("| Accepted member pair similarity")]
+    assert [row.count("|") for row in rows] == [15, 15]
