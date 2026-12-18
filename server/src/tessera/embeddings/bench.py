@@ -36,7 +36,7 @@ from tessera.lib.story_membership import accepted_membership_sql
 CASES_VERSION = 1
 CURRENT = "current"  # the stored vectors, kept in `bench_vectors` under this name so one metric path scores them
 CURRENT_LABEL = "current model (formed these Stories, so biased upward)"
-BATCH = 32  # texts per request, as clustering's default
+BATCH = 4  # Workers AI counts padded batch context against a 60,000-token limit; 4 x 8,192 stays under it
 MAX_CHARS = 24_000  # Qwen3-Embedding accepts 8,192 tokens; characters / 4 stays under it
 DEFAULT_MAX_TOKENS = 7_000_000  # under Workers AI's free daily allocation at 1,075 neurons per million tokens
 RECALL_K, MRR_K = 5, 10
