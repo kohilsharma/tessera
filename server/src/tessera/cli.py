@@ -16,6 +16,7 @@ from tessera.db.guards import Refused, refuse_reference_database
 from tessera.error_tracking import track_worker_errors
 from tessera.embeddings.reembed import DEFAULT_BATCH, run_command as run_re_embed
 from tessera.embeddings.bench import DEFAULT_MAX_TOKENS, run_command as run_embedding_bench
+from tessera.embeddings.calibrate import run_command as run_embedding_calibrate
 from tessera.generation.acceptance import DEFAULT_MAX_CALLS, run_command as run_generation_acceptance
 from tessera.generation.verify_hashes import compare_selection, verify_hashes
 from tessera.settings import Settings
@@ -189,6 +190,10 @@ def main(argv: list[str] | None = None) -> int:
     bench_parity.add_argument("--a", required=True)
     bench_parity.add_argument("--b", required=True)
     bench_parity.add_argument("--out", required=True, help="directory for parity.md and parity.json")
+    cal = commands.add_parser("embedding-calibrate", help="read-only: map the four similarity knobs onto a re-embedded clone by quantile matching (ADR-0045)")
+    cal.add_argument("--old", required=True, help="clone with the vectors as stored (database URL)")
+    cal.add_argument("--new", required=True, help="clone of the same snapshot after `tessera re-embed --apply` (database URL)")
+    cal.add_argument("--out", required=True, help="directory for report.md")
     acc = commands.add_parser("generation-acceptance", help="measure a synthesis candidate through run_generation on a clone (ADR-0045)")
     acc_commands = acc.add_subparsers(dest="acceptance_command", required=True)
     acc_cases = acc_commands.add_parser("cases", help="write the N most recently updated Stories with two accepted members, both Lenses each")
@@ -234,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_re_embed(args)
     if args.command == "generation-acceptance":
         return run_generation_acceptance(args)
+    if args.command == "embedding-calibrate":
+        return run_embedding_calibrate(args)
     if args.command == "embedding-bench":
         return run_embedding_bench(args)
     try:
