@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.engine import Engine
 
 from tessera.clustering.config import review_threshold, similarity_threshold
@@ -26,7 +27,7 @@ from tessera.lib.story_membership import accepted_membership_sql
 
 SEARCH_PAIRS = 20_000
 PAIR_SEED = 215  # fixed, so both clones are scored on the same pairs on every run
-BAND_WIDTH, BAND_TOLERANCE = 0.1, 0.02  # `review_threshold` is the threshold minus 0.1; a wider drift needs the founder
+BAND_TOLERANCE = 0.02  # a band drifting further than this from `review_threshold`'s fixed width needs the founder
 THRESHOLD_BOUNDS = (0.5, 0.98)  # outside these the founder decides (#215)
 
 
@@ -63,7 +64,10 @@ def map_by_quantile(old: list[float], new: list[float], value: float, *, at_or_a
                         f"{len(new_signed)} under the new model")
     k = -(-count * len(new_signed) // len(old_signed))  # integer ceil: no float rounding at the boundary
     target = new_signed[k - 1]
-    return Mapped(value, sign * target, count, len(old_signed), sum(1 for x in new_signed if x >= target), len(new_signed))
+    new_count = sum(1 for x in new_signed if x >= target)
+    if new_count == len(new_signed):  # ties or a short new list admit every new observation: share 1 is undefined too
+        raise Undefined(f"the {value:g} share {count} of {len(old_signed)} maps to every one of {len(new_signed)} new observations")
+    return Mapped(value, sign * target, count, len(old_signed), new_count, len(new_signed))
 
 
 # --- the observations -----------------------------------------------------------------------------------------------------
@@ -156,7 +160,8 @@ def calibrate(old: Engine, new: Engine) -> Calibration:
     old_model, new_model = one_model(old, "old"), one_model(new, "new")
     if old_model == new_model:
         raise Refused(f"both clones hold {old_model}: re-embed the new one with the chosen model first")
-    threshold = similarity_threshold("")
+    threshold = similarity_threshold("")  # the code default: the live stack sets no CLUSTERING_SIMILARITY_THRESHOLD
+    band_width = threshold - review_threshold(threshold)
     best = best_centroid_similarities(old), best_centroid_similarities(new)
     members = member_pair_similarities(old), member_pair_similarities(new)
     pairs = draw_pairs(sorted(embedded_ids(old) & embedded_ids(new)), SEARCH_PAIRS, PAIR_SEED)
@@ -172,9 +177,9 @@ def calibrate(old: Engine, new: Engine) -> Calibration:
     flags = []
     if (t := by_name["threshold"]) and not THRESHOLD_BOUNDS[0] <= t.new_value <= THRESHOLD_BOUNDS[1]:
         flags.append(f"the threshold maps to {t.new_value:.4f}, outside {THRESHOLD_BOUNDS[0]} to {THRESHOLD_BOUNDS[1]}: founder decision")
-    if t and (f := by_name["review_floor"]) and abs(t.new_value - f.new_value - BAND_WIDTH) > BAND_TOLERANCE:
+    if t and (f := by_name["review_floor"]) and abs(t.new_value - f.new_value - band_width) > BAND_TOLERANCE:
         flags.append(f"the review band maps to {t.new_value - f.new_value:.4f} wide, more than {BAND_TOLERANCE} off the fixed "
-                     f"{BAND_WIDTH}: `review_threshold()` needs a founder decision")
+                     f"{band_width:g}: `review_threshold()` needs a founder decision")
     distributions = {"Highest similarity to a Story centroid": best, "Accepted member pair similarity": members,
                      "Sampled Article pair distance": distances}
     return Calibration(old_model, new_model, knobs, distributions, len(pairs), flags)
@@ -226,7 +231,7 @@ def _clone_url(raw: str):
 def run_command(args: argparse.Namespace) -> int:
     try:
         old_url, new_url = _clone_url(args.old), _clone_url(args.new)
-    except (Refused, ValueError) as refusal:
+    except (Refused, ArgumentError) as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
     old, new = create_engine(old_url), create_engine(new_url)

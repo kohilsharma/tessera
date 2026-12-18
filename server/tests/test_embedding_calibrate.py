@@ -9,7 +9,15 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from tessera.embeddings import to_vector_literal
-from tessera.embeddings.calibrate import Calibration, Undefined, calibrate, map_by_quantile, render_report, run_command
+from tessera.embeddings.calibrate import (
+    Calibration,
+    Undefined,
+    calibrate,
+    draw_pairs,
+    map_by_quantile,
+    render_report,
+    run_command,
+)
 from tests.conftest import _database
 from tests.test_clustering import axis_vector
 
@@ -55,6 +63,7 @@ def test_a_distance_maps_on_the_share_at_or_below():
     ([0.1, 0.2], [0.3, 0.4], 0.1),  # everything at or above: share 1
     ([], [0.3, 0.4], 0.5),
     ([0.1, 0.2], [], 0.15),
+    ([0.1, 0.2, 0.3, 0.4], [0.5, 0.6], 0.2),  # 3 of 4 rounds up to both new observations: new share 1
 ])
 def test_a_share_of_zero_or_one_or_an_empty_list_is_undefined(old, new, value):
     with pytest.raises(Undefined):
@@ -150,6 +159,19 @@ def test_the_reference_database_is_refused(tmp_path, capsys):
     url = "postgresql://tessera:tessera@localhost:1/tessera"
     assert run_command(argparse.Namespace(old=url, new=url, out=str(tmp_path))) == 1
     assert "refused" in capsys.readouterr().err
+
+
+def test_a_malformed_url_is_refused_without_a_traceback(tmp_path, capsys):
+    assert run_command(argparse.Namespace(old="not a url", new="not a url", out=str(tmp_path))) == 1
+    assert "refused" in capsys.readouterr().err
+
+
+def test_sampled_pairs_are_distinct_and_the_same_on_every_draw():
+    ids = [f"a{i:02d}" for i in range(30)]  # 435 pairs, so 100 are sampled
+    pairs = draw_pairs(ids, 100, 215)
+
+    assert pairs == draw_pairs(ids, 100, 215)
+    assert len(set(pairs)) == 100 and all(left < right for left, right in pairs)
 
 
 def test_an_undefined_knob_is_reported_and_the_command_stops(migrated_database, new_database, tmp_path, capsys):

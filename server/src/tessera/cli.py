@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     bench_parity.add_argument("--a", required=True)
     bench_parity.add_argument("--b", required=True)
     bench_parity.add_argument("--out", required=True, help="directory for parity.md and parity.json")
-    cal = commands.add_parser("embedding-calibrate", help="read-only: map the four similarity knobs onto a re-embedded clone by quantile matching (PV-22)")
+    cal = commands.add_parser("embedding-calibrate", help="read-only: map the four similarity knobs onto a re-embedded clone by quantile matching (ADR-0045)")
     cal.add_argument("--old", required=True, help="clone with the vectors as stored (database URL)")
     cal.add_argument("--new", required=True, help="clone of the same snapshot after `tessera re-embed --apply` (database URL)")
     cal.add_argument("--out", required=True, help="directory for report.md")

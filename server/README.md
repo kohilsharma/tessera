@@ -310,6 +310,18 @@ uv run tessera embedding-bench parity --a NAME --b NAME --out DIR
 - `parity` writes `DIR/parity.md` and `parity.json`: per-Article cosine between two candidates, with min, 1st percentile and mean.
   It exits 1 unless the minimum is at least 0.99, and lists the Articles below it.
 
+## Embedding calibration (PV-22, #215; ADR-0045)
+
+Read-only over two clones of one snapshot, `--old` with the vectors as stored and `--new` after `tessera re-embed --apply`. It maps
+the clustering threshold, the pending-review floor, the near-duplicate floor and the search cutoff by quantile matching and writes
+`DIR/report.md`; it changes no setting. Both URLs are refused when they name `tessera`, even with `TESSERA_ALLOW_REFERENCE=1`.
+
+```
+uv run tessera embedding-calibrate --old URL --new URL --out DIR
+```
+
+Exit 1 when a value has no mapping (a share of 0 or 1); the report is still written.
+
 ## Generation acceptance (PV-06, #199; ADR-0045)
 
 Measures whether a synthesis candidate produces cited analyses Tessera accepts, through `run_generation`, the seam the API calls.
