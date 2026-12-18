@@ -130,6 +130,7 @@ class Knob:
     name: str
     label: str
     where: str
+    old_value: float
     mapped: Mapped | None  # None when undefined
     undefined: str = ""
 
@@ -146,9 +147,9 @@ class Calibration:
 
 def _knob(name: str, label: str, where: str, old: list[float], new: list[float], value: float, at_or_above: bool = True) -> Knob:
     try:
-        return Knob(name, label, where, map_by_quantile(old, new, value, at_or_above=at_or_above))
+        return Knob(name, label, where, value, map_by_quantile(old, new, value, at_or_above=at_or_above))
     except Undefined as undefined:
-        return Knob(name, label, where, None, str(undefined))
+        return Knob(name, label, where, value, None, str(undefined))
 
 
 def calibrate(old: Engine, new: Engine) -> Calibration:
@@ -199,7 +200,7 @@ def render_report(result: Calibration, old_name: str, new_name: str) -> str:
     ]
     for k in result.knobs:
         if k.mapped is None:
-            lines.append(f"| {k.label} | {k.where} | | **undefined** | {k.undefined} | |")
+            lines.append(f"| {k.label} | {k.where} | {k.old_value:g} | **undefined** | {k.undefined} | |")
             continue
         m = k.mapped
         lines.append(f"| {k.label} | {k.where} | {m.old_value:g} | **{m.new_value:.4f}** | {m.old_count:,} / {m.old_total:,} "

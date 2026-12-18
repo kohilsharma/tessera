@@ -150,3 +150,13 @@ def test_the_reference_database_is_refused(tmp_path, capsys):
     url = "postgresql://tessera:tessera@localhost:1/tessera"
     assert run_command(argparse.Namespace(old=url, new=url, out=str(tmp_path))) == 1
     assert "refused" in capsys.readouterr().err
+
+
+def test_an_undefined_knob_is_reported_and_the_command_stops(migrated_database, new_database, tmp_path, capsys):
+    # S2's members 15 and 30 degrees apart: no pair at or above 0.97 under old, so the near-duplicate floor has no share to keep.
+    build_clone(migrated_database, "legacy", {**OLD_ANGLES, "B2": 105, "B3": 120})
+    build_clone(new_database, "bge-m3", NEW_ANGLES)
+
+    assert run_command(argparse.Namespace(old=url_text(migrated_database), new=url_text(new_database), out=str(tmp_path))) == 1
+    assert "no mapping for near_duplicate" in capsys.readouterr().err
+    assert "| 0.97 | **undefined** | 0 of 3 observations" in (tmp_path / "report.md").read_text()
