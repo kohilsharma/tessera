@@ -23,9 +23,13 @@ withdrawing a model does not take the model away. Keep at least two known hosts 
 model: free hosted models do get withdrawn (Workers AI deprecated one on 2026-11-20).
 
 **Free hosts first, paid only when none passes.** A free host is used in production only after its
-terms are checked for commercial use. For Cloudflare Workers AI, the first candidate host, no
-prohibition was found and no explicit grant either; that check is open. Free tiers that forbid
-production use are excluded.
+terms are checked for commercial use. For Cloudflare Workers AI, the first candidate host, the
+check is done (2026-12-16): Cloudflare's Workers AI service terms say the customer retains "all
+applicable intellectual property and other proprietary rights" in inputs and outputs, each model's
+own licence applies on top, and no page read restricts commercial use on the Free plan. Its AI
+acceptable use policy adds two duties: an app built on it that others use must state use
+restrictions and an AI transparency notice in its own terms, and outputs must not train or distil a
+model. Free tiers that forbid production use are excluded.
 
 **Embeddings are chosen by a small comparison.** The candidates are bge-m3 and
 Qwen3-Embedding-0.6B (both 1024 dimensions). The comparison measures retrieval on Tessera's own
