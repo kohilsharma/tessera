@@ -24,11 +24,13 @@ from sqlalchemy import Engine, create_engine, text
 from tessera.db.engine import database_url
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.embeddings import (
+    EMBEDDING_MAX_CHARS,
     INPUT_STYLES,
     EmbeddingProvider,
     MockEmbeddingProvider,
     OpenAIEmbeddingProvider,
     WrongDimensions,
+    embedding_text,
     to_vector_literal,
 )
 from tessera.lib.story_membership import accepted_membership_sql
@@ -37,7 +39,7 @@ CASES_VERSION = 1
 CURRENT = "current"  # the stored vectors, kept in `bench_vectors` under this name so one metric path scores them
 CURRENT_LABEL = "current model (formed these Stories, so biased upward)"
 BATCH = 4  # Workers AI counts padded batch context against a 60,000-token limit; 4 x 8,192 stays under it
-MAX_CHARS = 24_000  # Qwen3-Embedding accepts 8,192 tokens; characters / 4 stays under it
+MAX_CHARS = EMBEDDING_MAX_CHARS  # the cut `embedding_text` makes, reported as such
 DEFAULT_MAX_TOKENS = 7_000_000  # under Workers AI's free daily allocation at 1,075 neurons per million tokens
 RECALL_K, MRR_K = 5, 10
 PARITY_FLOOR = 0.99
@@ -136,13 +138,13 @@ def read_cases(path: str) -> dict:
 # --- the run -------------------------------------------------------------------------------------------------------------
 
 def pending_texts(engine: Engine, candidate: str) -> list[tuple[str, str]]:
-    """The corpus Articles this candidate has no vector for, as clustering embeds them (`title\\nanalysisText`), cut to MAX_CHARS."""
+    """The corpus Articles this candidate has no vector for, as clustering embeds them (`embedding_text`, cut to MAX_CHARS)."""
     with engine.connect() as conn:
         rows = conn.execute(text(
             'SELECT a.id, a.title, a."analysisText" FROM articles a WHERE a.embedding IS NOT NULL AND NOT EXISTS '
             '(SELECT 1 FROM bench_vectors b WHERE b.candidate = :c AND b.article_id = a.id) ORDER BY a."publishedAt" DESC, a.id'
         ), {"c": candidate}).all()
-    return [(str(r.id), f"{r.title}\n{r.analysisText or ''}"[:MAX_CHARS]) for r in rows]
+    return [(str(r.id), embedding_text(r.title, r.analysisText)) for r in rows]
 
 
 def estimate_tokens(chars: int) -> int:

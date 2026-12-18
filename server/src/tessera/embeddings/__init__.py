@@ -38,9 +38,13 @@ def embedding_model_id(provider: EmbeddingProvider) -> str:
     return getattr(provider, "model", None) or "mock"
 
 
+# Workers AI refuses bge-m3 input past 8,192 tokens (error 8007, PV-22); characters / 4 keeps under it, and PV-21 measured this cut.
+EMBEDDING_MAX_CHARS = 24_000
+
+
 def embedding_text(title: str, analysis_text: str | None) -> str:
-    """The one text an Article is embedded from: clustering, the seed and `tessera re-embed` all read it."""
-    return f"{title}\n{analysis_text or ''}"
+    """The one text an Article is embedded from: clustering, the seed, `tessera re-embed` and the bench all read it."""
+    return f"{title}\n{analysis_text or ''}"[:EMBEDDING_MAX_CHARS]
 
 
 def to_vector_literal(vector: list[float]) -> str:

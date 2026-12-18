@@ -18,6 +18,7 @@ from tessera.embeddings import (
     OpenAIEmbeddingProvider,
     WrongDimensions,
     create_embedding_provider,
+    embedding_text,
 )
 from tessera.settings import Settings
 
@@ -250,3 +251,10 @@ def test_an_exact_provider_refuses_a_wider_vector_that_the_default_truncates():
     _, client = recording([httpx.Response(200, json={"data": [{"embedding": wide}]})])
     with pytest.raises(WrongDimensions, match="m returned 1025 dimensions, need exactly 1024"):
         OpenAIEmbeddingProvider("k", "m", "https://h", client=client, exact_dimensions=True).embed("t")
+
+
+def test_embedding_text_is_cut_to_what_bge_m3_on_workers_ai_accepts():
+    """PV-22: Workers AI refuses bge-m3 input past 8,192 tokens (error 8007); 24,000 characters is what PV-21 measured it on."""
+    assert embedding_text("Title", "short body") == "Title\nshort body"
+    long = embedding_text("Title", "x" * 30_000)
+    assert len(long) == 24_000 and long.startswith("Title\nxxx")
