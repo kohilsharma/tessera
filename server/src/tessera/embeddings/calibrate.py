@@ -22,8 +22,8 @@ from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.embeddings.reembed import counts_by_model
 from tessera.generation.config import NEAR_DUPLICATE_SIMILARITY
-from tessera.lib.hybrid_search import SEMANTIC_MAX_DISTANCE
 from tessera.lib.story_membership import accepted_membership_sql
+from tessera.settings import Settings
 
 SEARCH_PAIRS = 20_000
 PAIR_SEED = 215  # fixed, so both clones are scored on the same pairs on every run
@@ -169,8 +169,8 @@ def calibrate(old: Engine, new: Engine) -> Calibration:
     knobs = [
         _knob("threshold", "Clustering similarity threshold", "`CLUSTERING_SIMILARITY_THRESHOLD`", *best, threshold),
         _knob("review_floor", "Pending-review floor", "`review_threshold()`", *best, review_threshold(threshold)),
-        _knob("near_duplicate", "Near-duplicate floor", "`NEAR_DUPLICATE_SIMILARITY`", *members, NEAR_DUPLICATE_SIMILARITY),
-        _knob("search_cutoff", "Semantic search cutoff (distance)", "`SEMANTIC_MAX_DISTANCE`", *distances, SEMANTIC_MAX_DISTANCE,
+        _knob("near_duplicate", "Near-duplicate floor", "`EVIDENCE_NEAR_DUPLICATE_SIMILARITY`", *members, NEAR_DUPLICATE_SIMILARITY),
+        _knob("search_cutoff", "Semantic search cutoff (distance)", "`SEARCH_SEMANTIC_MAX_DISTANCE`", *distances, Settings.model_fields["search_semantic_max_distance"].default,
               at_or_above=False),
     ]
     by_name = {k.name: k.mapped for k in knobs}

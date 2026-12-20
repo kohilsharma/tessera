@@ -19,7 +19,6 @@ from tessera.market.story_market import ticker_story_ids_filter
 
 RRF_K = 60
 SEMANTIC_CANDIDATE_POOL = 500  # shortcut (reference): ANN pool taken before the filters; widen once the corpus grows
-SEMANTIC_MAX_DISTANCE = 0.6  # shortcut (reference): one hand-set cutoff for the serving model
 
 
 @dataclass(frozen=True)
@@ -58,7 +57,10 @@ def embed_for_search(state, query_text: str) -> str | None:
     return embed_query_or_none(query_text, state.embedder, state.cache, model, settings.search_embedding_cache_ttl_seconds)
 
 
-def hybrid_search_article_ids(session: Session, query_text: str, filters: SearchFilters, query_vector: str | None) -> tuple[list[tuple[str, float]], int]:
+def hybrid_search_article_ids(
+    session: Session, query_text: str, filters: SearchFilters, query_vector: str | None, max_distance: float
+) -> tuple[list[tuple[str, float]], int]:
+    """`max_distance` is `SEARCH_SEMANTIC_MAX_DISTANCE`, the cosine-distance cutoff calibrated per embedding model."""
     sort_column = "score" if filters.sort_by == "relevance" else '"publishedAt"'
     sort_dir = "ASC" if filters.sort_dir == "asc" else "DESC"
     rows = session.execute(
@@ -81,7 +83,7 @@ def hybrid_search_article_ids(session: Session, query_text: str, filters: Search
         ORDER BY embedding <=> CAST(:vec AS vector)
         LIMIT {SEMANTIC_CANDIDATE_POOL}
       ) nn
-      WHERE distance <= {SEMANTIC_MAX_DISTANCE}
+      WHERE distance <= CAST(:max_distance AS float8)
     ),
     fused AS (
       SELECT COALESCE(l.id, s.id) AS "articleId",
@@ -117,6 +119,7 @@ def hybrid_search_article_ids(session: Session, query_text: str, filters: Search
             "page_size": filters.page_size,
             "offset": (filters.page - 1) * filters.page_size,
             "ticker": filters.ticker,
+            "max_distance": max_distance,
         },
     ).all()
     # `Number(score)`: Postgres numeric to the nearest double, which float(Decimal) also gives.

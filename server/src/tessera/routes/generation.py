@@ -119,7 +119,8 @@ def request_analysis(
     session.close()  # no connection is held across a model call that can take minutes
     outcome = run_generation(
         request.app.state.engine,
-        GenerationDeps(synth, identity.provider, identity.model, settings.synthesis_max_tokens, settings.synthesis_timeout_ms),
+        GenerationDeps(synth, identity.provider, identity.model, settings.synthesis_max_tokens, settings.synthesis_timeout_ms,
+                       settings.evidence_near_duplicate_similarity),
         canonical_id, lens, user_id,
     )
     if outcome.status == "no_evidence":

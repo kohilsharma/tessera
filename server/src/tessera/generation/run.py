@@ -28,6 +28,7 @@ from tessera.generation.config import (
     DEFAULT_SYNTHESIS_TIMEOUT_MS,
     MAX_REPAIR_ATTEMPTS,
     MIN_DISTINCT_PUBLISHERS,
+    NEAR_DUPLICATE_SIMILARITY,
 )
 from tessera.generation.evidence import (
     SelectedEvidence,
@@ -59,6 +60,7 @@ class GenerationDeps:
     model: str
     max_tokens: int | float = DEFAULT_SYNTHESIS_MAX_TOKENS
     timeout_ms: int | float = DEFAULT_SYNTHESIS_TIMEOUT_MS
+    near_duplicate_similarity: float = NEAR_DUPLICATE_SIMILARITY
 
 
 @dataclass(frozen=True)
@@ -185,7 +187,7 @@ def _view_of(engine: Engine, run_id: Any) -> dict[str, Any]:
 
 def generate_once(engine: Engine, deps: GenerationDeps, story_id: str, lens: str, triggered_by_user_id: Any, template: CurrentTemplate) -> GenerationOutcome:
     with Session(engine) as session:
-        selected = select_evidence(session, story_id)
+        selected = select_evidence(session, story_id, deps.near_duplicate_similarity)
         if not selected:
             return GenerationOutcome("no_evidence")
         publisher_count = distinct_publisher_count(selected)

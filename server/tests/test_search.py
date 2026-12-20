@@ -328,3 +328,12 @@ def test_to_lanes_shares_the_axis_orders_by_first_coverage_and_skips_loose_artic
     assert [lane["storyId"] for lane in to_lanes(t)] == ["story-early", "story-late"]
     t = build_timeline([point("a", "2026-01-01T00:00:00Z"), point("loose", "2026-01-02T00:00:00Z", None)], [])
     assert [lane["storyId"] for lane in to_lanes(t)] == ["story-1"]
+
+
+def test_the_semantic_cutoff_is_the_search_semantic_max_distance_setting(world):
+    # Mock vectors of unrelated text sit far beyond the default 0.6, so widening the cutoff to the whole range admits them.
+    app = world.h.client.app
+    narrow = ids(get(world.h, "/search", q=SEMANTIC_QUERY).json())
+    app.state.settings = app.state.settings.model_copy(update={"search_semantic_max_distance": 2})
+    wide = ids(get(world.h, "/search", q=SEMANTIC_QUERY).json())
+    assert set(narrow) < set(wide)

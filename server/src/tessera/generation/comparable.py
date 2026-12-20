@@ -106,7 +106,7 @@ def comparable_stories(session: Session, cache: Cache, settings) -> list[dict[st
     )
     selected: list[tuple[Any, int]] = []
     for story in ordered:
-        publisher_count = distinct_publisher_count(select_evidence(session, str(story["id"])))
+        publisher_count = distinct_publisher_count(select_evidence(session, str(story["id"]), settings.evidence_near_duplicate_similarity))
         if publisher_count < MIN_DISTINCT_PUBLISHERS:
             continue
         selected.append((story, publisher_count))

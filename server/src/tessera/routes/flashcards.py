@@ -70,7 +70,8 @@ def make_search_deck(request: Request, body: Any = Body(None), user: User = Depe
     query, wanted = js_trim(q), int(js_to_number(count))
     provider, _identity = synthesis_for(request)
     try:
-        ids = generate_search_deck(session, provider, user.id, query, embed_for_search(request.app.state, query), wanted, answer_length)
+        ids = generate_search_deck(session, provider, user.id, query, embed_for_search(request.app.state, query), wanted, answer_length,
+                                   request.app.state.settings.search_semantic_max_distance)
     except EmptyDeckError as err:
         # A provider that answered nothing is a stated failure, not a deck of filler cards.
         session.rollback()

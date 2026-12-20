@@ -312,3 +312,9 @@ def test_evidence_from_articles_falls_back_to_the_title_and_ranks_in_the_order_g
     rows = evidence_from_articles(articles, "centroid_rank")
     assert [(r.evidence_id, r.source_rank, r.excerpt) for r in rows] == [("A1", 1, "Title e5"), ("A2", 2, "Eligible one.")]
     assert rows[0].article_content_hash == content_hash_of("Title e5")
+
+
+def test_a_floor_of_one_collapses_no_wire_copy(corpus):
+    # EVIDENCE_NEAR_DUPLICATE_SIMILARITY (PV-23): at 1 no pair is strictly closer than distance 0, so all four reports stay.
+    assert sorted(r.title for r in select_evidence(corpus, story_id("wire"), near_duplicate_similarity=1)) == [
+        "Title w1", "Title w2", "Title w3", "Title w4"]
