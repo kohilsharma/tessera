@@ -19,7 +19,7 @@ from tessera.generation.run import GenerationDeps, run_generation
 from tessera.lib.list_query import js_trim
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_extra_body, synthesis_provider_identity
+from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
 
 CASES_VERSION = 1
 REPORT_VERSION = 1
@@ -218,7 +218,7 @@ def run_command(args, settings: Settings | None = None) -> int:
             deps = GenerationDeps(create_synthesis_provider(settings), identity.provider, identity.model,
                                   settings.synthesis_max_tokens, settings.synthesis_timeout_ms,
                                   settings.evidence_near_duplicate_similarity)
-            extra_body = {} if identity.provider == "mock" else synthesis_extra_body(settings)  # the Mock sends no body
+            extra_body = getattr(deps.synth, "extra_body", {})  # what the provider sends; the Mock sends no body
             cases_doc = read_cases(args.cases)
         engine = create_engine(url)
         try:

@@ -295,6 +295,13 @@ def test_the_extra_body_reaches_the_posted_json(sleeps):
     assert body["chat_template_kwargs"] == {"enable_thinking": False} and body["max_tokens"] == 200 and "thinking" not in body
 
 
+def test_an_owned_field_in_an_extra_body_built_past_settings_does_not_override_the_request(sleeps):
+    server = Server(completion())
+    provider(server, extra_body={"max_tokens": 1, "model": "other", "top_k": 5}).complete(SynthesisRequest(prompt="p", max_tokens=200))
+    body = json.loads(server.requests[0].content)
+    assert (body["max_tokens"], body["model"], body["top_k"]) == (200, "model-x", 5)
+
+
 def test_thinking_disabled_alone_still_sends_deepseeks_field_and_the_extra_body_wins_a_shared_key(sleeps):
     server = Server(completion())
     deepseek = create_synthesis_provider(settings(synthesis_thinking="disabled", **REAL))

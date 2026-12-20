@@ -60,7 +60,7 @@ class OpenAICompatibleSynthesisProvider:
         }
         if request.json:
             body["response_format"] = {"type": "json_object"}
-        body.update(self.extra_body)
+        body.update({k: v for k, v in self.extra_body.items() if k not in body})  # the request's own fields win, even past Settings
         deadline = None if request.timeout_ms is None else time.monotonic() + request.timeout_ms / 1000
         parsed = post_json_with_retry(self.client, f"{self.api_base}/chat/completions", self.api_key, body, request.task or "synthesis", deadline)
         choices = parsed.get("choices") if isinstance(parsed, dict) else None
