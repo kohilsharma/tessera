@@ -83,7 +83,7 @@ class Settings(BaseSettings):
     clustering_embed_batch_size: int | float = 32
     # Calibrated per embedding model with the clustering threshold (ADR-0045, PV-22): a model change moves all three.
     evidence_near_duplicate_similarity: int | float = NEAR_DUPLICATE_SIMILARITY
-    search_semantic_max_distance: int | float = 0.6  # cosine distance; the default lives here, since `hybrid_search` imports settings
+    search_semantic_max_distance: int | float = 0.6  # cosine distance; the default lives here, since a constant in `hybrid_search` would be an import cycle
     graph_entity_promotion_floor: int = ENTITY_PROMOTION_FLOOR
     graph_view_nodes: int = VIEW_NODE_CAP
     graph_view_edges_per_entity: int = VIEW_EDGES_PER_ENTITY

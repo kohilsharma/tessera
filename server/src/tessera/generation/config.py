@@ -1,7 +1,8 @@
 """Port of `backend/src/generation/config.ts`: the Lens rules, the evidence bounds and the writer's fixed constants.
 
 The token and time budgets are env-tunable in the reference (`SYNTHESIS_MAX_TOKENS`, `SYNTHESIS_TIMEOUT_MS`); here they are
-`Settings` fields, and the defaults below are what an unset or invalid value falls back to."""
+`Settings` fields, and the defaults below are what an unset or invalid value falls back to. The near-duplicate floor is the
+`EVIDENCE_NEAR_DUPLICATE_SIMILARITY` setting too, calibrated per embedding model (ADR-0045); its default is below."""
 
 GENERATION_LENSES = ("student_context", "investor_implication")
 CORE_CLAIM_TYPES = ("consensus", "source_specific", "contradiction")
@@ -17,7 +18,7 @@ def lens_for_role(role: str) -> str | None:
     return {"student": "student_context", "investor": "investor_implication"}.get(role)
 
 
-# v3 section 16.2's evidence bounds (`backend/src/generation/config.ts`). Fixed constants, not env knobs.
+# v3 section 16.2's evidence bounds (`backend/src/generation/config.ts`). Fixed constants, except the near-duplicate floor's default.
 MAX_EVIDENCE_ARTICLES = 10
 MAX_ARTICLES_PER_PUBLISHER = 2
 NEAR_DUPLICATE_SIMILARITY = 0.97  # ADR-0027's wire-copy floor

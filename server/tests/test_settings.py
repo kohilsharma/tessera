@@ -54,7 +54,9 @@ def probe_settings(**fields):
     return Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None, **fields)
 
 
-def test_the_two_embedding_knobs_default_to_the_values_before_pv_23():
+def test_the_two_embedding_knobs_default_to_the_values_before_pv_23(monkeypatch):
+    monkeypatch.delenv("EVIDENCE_NEAR_DUPLICATE_SIMILARITY", raising=False)
+    monkeypatch.delenv("SEARCH_SEMANTIC_MAX_DISTANCE", raising=False)
     settings = probe_settings()
     assert settings.evidence_near_duplicate_similarity == 0.97
     assert settings.search_semantic_max_distance == 0.6
