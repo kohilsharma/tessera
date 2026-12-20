@@ -143,7 +143,7 @@ def ranked_candidates(session: Session, story_id: str) -> list[SelectedEvidence]
     ]
 
 
-def near_duplicate_pairs(session: Session, article_ids: list[str], similarity: float = NEAR_DUPLICATE_SIMILARITY) -> set[str]:
+def near_duplicate_pairs(session: Session, article_ids: list[str], similarity: float) -> set[str]:
     """ADR-0027's wire-copy collapse: the pairs above the similarity floor, in the space clustering scores in."""
     if len(article_ids) < 2:
         return set()
