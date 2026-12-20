@@ -14,7 +14,7 @@ from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider, url_orig
 
 __all__ = [
     "MockSynthesisProvider", "OpenAICompatibleSynthesisProvider", "SynthesisIdentity", "SynthesisProvider", "SynthesisRequest",
-    "create_synthesis_provider", "synthesis_provider_identity",
+    "create_synthesis_provider", "synthesis_extra_body", "synthesis_provider_identity",
 ]
 
 
@@ -55,5 +55,11 @@ def create_synthesis_provider(settings) -> SynthesisProvider:
         _required("SYNTHESIS_MODEL", settings.synthesis_model),
         _required("SYNTHESIS_API_BASE", settings.synthesis_api_base),
         _required("SYNTHESIS_ALLOWED_ORIGIN", settings.synthesis_allowed_origin),
-        js_trim(settings.synthesis_thinking) == "disabled",
+        synthesis_extra_body(settings),
     )
+
+
+def synthesis_extra_body(settings) -> dict:
+    """What the OpenAI-compatible provider adds to each body: DeepSeek's switch for SYNTHESIS_THINKING=disabled, then SYNTHESIS_EXTRA_BODY."""
+    thinking = {"thinking": {"type": "disabled"}} if js_trim(settings.synthesis_thinking) == "disabled" else {}
+    return thinking | settings.synthesis_extra_body

@@ -88,6 +88,7 @@ The `file/` suffixes become files in `/etc/tessera/`.
 /tessera/preview/app/SYNTHESIS_API_BASE
 /tessera/preview/app/SYNTHESIS_MODEL
 /tessera/preview/app/SYNTHESIS_THINKING
+/tessera/preview/app/SYNTHESIS_EXTRA_BODY
 /tessera/preview/app/MARKET_PROVIDER
 /tessera/preview/app/MARKET_API_KEY
 /tessera/preview/app/MARKET_API_BASE

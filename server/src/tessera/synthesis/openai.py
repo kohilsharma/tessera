@@ -10,6 +10,8 @@ from tessera.lib.openai_compatible import post_json_with_retry
 from tessera.synthesis.base import SynthesisRequest
 
 
+# The body fields each request sets; SYNTHESIS_EXTRA_BODY may not set them (Settings refuses it at startup).
+OWNED_FIELDS = frozenset({"model", "messages", "max_tokens", "temperature", "response_format"})
 _ORIGIN = re.compile(r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://(?:[^/\\?#@]*@)?(?P<host>[^/\\?#:@\[\]%]+)(?::(?P<port>[0-9]*))?(?:[/\\?#].*)?", re.DOTALL)
 _HOST = re.compile(r"[A-Za-z0-9._-]+")
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -37,14 +39,14 @@ def url_origin(value: str) -> str:
 class OpenAICompatibleSynthesisProvider:
     def __init__(
         self, api_key: str, model: str, api_base: str, allowed_origin: str,
-        # Reasoning models bill their working against the same completion budget as the answer, and on short validated JSON
-        # prompts the working can spend the whole budget first. Not part of the OpenAI surface, so only sent when configured.
-        disable_thinking: bool = False, client: httpx.Client | None = None,
+        # Host-specific fields merged into every body, e.g. a host's switch for reasoning, which otherwise bills its working against
+        # the completion budget and can spend it all on a short JSON prompt. Settings refuses OWNED_FIELDS in it.
+        extra_body: dict[str, Any] | None = None, client: httpx.Client | None = None,
     ) -> None:
         approved = url_origin(allowed_origin)
         if not url_origin(api_base).startswith("https://") or url_origin(api_base) != approved:
             raise ValueError(f"SYNTHESIS_API_BASE must use the approved origin {approved}")
-        self.api_key, self.model, self.disable_thinking = api_key, model, disable_thinking
+        self.api_key, self.model, self.extra_body = api_key, model, dict(extra_body or {})
         self.api_base = api_base.removesuffix("/")
         self.client = client or httpx.Client()
 
@@ -58,8 +60,7 @@ class OpenAICompatibleSynthesisProvider:
         }
         if request.json:
             body["response_format"] = {"type": "json_object"}
-        if self.disable_thinking:
-            body["thinking"] = {"type": "disabled"}
+        body.update({k: v for k, v in self.extra_body.items() if k not in body})  # the request's own fields win, even past Settings
         deadline = None if request.timeout_ms is None else time.monotonic() + request.timeout_ms / 1000
         parsed = post_json_with_retry(self.client, f"{self.api_base}/chat/completions", self.api_key, body, request.task or "synthesis", deadline)
         choices = parsed.get("choices") if isinstance(parsed, dict) else None

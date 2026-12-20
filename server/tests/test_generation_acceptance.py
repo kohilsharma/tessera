@@ -197,3 +197,29 @@ def test_a_case_file_of_another_version_is_refused(tmp_path):
     path.write_text('{"version": 9, "cases": []}')
     with pytest.raises(Refused):
         read_cases(str(path))
+
+
+def test_a_run_records_the_extra_body_it_sent_so_it_can_be_reproduced(seed, tmp_path, monkeypatch):
+    from tessera.synthesis import MockSynthesisProvider, create_synthesis_provider
+
+    seed.story()
+    cases = tmp_path / "cases.json"
+    real = dict(synthesis_api_key="sk", synthesis_api_base="https://api.example.com/v1", synthesis_allowed_origin="https://api.example.com",
+                synthesis_model="m1", synthesis_thinking="disabled", synthesis_extra_body='{"chat_template_kwargs": {"enable_thinking": false}}')
+    assert run_command(args(acceptance_command="cases", count=5, out=str(cases)), settings_for(seed.url, **real)) == 0
+    def offline(settings):  # no network, but the body the real provider would add
+        stub = MockSynthesisProvider()
+        stub.extra_body = getattr(create_synthesis_provider(settings), "extra_body", {})
+        return stub
+
+    monkeypatch.setattr("tessera.generation.acceptance.create_synthesis_provider", offline)
+    out = tmp_path / "report"
+    assert run_command(args(acceptance_command="run", cases=str(cases), out=str(out), max_calls=20), settings_for(seed.url, **real)) == 0
+    sent = {"thinking": {"type": "disabled"}, "chat_template_kwargs": {"enable_thinking": False}}
+    assert json.loads((out / "report.json").read_text())["extraBody"] == sent
+    assert f"Extra body `{json.dumps(sent, sort_keys=True)}`" in (out / "report.md").read_text()
+
+    mock = tmp_path / "mock"  # the Mock sends nothing, so it records nothing even when the setting is present
+    assert run_command(args(acceptance_command="run", cases=str(cases), out=str(mock), max_calls=20),
+                       settings_for(seed.url, synthesis_provider="mock", synthesis_extra_body='{"top_k": 5}')) == 0
+    assert json.loads((mock / "report.json").read_text())["extraBody"] == {}
