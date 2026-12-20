@@ -19,7 +19,7 @@ from tessera.generation.run import GenerationDeps, run_generation
 from tessera.lib.list_query import js_trim
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
+from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_extra_body, synthesis_provider_identity
 
 CASES_VERSION = 1
 REPORT_VERSION = 1
@@ -99,7 +99,8 @@ def _plain(claim: dict) -> dict:
     return {"claimType": claim["claimType"], "text": claim["text"], "citations": list(claim["citations"])}
 
 
-def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_calls: int) -> dict:
+def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_calls: int, extra_body: dict | None = None) -> dict:
+    """`extra_body` is what the provider added to each request body (SYNTHESIS_THINKING, SYNTHESIS_EXTRA_BODY), recorded to reproduce the run."""
     counted = _Counted(deps.synth, max_calls)
     counted_deps = replace(deps, synth=counted)  # the identity, so the reuse key, is unchanged
     cases: list[dict] = []
@@ -140,7 +141,8 @@ def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_ca
         for row in ran if row["status"] == "completed"
     ][:OUTPUTS_SHOWN]
     return {
-        "version": REPORT_VERSION, "provider": deps.provider, "model": deps.model, "maxCalls": max_calls, "providerCalls": counted.calls,
+        "version": REPORT_VERSION, "provider": deps.provider, "model": deps.model, "extraBody": extra_body or {},
+        "maxCalls": max_calls, "providerCalls": counted.calls,
         "reused": sum(1 for row in cases if row["outcome"] == "reused"), "stopped": stopped, "totals": totals([(r["status"], r["failureCode"], r["durationMs"]) for r in ran]),
         "cases": cases, "outputs": outputs,
     }
@@ -173,9 +175,10 @@ def render_report(report: dict, title: str = "Generation acceptance") -> str:
     ]
     if "cases" not in report:
         return "\n".join(lines) + "\n"
-    lines.insert(4, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call: {report['reused']} cases reused a run, and show that run's duration.")
+    lines.insert(4, f"Extra body `{json.dumps(report.get('extraBody', {}), sort_keys=True)}` merged into every request.")
+    lines.insert(5, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call: {report['reused']} cases reused a run, and show that run's duration.")
     if report["stopped"]:
-        lines.insert(5, "**Stopped at the call cap.** A not_run case got no call and a stopped_mid_case case was cut off mid-repair; both froze evidence and wrote no run.")
+        lines.insert(6, "**Stopped at the call cap.** A not_run case got no call and a stopped_mid_case case was cut off mid-repair; both froze evidence and wrote no run.")
     lines += ["", "| Story | Lens | Outcome | Status | failureCode | ms |", "|---|---|---|---|---|---|"]
     lines += [f"| {c['storyId']} | {c['lens']} | {c['outcome']} | {c['status'] or ''} | {c['failureCode'] or ''} | {'' if c['durationMs'] is None else c['durationMs']} |"
               for c in report["cases"]]
@@ -215,6 +218,7 @@ def run_command(args, settings: Settings | None = None) -> int:
             deps = GenerationDeps(create_synthesis_provider(settings), identity.provider, identity.model,
                                   settings.synthesis_max_tokens, settings.synthesis_timeout_ms,
                                   settings.evidence_near_duplicate_similarity)
+            extra_body = {} if identity.provider == "mock" else synthesis_extra_body(settings)  # the Mock sends no body
             cases_doc = read_cases(args.cases)
         engine = create_engine(url)
         try:
@@ -225,7 +229,7 @@ def run_command(args, settings: Settings | None = None) -> int:
                 print(f"wrote {len(doc['cases'])} cases to {args.out}")
                 return 0
             if args.acceptance_command == "run":
-                report = run_acceptance(engine, deps, cases_doc, args.max_calls)
+                report = run_acceptance(engine, deps, cases_doc, args.max_calls, extra_body)
                 _write(args.out, report, render_report(report))
                 t = report["totals"]
                 print(f"{t['attempted']} runs, {t['completed']} completed, {report['providerCalls']} provider calls"

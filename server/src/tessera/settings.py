@@ -1,9 +1,11 @@
 """Settings from the environment, with the variable names of `backend/.env.example` where the meaning is the same."""
 
+import json
 import math
+from typing import Annotated, Any
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from tessera.clustering.config import embed_batch_size, recency_window_hours, similarity_threshold
 from tessera.clustering.config import env_number as env_real
@@ -20,6 +22,9 @@ from tessera.graph.config import (
     env_fraction,
     env_number,
 )
+
+
+SYNTHESIS_OWNED_FIELDS = frozenset({"model", "messages", "max_tokens", "temperature", "response_format"})
 
 
 class Settings(BaseSettings):
@@ -65,6 +70,9 @@ class Settings(BaseSettings):
     synthesis_allowed_origin: str = ""
     synthesis_model: str = ""
     synthesis_thinking: str = ""
+    # A host's own request fields (PV-28): JSON merged into every Chat Completions body, over SYNTHESIS_THINKING's. NoDecode, so the
+    # validator below sees the raw text and names the setting when it is bad.
+    synthesis_extra_body: Annotated[dict[str, Any], NoDecode] = {}
     synthesis_max_tokens: int | float = DEFAULT_SYNTHESIS_MAX_TOKENS
     synthesis_timeout_ms: int | float = DEFAULT_SYNTHESIS_TIMEOUT_MS
     # Market data (S01-16): the reference's MARKET_* names and selection (`createMarketProvider`). No key means the Mock, and a
@@ -107,6 +115,20 @@ class Settings(BaseSettings):
     @classmethod
     def merge_similarity(cls, value, info: ValidationInfo):
         return env_fraction(info.field_name.upper(), value, cls.model_fields[info.field_name].default)
+
+    @field_validator("synthesis_extra_body", mode="before")
+    @classmethod
+    def extra_body(cls, value):
+        if isinstance(value, str):
+            try:
+                value = json.loads(value) if value.strip() else {}
+            except json.JSONDecodeError as problem:
+                raise ValueError(f"SYNTHESIS_EXTRA_BODY must be a JSON object: {problem}") from None
+        if not isinstance(value, dict):
+            raise ValueError(f"SYNTHESIS_EXTRA_BODY must be a JSON object, not {type(value).__name__}")
+        if reserved := sorted(value.keys() & SYNTHESIS_OWNED_FIELDS):
+            raise ValueError(f"SYNTHESIS_EXTRA_BODY may not set {', '.join(reserved)}: the request owns them")
+        return value
 
     @field_validator("retention_window_days", mode="before")
     @classmethod

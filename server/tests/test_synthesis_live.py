@@ -17,6 +17,8 @@ from tessera.generation.config import DEFAULT_PROMPT_PARAMS, DEFAULT_SYNTHESIS_T
 from tessera.generation.evidence import SelectedEvidence
 from tessera.generation.prompt import analysis_request
 from tessera.generation.validate import validate_analysis
+from tessera.settings import Settings
+from tessera.synthesis import synthesis_extra_body
 from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider
 
 pytestmark = pytest.mark.skipif(os.environ.get("SYNTHESIS_LIVE_SMOKE") != "1", reason="set SYNTHESIS_LIVE_SMOKE=1 to reach a provider")
@@ -49,9 +51,9 @@ def test_real_provider_answers_the_real_prompt_with_claims_that_pass_the_contrac
     if not (api_base and api_key and model and allowed_origin):
         raise RuntimeError(f"SYNTHESIS_LIVE_SMOKE needs {', '.join(names)} in server/.env")
     # The same constructor arguments create_synthesis_provider passes, so the smoke tests the provider as generation builds it.
-    provider = OpenAICompatibleSynthesisProvider(
-        api_key, model, api_base, allowed_origin, (env.get("SYNTHESIS_THINKING") or "").strip() == "disabled"
-    )
+    extras = Settings(database_url="postgresql://unused", redis_url="redis://unused", _env_file=None,
+                      synthesis_thinking=env.get("SYNTHESIS_THINKING") or "", synthesis_extra_body=env.get("SYNTHESIS_EXTRA_BODY") or "")
+    provider = OpenAICompatibleSynthesisProvider(api_key, model, api_base, allowed_origin, synthesis_extra_body(extras))
     frozen = {row.evidence_id: row.publisher_id for row in EVIDENCE}
     request = replace(analysis_request(EVIDENCE, "student_context", "feed_excerpt", DEFAULT_PROMPT_PARAMS), timeout_ms=DEFAULT_SYNTHESIS_TIMEOUT_MS)
 

@@ -155,7 +155,7 @@ def test_the_request_body_is_the_references(sleeps):
 def test_defaults_and_optional_fields(sleeps):
     server = Server(completion(), completion())
     provider(server).complete(SynthesisRequest(prompt="p"))
-    provider(server, disable_thinking=True).complete(SynthesisRequest(prompt="p", json=True, temperature=0))
+    provider(server, extra_body={"thinking": {"type": "disabled"}}).complete(SynthesisRequest(prompt="p", json=True, temperature=0))
     first, second = (json.loads(r.content) for r in server.requests)
     assert first == {"model": "model-x", "temperature": 0.2, "max_tokens": 2000, "messages": [{"role": "user", "content": "p"}]}
     assert second["temperature"] == 0 and second["thinking"] == {"type": "disabled"} and second["response_format"] == {"type": "json_object"}
@@ -249,8 +249,8 @@ def test_a_real_provider_needs_its_base_model_and_origin(missing):
 
 
 def test_thinking_is_disabled_only_when_asked():
-    assert create_synthesis_provider(settings(synthesis_thinking=" disabled ", **REAL)).disable_thinking is True
-    assert create_synthesis_provider(settings(synthesis_thinking="enabled", **REAL)).disable_thinking is False
+    assert create_synthesis_provider(settings(synthesis_thinking=" disabled ", **REAL)).extra_body == {"thinking": {"type": "disabled"}}
+    assert create_synthesis_provider(settings(synthesis_thinking="enabled", **REAL)).extra_body == {}
 
 
 @pytest.mark.parametrize("raw,expected", [("", 4000), ("0", 4000), ("-5", 4000), ("abc", 4000), ("nan", 4000), ("inf", 4000), ("1500", 1500), (" 2500.5 ", 2500.5)])
@@ -261,3 +261,41 @@ def test_the_token_budget_falls_back_when_unset_or_unusable(raw, expected):
 @pytest.mark.parametrize("raw,expected", [("", 180_000), ("0", 180_000), ("x", 180_000), ("60000", 60_000)])
 def test_the_time_budget_falls_back_when_unset_or_unusable(raw, expected):
     assert settings(synthesis_timeout_ms=raw).synthesis_timeout_ms == expected
+
+
+# --- SYNTHESIS_EXTRA_BODY: a host's own request fields, merged into every body (PV-28, #229) ------------------------------------
+
+GEMMA = {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def test_the_extra_body_is_read_from_the_environment_as_json(monkeypatch):
+    monkeypatch.setenv("SYNTHESIS_EXTRA_BODY", json.dumps(GEMMA))
+    assert settings().synthesis_extra_body == GEMMA
+    monkeypatch.setenv("SYNTHESIS_EXTRA_BODY", "  ")
+    assert settings().synthesis_extra_body == {}
+
+
+@pytest.mark.parametrize("raw,problem", [
+    ("{not json", "must be a JSON object"), ("[1]", "must be a JSON object"), ('"text"', "must be a JSON object"), ("null", "must be a JSON object"),
+    ('{"model": "other"}', "may not set model"), ('{"max_tokens": 9000, "messages": []}', "may not set max_tokens, messages"),
+    ('{"temperature": 1}', "may not set temperature"), ('{"response_format": null}', "may not set response_format"),
+])
+def test_a_bad_extra_body_fails_startup_naming_the_setting(monkeypatch, raw, problem):
+    monkeypatch.setenv("SYNTHESIS_EXTRA_BODY", raw)
+    with pytest.raises(ValueError, match=f"SYNTHESIS_EXTRA_BODY {problem}"):
+        settings()
+
+
+def test_the_extra_body_reaches_the_posted_json(sleeps):
+    server = Server(completion())
+    create = create_synthesis_provider(settings(synthesis_extra_body=json.dumps(GEMMA), **REAL))
+    create.client = server.client
+    create.complete(SynthesisRequest(prompt="p", json=True, max_tokens=200))
+    body = json.loads(server.requests[0].content)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False} and body["max_tokens"] == 200 and "thinking" not in body
+
+
+def test_thinking_disabled_alone_still_sends_deepseeks_field_and_the_extra_body_wins_a_shared_key(sleeps):
+    assert create_synthesis_provider(settings(synthesis_thinking="disabled", **REAL)).extra_body == {"thinking": {"type": "disabled"}}
+    both = settings(synthesis_thinking="disabled", synthesis_extra_body='{"thinking": {"type": "enabled"}, "top_k": 5}', **REAL)
+    assert create_synthesis_provider(both).extra_body == {"thinking": {"type": "enabled"}, "top_k": 5}
