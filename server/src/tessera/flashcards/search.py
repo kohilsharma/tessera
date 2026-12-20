@@ -80,10 +80,11 @@ def parse_cards(raw: str, rows: list[SelectedEvidence], length: str) -> list[dic
 
 
 def generate_search_deck(
-    session: Session, provider: SynthesisProvider, owner_id: uuid.UUID, query: str, query_vector: str | None, count: int, answer_length: str
+    session: Session, provider: SynthesisProvider, owner_id: uuid.UUID, query: str, query_vector: str | None, count: int, answer_length: str,
+    max_distance: float,
 ) -> list[str]:
     """The ids of the cards made, in order. Raises EmptyDeckError when the provider answered nothing usable."""
-    hits, _ = hybrid_search_article_ids(session, query, SearchFilters(1, count, "relevance", "desc", None, None, None, None), query_vector)
+    hits, _ = hybrid_search_article_ids(session, query, SearchFilters(1, count, "relevance", "desc", None, None, None, None), query_vector, max_distance)
     rows = (
         session.execute(
             select(Article, Publisher).join(Publisher, Publisher.id == Article.publisherId).where(Article.id.in_([uuid.UUID(article_id) for article_id, _ in hits]))

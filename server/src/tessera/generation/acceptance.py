@@ -213,7 +213,8 @@ def run_command(args, settings: Settings | None = None) -> int:
                 raise Refused("the synthesis provider resolves to the Mock because no key is set; set SYNTHESIS_PROVIDER=mock to mean it")
             # As the API builds them (routes/generation.py), so a candidate is measured on the path readers use.
             deps = GenerationDeps(create_synthesis_provider(settings), identity.provider, identity.model,
-                                  settings.synthesis_max_tokens, settings.synthesis_timeout_ms)
+                                  settings.synthesis_max_tokens, settings.synthesis_timeout_ms,
+                                  settings.evidence_near_duplicate_similarity)
             cases_doc = read_cases(args.cases)
         engine = create_engine(url)
         try:

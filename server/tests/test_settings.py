@@ -48,3 +48,30 @@ def test_retention_window_refuses_values_outside_one_to_365_whole_days(monkeypat
     monkeypatch.setenv("RETENTION_WINDOW_DAYS", value)
     with pytest.raises(ValueError, match=f'RETENTION_WINDOW_DAYS must be an integer between 1 and 365, got "{value}"'):
         Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None)
+
+
+def probe_settings(**fields):
+    return Settings(database_url="postgres://x:x@localhost:1/tessera_probe", redis_url="redis://localhost:1", _env_file=None, **fields)
+
+
+def test_the_two_embedding_knobs_default_to_the_values_before_pv_23(monkeypatch):
+    monkeypatch.delenv("EVIDENCE_NEAR_DUPLICATE_SIMILARITY", raising=False)
+    monkeypatch.delenv("SEARCH_SEMANTIC_MAX_DISTANCE", raising=False)
+    settings = probe_settings()
+    assert settings.evidence_near_duplicate_similarity == 0.97
+    assert settings.search_semantic_max_distance == 0.6
+
+
+def test_the_two_embedding_knobs_are_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("EVIDENCE_NEAR_DUPLICATE_SIMILARITY", "0.95")
+    monkeypatch.setenv("SEARCH_SEMANTIC_MAX_DISTANCE", "0.4186")
+    settings = probe_settings()
+    assert (settings.evidence_near_duplicate_similarity, settings.search_semantic_max_distance) == (0.95, 0.4186)
+
+
+@pytest.mark.parametrize("field,value", [("evidence_near_duplicate_similarity", "1.5"), ("evidence_near_duplicate_similarity", "-0.1"),
+                                         ("search_semantic_max_distance", "2.5"), ("search_semantic_max_distance", "abc")])
+def test_an_embedding_knob_out_of_range_stops_startup(monkeypatch, field, value):
+    monkeypatch.setenv(field.upper(), value)
+    with pytest.raises(ValueError, match=field.upper()):
+        probe_settings()

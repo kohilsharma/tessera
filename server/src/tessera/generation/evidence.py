@@ -143,7 +143,7 @@ def ranked_candidates(session: Session, story_id: str) -> list[SelectedEvidence]
     ]
 
 
-def near_duplicate_pairs(session: Session, article_ids: list[str]) -> set[str]:
+def near_duplicate_pairs(session: Session, article_ids: list[str], similarity: float) -> set[str]:
     """ADR-0027's wire-copy collapse: the pairs above the similarity floor, in the space clustering scores in."""
     if len(article_ids) < 2:
         return set()
@@ -153,7 +153,7 @@ def near_duplicate_pairs(session: Session, article_ids: list[str]) -> set[str]:
           JOIN "articles" b ON b."id" > a."id" AND b."id" = ANY(CAST(:ids AS uuid[])) AND b."embedding" IS NOT NULL
          WHERE a."id" = ANY(CAST(:ids AS uuid[])) AND a."embedding" IS NOT NULL
            AND (a."embedding" <=> b."embedding") < :floor
-    """), {"ids": article_ids, "floor": 1 - NEAR_DUPLICATE_SIMILARITY}).all()
+    """), {"ids": article_ids, "floor": 1 - similarity}).all()
     return {_pair_key(str(left), str(right)) for left, right in rows}
 
 
@@ -191,10 +191,12 @@ def apply_bounds(ranked: list[SelectedEvidence], duplicates: set[str]) -> list[t
     return sorted(selected.values(), key=lambda pair: pair[0].source_rank)
 
 
-def select_evidence(session: Session, story_id: str) -> list[SelectedEvidence]:
-    """Rank, collapse, bound, snapshot. An empty list is a Story with nothing to analyse, which the caller refuses."""
+def select_evidence(session: Session, story_id: str, near_duplicate_similarity: float = NEAR_DUPLICATE_SIMILARITY) -> list[SelectedEvidence]:
+    """Rank, collapse, bound, snapshot. An empty list is a Story with nothing to analyse, which the caller refuses.
+
+    Every caller serving readers passes `EVIDENCE_NEAR_DUPLICATE_SIMILARITY`; the default is the reference's floor."""
     ranked = ranked_candidates(session, story_id)
-    bounded = apply_bounds(ranked, near_duplicate_pairs(session, [row.article_id for row in ranked]))
+    bounded = apply_bounds(ranked, near_duplicate_pairs(session, [row.article_id for row in ranked], near_duplicate_similarity))
     return [
         replace(
             candidate, evidence_id=f"A{index + 1}", article_content_hash=content_hash_of(candidate.analysis_text),

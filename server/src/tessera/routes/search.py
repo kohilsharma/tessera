@@ -53,7 +53,7 @@ def _matches(request: Request, session: Session, cap: int | None = None):
         filters = SearchFilters(parsed.page, parsed.page_size, parsed.sort_by, parsed.sort_dir, parsed.category, parsed.date_from, parsed.date_to, ticker)
 
     vector = embed_for_search(request.app.state, q) if q else None
-    hits, total = hybrid_search_article_ids(session, q, filters, vector)
+    hits, total = hybrid_search_article_ids(session, q, filters, vector, request.app.state.settings.search_semantic_max_distance)
     rows = (
         session.execute(
             select(Article, Publisher, Story)
