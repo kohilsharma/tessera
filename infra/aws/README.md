@@ -80,6 +80,7 @@ The `file/` suffixes become files in `/etc/tessera/`.
 /tessera/preview/app/EMBEDDING_MODEL
 /tessera/preview/app/EMBEDDING_INPUT_STYLE
 /tessera/preview/app/CLUSTERING_SIMILARITY_THRESHOLD
+/tessera/preview/app/CLUSTERING_EMBED_BATCH_SIZE
 /tessera/preview/app/EVIDENCE_NEAR_DUPLICATE_SIMILARITY
 /tessera/preview/app/SEARCH_SEMANTIC_MAX_DISTANCE
 /tessera/preview/app/SYNTHESIS_PROVIDER
