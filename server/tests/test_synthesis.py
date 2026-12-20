@@ -296,6 +296,11 @@ def test_the_extra_body_reaches_the_posted_json(sleeps):
 
 
 def test_thinking_disabled_alone_still_sends_deepseeks_field_and_the_extra_body_wins_a_shared_key(sleeps):
+    server = Server(completion())
+    deepseek = create_synthesis_provider(settings(synthesis_thinking="disabled", **REAL))
+    deepseek.client = server.client
+    deepseek.complete(SynthesisRequest(prompt="p"))
+    assert json.loads(server.requests[0].content)["thinking"] == {"type": "disabled"}
     assert create_synthesis_provider(settings(synthesis_thinking="disabled", **REAL)).extra_body == {"thinking": {"type": "disabled"}}
     both = settings(synthesis_thinking="disabled", synthesis_extra_body='{"thinking": {"type": "enabled"}, "top_k": 5}', **REAL)
     assert create_synthesis_provider(both).extra_body == {"thinking": {"type": "enabled"}, "top_k": 5}

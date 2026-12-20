@@ -10,6 +10,8 @@ from tessera.lib.openai_compatible import post_json_with_retry
 from tessera.synthesis.base import SynthesisRequest
 
 
+# The body fields each request sets; SYNTHESIS_EXTRA_BODY may not set them (Settings refuses it at startup).
+OWNED_FIELDS = frozenset({"model", "messages", "max_tokens", "temperature", "response_format"})
 _ORIGIN = re.compile(r"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://(?:[^/\\?#@]*@)?(?P<host>[^/\\?#:@\[\]%]+)(?::(?P<port>[0-9]*))?(?:[/\\?#].*)?", re.DOTALL)
 _HOST = re.compile(r"[A-Za-z0-9._-]+")
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -38,7 +40,7 @@ class OpenAICompatibleSynthesisProvider:
     def __init__(
         self, api_key: str, model: str, api_base: str, allowed_origin: str,
         # Host-specific fields merged into every body, e.g. a host's switch for reasoning, which otherwise bills its working against
-        # the completion budget and can spend it all on a short JSON prompt. Settings refuses the fields the request owns.
+        # the completion budget and can spend it all on a short JSON prompt. Settings refuses OWNED_FIELDS in it.
         extra_body: dict[str, Any] | None = None, client: httpx.Client | None = None,
     ) -> None:
         approved = url_origin(allowed_origin)

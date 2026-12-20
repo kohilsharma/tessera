@@ -22,9 +22,7 @@ from tessera.graph.config import (
     env_fraction,
     env_number,
 )
-
-
-SYNTHESIS_OWNED_FIELDS = frozenset({"model", "messages", "max_tokens", "temperature", "response_format"})
+from tessera.synthesis.openai import OWNED_FIELDS as SYNTHESIS_OWNED_FIELDS
 
 
 class Settings(BaseSettings):

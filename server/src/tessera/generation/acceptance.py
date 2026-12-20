@@ -175,7 +175,7 @@ def render_report(report: dict, title: str = "Generation acceptance") -> str:
     ]
     if "cases" not in report:
         return "\n".join(lines) + "\n"
-    lines.insert(4, f"Extra body `{json.dumps(report.get('extraBody', {}), sort_keys=True)}` merged into every request.")
+    lines.insert(4, f"Extra body `{json.dumps(report.get('extraBody', {}), sort_keys=True)}` merged into every request this run sent (a reused run keeps whatever body made it).")
     lines.insert(5, f"Provider calls: {report['providerCalls']} of a {report['maxCalls']} cap. A reused run costs no call: {report['reused']} cases reused a run, and show that run's duration.")
     if report["stopped"]:
         lines.insert(6, "**Stopped at the call cap.** A not_run case got no call and a stopped_mid_case case was cut off mid-repair; both froze evidence and wrote no run.")
