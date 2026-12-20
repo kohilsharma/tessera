@@ -2,8 +2,8 @@
 
 Date: 2026-12-10
 Status: Accepted; embedding model chosen 2026-12-18: BAAI/bge-m3 on Workers AI (PV-21, #214),
-thresholds measured on a re-embedded clone (PV-22, #215; two values await the founder), development not
-yet re-embedded (PV-23); the generation acceptance test is not yet run
+thresholds measured on a re-embedded clone (PV-22, #215), development re-embedded and switched on
+2026-12-20 after the shadow gate (PV-23, #216); the generation acceptance test is not yet run
 Extends: ADR-0040 (cost-first providers; a changed embedding model needs a versioned
 re-embedding), ADR-0025 (OpenAI-compatible hosts), ADR-0033 (access and cost; the Mock is never a
 silent fallback). Supersedes, for now, ADR-0041's "OpenRouter for consolidated application AI
