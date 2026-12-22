@@ -19,7 +19,6 @@ That is the whole idea. You should be able to check the analysis rather than tru
 | What it does | Collects news from several sources, groups it into Stories, and writes analysis with a citation on every claim |
 | How citations are checked | In backend code, after the model answers. A claim that cites anything outside the frozen EvidenceSet is dropped |
 | Search | Postgres full-text and pgvector similarity, combined with reciprocal rank fusion |
-| Retrieval benchmark | recall@5 of 0.93 and MRR@10 of 0.95 with bge-m3, on 257 cases over 2,495 articles ([#214](https://github.com/kohilsharma/tessera/issues/214) has the method and its limits) |
 | Background work | Celery, with separate queues for ingestion, clustering and the knowledge graph |
 | Stack | Python, FastAPI, SQLAlchemy, PostgreSQL/pgvector, Redis, Next.js |
 | Status | Runs locally and is still in development |
