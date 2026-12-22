@@ -12,6 +12,17 @@ it.
 
 That is the whole idea. You should be able to check the analysis rather than trust it.
 
+## At a glance
+
+| | |
+|---|---|
+| What it does | Collects news from several sources, groups it into Stories, and writes analysis with a citation on every claim |
+| How citations are checked | In backend code, after the model answers. A claim that cites anything outside the frozen EvidenceSet is dropped |
+| Search | Postgres full-text and pgvector similarity, combined with reciprocal rank fusion |
+| Background work | Celery, with separate queues for ingestion, clustering and the knowledge graph |
+| Stack | Python, FastAPI, SQLAlchemy, PostgreSQL/pgvector, Redis, Next.js |
+| Status | Runs locally and is still in development |
+
 Built as a course capstone on Node/Express/TypeORM/React, then moved (stage 01) to FastAPI,
 SQLAlchemy, Alembic, Celery, Next.js and Clerk, with PostgreSQL/pgvector and Redis unchanged. It runs
 locally. Nothing is deployed.
