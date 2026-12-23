@@ -10,7 +10,7 @@ mkdir -p "$FIX"
 cp -a "$REPO/scripts" "$FIX/scripts"
 git -C "$FIX" init -q && git -C "$FIX" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m fixture
 # backend/.env is left absent so the optional-env branch runs; frontend/.env covers the present branch.
-RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local frontend/.env infra/aws/terraform.tfstate)
+RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local frontend/.env infra/aws/terraform.tfstate infra/aws/terraform.tfstate.backup infra/aws/terraform.tfvars)
 for record in "${RECORDS[@]}"; do
   case "$record" in
     docs/agents|docs/repo-state|docs/verification|project-docs|.scratch) mkdir -p "$FIX/$record"; printf 'fixture %s\n' "$record" > "$FIX/$record/note" ;;
