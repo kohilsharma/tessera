@@ -182,6 +182,8 @@ resource "aws_instance" "preview" {
   depends_on = [aws_iam_role_policy.preview, aws_iam_role_policy_attachment.ssm]
 
   lifecycle {
+    # A stopped instance has no public IP; the provider reads that as false and would replace it, disk included.
+    ignore_changes = [associate_public_ip_address]
     precondition {
       condition     = local.user_data_bytes <= local.user_data_limit
       error_message = "Rendered EC2 user data exceeds ${local.user_data_limit} bytes. Reduce the embedded scripts before applying."

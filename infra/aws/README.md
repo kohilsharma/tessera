@@ -11,6 +11,9 @@ Shell access uses SSM Session Manager. The Preview tunnel connects outbound.
   6.x release checked for this change.
 - For the founder's AWS apply in #211: authenticated AWS credentials with permission
   to manage these resources, a default VPC and subnet, and access to the approved AMI.
+  Use `aws login` (AWS CLI 2.32 or newer) for short-lived credentials. Do not enable IAM
+  Identity Center for this: account access through it needs an AWS Organization, and
+  joining one moves a free-plan account to the paid plan permanently.
 - The founder creates the encrypted SSM parameters below. The first boot needs all
   settings required by the portable bootstrap, registry pull and backup scripts.
   Parameters remain outside OpenTofu; no secret values enter its state.
@@ -18,8 +21,8 @@ Shell access uses SSM Session Manager. The Preview tunnel connects outbound.
   files must exist before the instance's first pull can succeed.
 
 Keep `terraform.tfstate`, its backups and the populated `terraform.tfvars` local and
-in the founder's encrypted backup. State includes AWS identifiers, the budget and
-alert recipient. Never commit them. Commit `.terraform.lock.hcl` when providers change.
+in the founder's encrypted backup (`scripts/recovery.sh backup` includes both). State
+includes AWS identifiers, the budget and alert recipient. Never commit them. Commit `.terraform.lock.hcl` when providers change.
 
 ## Private settings and apply
 
@@ -86,6 +89,7 @@ The `file/` suffixes become files in `/etc/tessera/`.
 /tessera/preview/app/SYNTHESIS_PROVIDER
 /tessera/preview/app/SYNTHESIS_API_KEY
 /tessera/preview/app/SYNTHESIS_API_BASE
+/tessera/preview/app/SYNTHESIS_ALLOWED_ORIGIN
 /tessera/preview/app/SYNTHESIS_MODEL
 /tessera/preview/app/SYNTHESIS_THINKING
 /tessera/preview/app/SYNTHESIS_EXTRA_BODY
@@ -118,6 +122,9 @@ The `file/` suffixes become files in `/etc/tessera/`.
 Set `host/RESTIC_PASSWORD_FILE` to `/etc/tessera/restic-password` and
 `host/RCLONE_CONFIG` to `/etc/tessera/rclone.conf`, so backup commands read the
 files rendered here. Use a separate off-provider repository for the Preview.
+
+The first boot stops unless all three `file/` parameters exist. Before the tunnel is
+created, store `{}` as `file/tunnel-credentials.json` and overwrite it later.
 
 The role can read only this parameter subtree. Its explicit deny prevents
 `AmazonSSMManagedInstanceCore` from granting reads elsewhere. KMS decryption is
