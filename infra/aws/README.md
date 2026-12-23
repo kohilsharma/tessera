@@ -56,7 +56,9 @@ Cloud-init installs the AWS CLI (the `aws-cli` snap; Ubuntu 24.04 has no `awscli
 embeds `render-env.sh`, `../preview/host/bootstrap.sh` and `../preview/host/pull.sh`
 with `file()` at plan time. A precondition rejects raw user data above 16,384 bytes.
 On first boot, user data retries the parameter render for at least five minutes, because a new
-role can take minutes to work, then restarts the SSM agent.
+role can take minutes to work, then restarts the SSM agent. User data runs once: if the render
+still fails, open a session, fix the cause, and finish the setup with
+`sudo systemctl restart tessera-env && sudo /opt/tessera/bin/bootstrap.sh`.
 The enabled `tessera-env.service` renders parameters before the initial bootstrap
 and before pull or backup services on later boots. A failed render blocks those
 services. The renderer writes root-only files through temporary files. It refuses
@@ -154,7 +156,7 @@ tofu init -backend=false
 tofu validate
 ```
 
-The renderer self-check needs Docker Compose and `alpine:3`. It stubs AWS and uses
+The self-check also covers the first-boot retry. It needs Docker Compose and `alpine:3`. It stubs AWS and uses
 temporary paths, then checks values through Compose, a container and Bash. ShellCheck
 can also run with the `koalaman/shellcheck:stable` image if it is not installed locally.
 
