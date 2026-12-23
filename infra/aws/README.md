@@ -21,8 +21,11 @@ Shell access uses SSM Session Manager. The Preview tunnel connects outbound.
   files must exist before the instance's first pull can succeed.
 
 Keep `terraform.tfstate`, its backups and the populated `terraform.tfvars` local and
-in the founder's encrypted backup (`scripts/recovery.sh backup` includes them). State
-includes AWS identifiers, the budget and alert recipient. Never commit them. Commit `.terraform.lock.hcl` when providers change.
+in the founder's encrypted backup. `scripts/recovery.sh backup` includes
+`terraform.tfstate`, `terraform.tfstate.backup` and `terraform.tfvars`, but not the
+timestamped backups that commands such as `tofu state rm` write. State includes AWS
+identifiers, the budget and alert recipient. Never commit them. Commit
+`.terraform.lock.hcl` when providers change.
 
 ## Private settings and apply
 
@@ -125,7 +128,10 @@ Set `host/RESTIC_PASSWORD_FILE` to `/etc/tessera/restic-password` and
 files rendered here. Use a separate off-provider repository for the Preview.
 
 The first boot stops unless all three `file/` parameters exist. Before the tunnel is
-created, store `{}` as `file/tunnel-credentials.json` and overwrite it later.
+created, store `{}` as `file/tunnel-credentials.json`. After overwriting it, run
+`sudo /opt/tessera/bin/render-env.sh` on the instance. If the stack already runs, also run
+`sudo /opt/tessera/bin/tc up -d --no-deps --force-recreate cloudflared`, because a running
+tunnel keeps the old file and `TUNNEL_ID`.
 
 The role can read only this parameter subtree. Its explicit deny prevents
 `AmazonSSMManagedInstanceCore` from granting reads elsewhere. KMS decryption is
