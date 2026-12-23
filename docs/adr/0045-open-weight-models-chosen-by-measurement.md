@@ -3,7 +3,9 @@
 Date: 2026-12-10
 Status: Accepted; embedding model chosen 2026-12-18: BAAI/bge-m3 on Workers AI (PV-21, #214),
 thresholds measured on a re-embedded clone (PV-22, #215), development re-embedded and switched on
-2026-12-20 after the shadow gate (PV-23, #216); the generation acceptance test is not yet run
+2026-12-20 after the shadow gate (PV-23, #216); generation acceptance test run 2026-12-23 (PV-24,
+#217): the Preview keeps the current provider, `deepseek-v4-flash` on DeepSeek's API, as a founder-approved
+exception to free hosts first. Gemma 4 26B on Workers AI passed the test and is the free alternative
 Extends: ADR-0040 (cost-first providers; a changed embedding model needs a versioned
 re-embedding), ADR-0025 (OpenAI-compatible hosts), ADR-0033 (access and cost; the Mock is never a
 silent fallback). Supersedes, for now, ADR-0041's "OpenRouter for consolidated application AI
