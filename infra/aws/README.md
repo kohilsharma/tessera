@@ -21,7 +21,7 @@ Shell access uses SSM Session Manager. The Preview tunnel connects outbound.
   files must exist before the instance's first pull can succeed.
 
 Keep `terraform.tfstate`, its backups and the populated `terraform.tfvars` local and
-in the founder's encrypted backup (`scripts/recovery.sh backup` includes both). State
+in the founder's encrypted backup (`scripts/recovery.sh backup` includes them). State
 includes AWS identifiers, the budget and alert recipient. Never commit them. Commit `.terraform.lock.hcl` when providers change.
 
 ## Private settings and apply
@@ -31,7 +31,7 @@ approved positive monthly cost limit and `alert_email` to the recipient. These f
 have no tracked example values. Optional `root_volume_gb` defaults to 30 GiB for the
 full-corpus restore, its dump and restic cache. `enable_budget` defaults to true; set
 it false only in the local emulator. The alert covers account-wide actual monthly
-cost at 100 percent of the limit. It does not stop resources or cap spending.
+cost at 100 percent of the limit, before credits. It does not stop resources or cap spending.
 
 From this directory, the founder runs these commands in #211:
 
@@ -60,7 +60,8 @@ because those values cannot be shared safely by bash and Compose in this format.
 Errors name the parameter without its value.
 
 An instance replacement destroys its root volume and local data. Changes to embedded
-scripts replace the instance, and selecting a newer Ubuntu AMI can also replace it.
+scripts replace the instance. A stopped instance or a newer Ubuntu AMI does not; to rebuild
+on the newest AMI, run `tofu apply -replace=aws_instance.preview`.
 Take and verify backups before applying a replacement, then restore the Preview clone.
 The backup bucket has no versioning resource, so it stays unversioned, and is not force-deleted.
 
