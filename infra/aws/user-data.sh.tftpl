@@ -47,5 +47,12 @@ TESSERA_ENV_ORDER
 done
 systemctl daemon-reload
 systemctl enable tessera-env.service
-systemctl start tessera-env.service
+# A role created with the instance can take minutes to work.
+for _ in {1..30}; do
+  systemctl start tessera-env.service && break
+  sleep 10
+done
+# The SSM agent also gave up on the role at boot; restart it even after a failure, so a shell can open.
+snap restart amazon-ssm-agent || true
+systemctl start tessera-env.service  # No-op once rendered; otherwise stops the boot here.
 /opt/tessera/bin/bootstrap.sh
