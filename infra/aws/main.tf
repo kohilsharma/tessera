@@ -182,6 +182,9 @@ resource "aws_instance" "preview" {
   depends_on = [aws_iam_role_policy.preview, aws_iam_role_policy_attachment.ssm]
 
   lifecycle {
+    # A stopped instance has no public IP; the provider reads that as false and would replace it, disk included.
+    # A newer Ubuntu image must not replace it either; rebuild deliberately with -replace.
+    ignore_changes = [associate_public_ip_address, ami]
     precondition {
       condition     = local.user_data_bytes <= local.user_data_limit
       error_message = "Rendered EC2 user data exceeds ${local.user_data_limit} bytes. Reduce the embedded scripts before applying."
@@ -196,6 +199,11 @@ resource "aws_budgets_budget" "preview" {
   limit_amount = var.monthly_budget_usd
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  # Credits count as negative cost by default, which would keep a credit-funded account's alert silent.
+  cost_types {
+    include_credit = false
+  }
 
   notification {
     comparison_operator        = "GREATER_THAN"
