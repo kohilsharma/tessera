@@ -10,7 +10,7 @@ mkdir -p "$FIX"
 cp -a "$REPO/scripts" "$FIX/scripts"
 git -C "$FIX" init -q && git -C "$FIX" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m fixture
 # backend/.env is left absent so the optional-env branch runs; frontend/.env covers the present branch.
-RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local frontend/.env)
+RECORDS=(AGENTS.md CLAUDE.md PRODUCT.md docs/agents docs/repo-state.md docs/repo-state docs/verification project-docs .scratch server/.env web/.env.local frontend/.env infra/aws/terraform.tfstate)
 for record in "${RECORDS[@]}"; do
   case "$record" in
     docs/agents|docs/repo-state|docs/verification|project-docs|.scratch) mkdir -p "$FIX/$record"; printf 'fixture %s\n' "$record" > "$FIX/$record/note" ;;
@@ -106,7 +106,7 @@ INSERT INTO publishers VALUES ('00000000-0000-0000-0000-000000000001', 'original
 "$SCRIPT" check remote > "$scratch/check-remote.log" 2>&1
 "$SCRIPT" restore remote latest "$scratch/drill" "$restored" > "$scratch/restore.log" 2>&1
 grep -q 'RESULT: fingerprints are equal' "$scratch/restore.log"
-grep -q 'Absent optional env file: backend/.env' "$scratch/backup.log"
+grep -q 'Absent optional file: backend/.env' "$scratch/backup.log"
 cmp "$STACK_ENV" "$scratch/drill/files/access/stack.env"
 cmp "$scratch/uploads/cover.txt" "$scratch/drill/files/snapshot/uploads/cover.txt"
 for record in "${RECORDS[@]}"; do
