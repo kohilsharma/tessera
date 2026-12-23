@@ -55,6 +55,8 @@ encrypts new uploads by default, and no object is uploaded by this configuration
 Cloud-init installs the AWS CLI (the `aws-cli` snap; Ubuntu 24.04 has no `awscli` package), Python and portable bootstrap dependencies. User data
 embeds `render-env.sh`, `../preview/host/bootstrap.sh` and `../preview/host/pull.sh`
 with `file()` at plan time. A precondition rejects raw user data above 16,384 bytes.
+On first boot, user data retries the parameter render for at least five minutes, because a new
+role can take minutes to work, then restarts the SSM agent.
 The enabled `tessera-env.service` renders parameters before the initial bootstrap
 and before pull or backup services on later boots. A failed render blocks those
 services. The renderer writes root-only files through temporary files. It refuses

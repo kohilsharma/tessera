@@ -74,3 +74,17 @@ with tempfile.TemporaryDirectory() as directory:
         assert bad_value not in result.stdout + result.stderr
         assert before == {path.name: path.read_bytes() for path in etc.iterdir()}
     print("PASS: unsafe quotes, backslashes and paths fail without values or partial replacement")
+
+# Run the first-boot tail of the user data with stand-ins for the host commands.
+template = Path(__file__).with_name("user-data.sh.tftpl").read_text()
+tail = template[template.index("for _ in {1..30}"):].replace("/opt/tessera/bin/bootstrap.sh", "echo bootstrap")
+for failures, expected in ((3, ["restart amazon-ssm-agent", "bootstrap"]), (99, ["restart amazon-ssm-agent"])):
+    boot = f"""set -euo pipefail
+tries=0
+systemctl() {{ (( ++tries > {failures} )); }}
+sleep() {{ :; }}
+snap() {{ echo "$@"; }}
+{tail}"""
+    result = subprocess.run(["bash", "-c", boot], capture_output=True, text=True)
+    assert (result.stdout.splitlines(), result.returncode == 0) == (expected, failures == 3), result
+print("PASS: first boot waits for a new role, and a lasting failure still restarts the SSM agent")
