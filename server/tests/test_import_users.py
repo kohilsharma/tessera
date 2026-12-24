@@ -82,14 +82,15 @@ def test_fixture_accounts_are_skipped_unless_asked_for(engine):
     assert actions(run(engine, clerk, include_fixtures=True)) == {"student@tessera.local": "imported"}
 
 
-def test_python_demo_accounts_are_also_skipped_without_development_fixture_opt_in(engine):
-    add_user(engine, "student+clerk_test@example.com")
+@pytest.mark.parametrize("email", ["student+clerk_test@example.com", "admin-s0107+clerk_test@example.com"])
+def test_python_demo_accounts_are_also_skipped_without_development_fixture_opt_in(engine, email):
+    add_user(engine, email)
     clerk = InMemoryClerk()
-    assert actions(run(engine, clerk)) == {"student+clerk_test@example.com": "skipped-fixture"}
+    assert actions(run(engine, clerk)) == {email: "skipped-fixture"}
     assert clerk.accounts == {}
     with pytest.raises(Refused, match="development"):
         run(engine, clerk, include_fixtures=True, secret_key="sk_live_x", allow_live_keys=True)
-    assert actions(run(engine, clerk, include_fixtures=True)) == {"student+clerk_test@example.com": "imported"}
+    assert actions(run(engine, clerk, include_fixtures=True)) == {email: "imported"}
 
 
 def test_fixtures_never_go_into_a_production_instance(engine):

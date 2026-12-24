@@ -17,9 +17,10 @@ from tessera.db.guards import Refused
 from tessera.db.models import ClerkPendingDeletion, User
 from tessera.routes.auth import normalize_email
 
-# The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`).
-FIXTURE_DOMAIN = "@tessera.local"
-# #143's Clerk-compatible demo accounts, still closed to production import.
+# The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`) and any Clerk test address, however the role is
+# spelled: development holds `<role>-s0107+clerk_test@example.com`, and the seed password is published.
+FIXTURE_SUFFIXES = ("@tessera.local", "+clerk_test@example.com")
+# #143's Clerk-compatible demo accounts, the ones `tessera seed` converges.
 FIXTURE_EMAILS = {f"{role}+clerk_test@example.com": role for role in ("student", "investor", "admin")}
 BCRYPT = re.compile(r"^\$2[abxy]\$\d{2}\$.{53}$")
 
@@ -80,7 +81,7 @@ def import_users(
             email = user.email.strip()
             if spellings[normalize_email(email)] > 1:
                 record(user, "duplicate-case", "another local user has this email in a different case; resolve by hand")
-            elif (normalize_email(email).endswith(FIXTURE_DOMAIN) or normalize_email(email) in FIXTURE_EMAILS) and not include_fixtures:
+            elif normalize_email(email).endswith(FIXTURE_SUFFIXES) and not include_fixtures:
                 record(user, "skipped-fixture", "course fixture account; pass --include-fixtures on a dev instance")
             elif not user.active and not include_inactive:
                 record(user, "skipped-inactive", "inactive; pass --include-inactive (it stays refused locally)")
