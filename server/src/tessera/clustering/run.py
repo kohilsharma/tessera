@@ -15,6 +15,7 @@ import json
 import logging
 import math
 import uuid
+from array import array
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -58,7 +59,7 @@ class Candidate:
     title: str
     publisherId: uuid.UUID
     publishedAt: datetime
-    vector: list[float]
+    vector: array[float]
     norm: float  # sum of squares, accumulated left to right: the same number `cosineSimilarity` recomputes on every call
 
 
@@ -66,10 +67,10 @@ class Candidate:
 class NearestStory:
     id: uuid.UUID
     similarity: float
-    vector: list[float]
+    vector: array[float]
 
 
-def sum_of_squares(vector: list[float]) -> float:
+def sum_of_squares(vector: array[float]) -> float:
     total = 0.0
     for x in vector:
         total += x * x
@@ -85,12 +86,13 @@ def cosine_similarity(a: Candidate, b: Candidate) -> float:
     return dot / math.sqrt(a.norm * b.norm)
 
 
-def make_candidate(row_id: uuid.UUID, title: str, publisher_id: uuid.UUID, published_at: datetime, vector: list[float]) -> Candidate:
+def make_candidate(row_id: uuid.UUID, title: str, publisher_id: uuid.UUID, published_at: datetime, vector: array[float]) -> Candidate:
     return Candidate(row_id, title, publisher_id, truncate_ms(published_at), vector, sum_of_squares(vector))
 
 
-def parse_vector(literal: str) -> list[float]:
-    return json.loads(literal)
+def parse_vector(literal: str) -> array[float]:
+    """Doubles in one block, a quarter of the memory of a list of Python floats and the same numbers when read back."""
+    return array("d", json.loads(literal))
 
 
 def _ms(moment: datetime) -> int:
@@ -161,13 +163,13 @@ def recompute_story_centroids(engine: Engine) -> None:
 
 def load_candidates(engine: Engine) -> list[Candidate]:
     with engine.connect() as conn:
-        rows = conn.execute(
+        rows = conn.execution_options(yield_per=500).execute(  # in batches: a vector's text is larger than its doubles
             text('SELECT "id", "title", "publisherId", "publishedAt", "embedding"::text AS vector FROM "articles" '
                  'WHERE "storyId" IS NULL AND "embedding" IS NOT NULL AND "analysisTextMode" = ANY(CAST(:modes AS varchar[])) '
                  'ORDER BY "publishedAt" DESC, "id" ASC'),
             {"modes": CLUSTERABLE_TEXT_MODES},
-        ).all()
-    return [make_candidate(r.id, r.title, r.publisherId, r.publishedAt, parse_vector(r.vector)) for r in rows]
+        )
+        return [make_candidate(r.id, r.title, r.publisherId, r.publishedAt, parse_vector(r.vector)) for r in rows]
 
 
 def curated_story_ids(engine: Engine) -> list[uuid.UUID]:
@@ -187,7 +189,7 @@ def rejected_stories_by_article(engine: Engine) -> dict[uuid.UUID, list[uuid.UUI
     return by_article
 
 
-def nearest_story(engine: Engine, vector: list[float], seen_since: datetime, excluded: list[uuid.UUID]) -> NearestStory | None:
+def nearest_story(engine: Engine, vector: array[float], seen_since: datetime, excluded: list[uuid.UUID]) -> NearestStory | None:
     with engine.connect() as conn:
         row = conn.execute(
             text('SELECT "id", 1 - ("embedding" <=> CAST(:vector AS vector)) AS similarity, "embedding"::text AS vector FROM "stories" '
@@ -344,8 +346,8 @@ def likely_matches(candidates: list[Candidate], threshold: float) -> Iterator[tu
 
 def seed_stories(engine: Engine, candidates: list[Candidate], deps: ClusteringDeps, tally: dict[str, int], clustering_run_id: uuid.UUID) -> None:
     placed: set[uuid.UUID] = set()
-    # shortcut: a pass holds every candidate's vector in memory, about 65 KB each (0.5 GB at 6,600). Hold them more compactly
-    # before the backlog passes about 14,000 on a 2 GiB host.
+    # shortcut: a pass holds every candidate's vector twice, here and in `likely_matches`, about 20 KB each (134 MB at 6,600).
+    # Match in slices or in SQL before the backlog passes about 25,000 on a 2 GiB host.
     for seed, others in likely_matches(candidates, deps.similarity_threshold):
         if seed.id in placed:
             continue

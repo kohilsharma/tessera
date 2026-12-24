@@ -6,6 +6,7 @@ so a Mock-embedded clone answers the same on both stacks.
 
 import logging
 import math
+from collections.abc import Iterable
 from typing import Literal, Protocol
 
 import httpx
@@ -48,7 +49,7 @@ def embedding_text(title: str, analysis_text: str | None) -> str:
     return f"{title}\n{analysis_text or ''}"[:EMBEDDING_MAX_CHARS]
 
 
-def to_vector_literal(vector: list[float]) -> str:
+def to_vector_literal(vector: Iterable[float]) -> str:
     """pgvector's text input. Python's float repr differs from JavaScript's (`1.0`, `1e-07`); pgvector reads both the same."""
     return "[" + ",".join(repr(x) for x in vector) + "]"
 
