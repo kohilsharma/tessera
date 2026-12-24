@@ -97,7 +97,8 @@ The canonical words for code, docs and conversation. Definitions describe the cu
   Articles, not Publishers.
 - **Blindspot**: a Coverage Spectrum with effectively nothing from one side, named on screen.
 - **Ticker**: the market symbol an organization Entity resolves to, from a small curated list keyed
-  on the names the firehose emits ("Google", not "Alphabet Inc").
+  on the names the firehose emits ("Google", not "Alphabet Inc"). A Story resolves to one when an
+  accepted Article's GKG annotation or own headline names the organization. (ADR-0036)
 - **Quote**: one Ticker's price and day move, always naming its provider so a Mock price never
   passes as real. Fetched and cached. **Indicator**: arithmetic Tessera computes over a price
   series. (ADR-0036)
