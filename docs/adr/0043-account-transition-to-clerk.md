@@ -2,6 +2,8 @@
 
 Date: 2026-11-09
 Status: Accepted
+Amended 2026-12-24 (PV-25, #218, PR #261): Selection also skips `+clerk_test@example.com` accounts. The live demo accounts are
+spelled `<role>-s0107+clerk_test@example.com`, and a dry run against the production instance offered to import them.
 Depends on: ADR-0013 (JWT and RBAC; the reference keeps it, the target uses Clerk sessions), ADR-0004 (role isolation),
 ADR-0041 (product targets), spec 01 "Identity"
 
@@ -35,7 +37,7 @@ empty) and a token claim never grants one. A local `active = false` stays refuse
 the user has a Clerk account. Neither command ever changes a role, reactivates a user or points a mapping
 at a different local UUID.
 
-**Selection.** Course fixture accounts (`*@tessera.local`) are skipped unless `--include-fixtures`, and that
+**Selection.** Course fixture accounts (`*@tessera.local` and `*+clerk_test@example.com`) are skipped unless `--include-fixtures`, and that
 flag is refused on an `sk_live_` key. Inactive users are skipped unless `--include-inactive`. A key starting
 `sk_live_` is refused unless `--allow-live-keys`. A row without a bcrypt digest (a user who registered
 through Clerk, holding the `!clerk` sentinel) is skipped: Clerk already owns that credential. The command
@@ -58,7 +60,7 @@ Exit status is 1 while drift remains.
 ## Consequences
 
 - A restored older snapshot has no mappings for users imported later: reconciliation reports them as
-  mismatches and `import-users` re-attaches them by `external_id`. Disabled users stay disabled; only
+  mismatches and `import-users` re-attaches them by `external_id` (fixtures need `--include-fixtures`). Disabled users stay disabled; only
   `users."clerkUserId"` changes (rehearsal: `docs/verification/stage-01/identity.md`).
 - Clerk refuses `.local` addresses, so the course fixture accounts cannot be imported as they are
   (`@tessera.local`). The default exclusion is therefore the normal case.

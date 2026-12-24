@@ -148,7 +148,7 @@ export DATABASE_URL=postgres://tessera:tessera@localhost:5433/tessera_clone
 export REDIS_URL=redis://localhost:6380/2
 uv run tessera-db adopt                    # checks the schema, stamps Alembic 0001, changes no table
 uv run alembic upgrade head                # identity, delivery receipts, the shipped PromptTemplate
-uv run tessera import-users --dry-run      # then without --dry-run; maps accounts to Clerk
+uv run tessera import-users --dry-run      # then without --dry-run; the demo accounts need --include-fixtures
 (cd extract && npm ci)
 ```
 
