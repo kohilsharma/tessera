@@ -60,7 +60,7 @@ python3 infra/preview/test_smoke.py
 
 Use the Alembic-stamped snapshot from the approved snapshot ticket, including its
 fingerprint sidecar. Older snapshots cannot be upgraded without adoption. This
-sequence replaces only the disposable Preview database; stop its consumers first.
+sequence replaces only the local rehearsal database; stop its consumers first.
 
 ```bash
 preview stop
@@ -150,7 +150,8 @@ as root with mode 0700 and privately write these root-owned files, each mode 060
 
 - `compose.env`, based on `compose.env.example`: set `COMPOSE_PROFILES=tunnel`,
   `POSTGRES_PASSWORD`, `PREVIEW_DATABASE`, `TUNNEL_ID`, `SERVER_IMAGE` and `WEB_IMAGE`.
-  Leave Beat off until the latest Preview backup is restored, then set `tunnel,beat`.
+  Leave Beat off until the latest Preview backup is restored and the old host's Beat is
+  stopped. Then set `tunnel,beat` and run `tc up -d`.
 - `app.env`, based on `app.env.example`: application and provider settings.
 - `host.env`, based on `host/host.env.example`: `GHCR_USER`, a classic `GHCR_TOKEN`
   with only `read:packages`, and `PREVIEW_URL` (the Preview host's HTTPS URL).
@@ -225,9 +226,9 @@ shellcheck infra/preview/host/*.sh
 ## Scheduler and stopping
 
 The Preview is always on and runs the only Beat (since 2026-12-24, #220): its
-`compose.env` has `COMPOSE_PROFILES=tunnel,beat`. Never start another Beat on a copy of
-its data. Beat is absent by default everywhere else. Enable it locally only
-briefly, against an empty rehearsal database, to test the lease:
+`compose.env` has `COMPOSE_PROFILES=tunnel,beat`. A copy of its
+data never gets a Beat while this one runs. Beat is absent by default everywhere
+else. Enable it locally only briefly, against an empty rehearsal database, to test the lease:
 
 ```bash
 preview --profile beat up -d beat

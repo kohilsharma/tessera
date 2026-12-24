@@ -46,7 +46,7 @@ previous tag, so Alembic migrations stay backward compatible for one release. Op
 the repo and names no hostname: paths matching `^/api/v1/` go to the API, everything else to the
 web container. The tunnel credential is a secret on the instance, and the DNS record points at the
 tunnel. The API trusts forwarding headers only from the tunnel container's fixed address, so the
-rate limiter keeps one bucket per reader. Why: the instance runs only while the founder works, and
+rate limiter keeps one bucket per reader. Why: the instance then ran only while the founder worked, and
 a stopped and started instance gets a new public IPv4; a tunnel needs no Elastic IP, no
 DNS-editing token on the instance, no origin certificate, no Cloudflare address list in the
 security group and no Caddy. Leaving Cloudflare means adding a reverse proxy back.
