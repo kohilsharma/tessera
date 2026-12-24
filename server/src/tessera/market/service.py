@@ -2,7 +2,8 @@
 
 Cached against the Redis seam, which fails open: with Redis down every call goes to the provider and the feature still
 works. The TTL keeps a Story panel inside a free tier (one Ticker on one busy page is one call per TTL however many readers
-open it). A key names its provider, so changing MARKET_PROVIDER never serves the last one's prices as the new one's. A cached value wraps the Quote so a stored "nothing trades under that Ticker" is told from a miss.
+open it). A key names its provider, so changing MARKET_PROVIDER never serves the last one's prices as the new one's. A
+cached value wraps the Quote so a stored "nothing trades under that Ticker" is told from a miss.
 An outage is not an answer and is never stored.
 """
 

@@ -1,6 +1,6 @@
 "use client";
 
-// Ported unchanged from frontend/src/components/marketPanel.tsx (S01-16); `citationLabel` is the one in CitationChip.
+// Ported from frontend/src/components/marketPanel.tsx (S01-16), plus the simulated-price label (PV-26); `citationLabel` is the one in CitationChip.
 import { ChartLineUp, Eye, Sparkle, TrendDown, TrendUp } from "@phosphor-icons/react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MarketPanel as MarketPanelData, MarketRead } from "@/api/client";

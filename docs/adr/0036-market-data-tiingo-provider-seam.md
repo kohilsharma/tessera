@@ -6,7 +6,7 @@ Rewritten: 2026-09-08, by chapter 06 of `docs/archive/course/plans/`. Decision i
 Story's panel attributes itself to is an *ordering* question — title match above mentions, one
 join shared by every surface that asks it. Items 1–7 are unchanged.
 Amended: 2026-12-24, by PV-26 (#219), before the first invitations to the Preview. Items 9 and 10 were
-added, and item 10 ends "the only one" in item 1.
+added. Item 10 ends "the only one" in item 1 and adds `"equibles"` to the sources in item 3.
 Depends on: ADR-0003 (provider-agnostic interfaces, env-configured providers, a Mock beside them),
 ADR-0033 (a provider is chosen on access and cost), ADR-0001 (course-first scope), the Phase 3.6
 spec §4
@@ -66,7 +66,7 @@ and became "is there any reason to keep two vendors". There is not.
 
 ## Decision
 
-**Market data reaches Tessera through `createMarketProvider()`, resolving Tiingo or
+**Market data reaches Tessera through `createMarketProvider()`, resolving Tiingo, Equibles or
 `MockMarketProvider` from env. Quotes are served from Redis, and no render calls a provider.**
 
 1. **Tiingo is the real provider, and the only one.** It serves both jobs §4 needs — real-time quotes
@@ -86,7 +86,7 @@ and became "is there any reason to keep two vendors". There is not.
    a plausible-looking number, which is precisely the kind that must never be displayed as though a
    market produced it.
 4. **The cache is the rate control, not just a freshness bound.** `quote()` reads and writes #81's
-   Redis seam at `tessera:quote:v1:<provider>:<TICKER>` with a 60-second TTL
+   Redis seam at `tessera-server:quote:v1:<provider>:<TICKER>` with a 60-second TTL
    (`MARKET_QUOTE_CACHE_TTL_SECONDS`). One Ticker on one busy Story costs one call a minute however
    many readers open it. The seam fails open, so with Redis down every call reaches the provider and
    the feature still works — slower and closer to the limit, never broken. "50/hour is safe" is a
@@ -121,15 +121,17 @@ and became "is there any reason to keep two vendors". There is not.
    by it, and the watchlist counts through it — because a second copy of that join is how "a Story
    resolves to a Ticker" starts meaning different things on different pages.
 9. **No Market Read is written over Mock prices (added 2026-12-24).** The paragraph would state invented
-   figures as a market's, and unlike a Quote it carries no `source` of its own. The API refuses it
-   before any EvidenceSet is frozen or model asked, and the panel withholds the button. On screen a
-   Mock price's source reads "Simulated, not a market price", because "mock" is our word and not a
-   reader's.
+   figures as a market's, and unlike a Quote it carries no `source` of its own. The API answers that
+   Reads are off before any EvidenceSet is frozen or model asked, and the panel withholds the button.
+   On screen a Mock price's source reads "Simulated, not a market price", because "mock" is our word
+   and not a reader's.
 10. **Equibles is a second real provider, chosen by `MARKET_PROVIDER=equibles` (added 2026-12-24).**
    Tiingo stays the default whenever a key is set. Equibles is here because its terms offer a way to show
    prices to other people, which Tiingo's free tier does not: written consent or a paid plan, with a
    visible, followable credit beside the prices, which `QuoteSource` draws. On its Free plan:
-   - A Quote is the latest **close** and that day's move, not a live price. `asOf` says which day.
+   - A Quote is the latest **close** and that day's move, not a live price. `asOf` is 21:00
+     UTC on that day, by when New York has closed in summer and in winter. On the day of a split it
+     reports no move, so that Ticker has no Quote until the next close.
    - One close a day and 100 requests a day mean the quote and series TTLs belong at 12 hours, not at
      their defaults.
    - Its `adjustedClose` accounts for splits and dividends, so the indicators read it as they read
@@ -146,8 +148,10 @@ and became "is there any reason to keep two vendors". There is not.
   that is how market data licensing works, and Twelve Data simply puts a $29/mo price on the same
   clause. What makes it acceptable here is exactly what ADR-0033 said about free-tier LLM providers:
   public data, no user PII, one demo machine, a course project with no commercial exposure
-  (ADR-0001). Not a licence. If this were ever to become a product, market data is the line item that
-  has to be bought first, and that is a fact about the domain rather than a defect in the build.
+  (ADR-0001). Not a licence. That reasoning covers one demo machine and not a deployment with
+  invited readers, whose provider is chosen by its own environment (#219). If this were ever to
+  become a product, market data is the line item that has to be bought first, and that is a fact about
+  the domain rather than a defect in the build.
 - **Two ADRs now share one criterion and one honest sentence.** ADR-0033 stopped this project claiming
   a no-training contract it did not have; this one declines to claim a display licence it does not
   have. The viva answer is the same shape in both places.

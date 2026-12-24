@@ -301,21 +301,22 @@ def test_equibles_quotes_are_the_latest_close_in_one_request():
     def handler(request):
         seen.append(request)
         return httpx.Response(200, json={"data": [
-            {"ticker": "BRK-B", "currency": "USD", "date": "2026-08-07", "close": 500.0, "adjustedClose": 500.0},
+            {"ticker": "BRK-B", "currency": "USD", "date": "2026-08-07", "close": 500.0, "adjustedClose": 500.0,
+             "previousClose": 510.0, "change": -10.0, "changePercent": -1.9608},
+            {"ticker": "SPLIT", "currency": "USD", "date": "2026-08-07", "close": 50.0, "adjustedClose": 50.0},
             {"ticker": "NVDA", "currency": "USD", "date": "2026-08-07", "close": 223.96, "adjustedClose": 223.96,
              "previousClose": 218.99, "change": 4.97, "changePercent": 2.2695},
             {"ticker": "BAD", "date": "2026-08-07", "close": None},
         ], "notFound": ["GONE"]})
 
-    got = equibles(handler).quotes(["NVDA", "BRK.B", "BAD", "GONE"])
-    assert [str(request.url) for request in seen] == ["https://api.example.com/v1/prices/latest?tickers=NVDA%2CBRK.B%2CBAD%2CGONE"]
+    got = equibles(handler).quotes(["NVDA", "BRK.B", "SPLIT", "BAD", "GONE"])
+    assert [str(request.url) for request in seen] == ["https://api.example.com/v1/prices/latest?tickers=NVDA%2CBRK.B%2CSPLIT%2CBAD%2CGONE"]
     assert seen[0].headers["authorization"] == "Bearer secret" and "secret" not in str(seen[0].url)
     assert got[0] == {"ticker": "NVDA", "price": 223.96, "change": 4.97, "changePercent": 2.2695, "previousClose": 218.99,
                       "asOf": "2026-08-07T21:00:00.000Z", "source": "equibles"}
-    # Equibles leaves the day's move out across a split.
-    assert got[1] == {"ticker": "BRK.B", "price": 500.0, "change": 0, "changePercent": 0, "previousClose": 0,
-                      "asOf": "2026-08-07T21:00:00.000Z", "source": "equibles"}
-    assert got[2:] == [None, None]
+    assert got[1]["ticker"] == "BRK.B" and got[1]["change"] == -10.0
+    # They leave the day's move out across a split: no quote that day, instead of a flat one nobody reported.
+    assert got[2:] == [None, None, None]
 
 
 def test_equibles_daily_bars_come_back_oldest_first_as_the_indicators_read_them():

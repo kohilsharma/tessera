@@ -460,7 +460,7 @@ class Spy(MockSynthesisProvider):
 
 
 class MarketPriced(MockMarketProvider):
-    """The Mock's figures under a market's name, with no network: a Read over quotes sourced "mock" is refused."""
+    """The Mock's figures under a market's name, with no network: no Read is written over quotes sourced "mock"."""
 
     def quotes(self, tickers):
         return [{**quote, "source": "tiingo"} for quote in super().quotes(tickers)]
@@ -506,7 +506,7 @@ def world(h, corpus, monkeypatch):  # noqa: F811
     return MarketWorld(h, corpus)
 
 
-def test_a_market_read_over_simulated_prices_is_refused_before_anything_is_frozen_or_asked(world, monkeypatch):
+def test_no_market_read_is_written_over_simulated_prices_and_nothing_is_frozen_or_asked(world, monkeypatch):
     monkeypatch.setattr("tessera.market.service.create_market_provider", lambda _settings: MockMarketProvider())
     res = world.post()
     assert (res.status_code, res.json()) == (422, {"error": "Market reads are off while prices are simulated"})
