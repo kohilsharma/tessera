@@ -17,8 +17,8 @@ from tessera.db.guards import Refused
 from tessera.db.models import ClerkPendingDeletion, User
 from tessera.routes.auth import normalize_email
 
-# The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`) and any Clerk test address, however the role is
-# spelled: development holds `<role>-s0107+clerk_test@example.com`, and the seed password is published.
+# The course app's seed accounts (backend/src/seed.ts: `<role>@tessera.local`) and every `+clerk_test@example.com` address, however
+# the role is spelled: development holds `<role>-s0107+clerk_test@example.com`, and the seed password is published.
 FIXTURE_SUFFIXES = ("@tessera.local", "+clerk_test@example.com")
 # #143's Clerk-compatible demo accounts, the ones `tessera seed` converges.
 FIXTURE_EMAILS = {f"{role}+clerk_test@example.com": role for role in ("student", "investor", "admin")}

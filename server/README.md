@@ -251,8 +251,8 @@ uv run tessera reconcile-identities --apply    # fix only: dangling clerkUserId,
 
 `import-users` sends the local email as a `reserved` address, the existing bcrypt digest (`password_hasher: bcrypt`)
 and `external_id` = the local UUID, then stores the Clerk id in `clerkUserId` row by row, so a second run changes
-nothing and an interrupted run resumes. It skips `*@tessera.local` fixtures (`--include-fixtures`, development
-instances only; Clerk refuses `.local` addresses, see discrepancy D34), inactive users (`--include-inactive`; they stay
+nothing and an interrupted run resumes. It skips `*@tessera.local` and `*+clerk_test@example.com` fixtures
+(`--include-fixtures`, development instances only; Clerk refuses `.local` addresses, see discrepancy D34), inactive users (`--include-inactive`; they stay
 refused locally) and rows without a bcrypt digest. A Clerk user that already has a local user's email, and local emails
 that differ only by case, are reported and never linked or merged. It makes at most 80 Clerk calls per 10 seconds; a
 Clerk outage or 429 stops the run, and re-running resumes. Output prints emails and ids, never digests.
