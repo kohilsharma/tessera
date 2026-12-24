@@ -127,7 +127,8 @@ def run_tick() -> int:
 
 
 def run_prune() -> int:
-    """Runs the GDELT retention prune once. Opens Postgres only; REDIS_URL is read but Redis is never connected."""
+    """Runs the GDELT retention prune once, or exits 1 while a graph pass runs. Opens Postgres only; REDIS_URL is read but Redis is
+    never connected."""
     from tessera.ingestion.retention import prune_expired_gdelt_articles
 
     try:
@@ -142,6 +143,9 @@ def run_prune() -> int:
         pruned = prune_expired_gdelt_articles(engine, settings.retention_window_days)
     finally:
         engine.dispose()
+    if pruned is None:
+        print("nothing pruned: a graph pass is running, so run this again when it ends", file=sys.stderr)
+        return 1
     print(f"pruned {pruned} Articles stored more than {settings.retention_window_days} days ago")
     return 0
 

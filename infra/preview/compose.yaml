@@ -24,7 +24,7 @@ x-worker: &worker
   <<: *server
   stop_grace_period: 15m
 
-# Each check starts a process, so check often only until a container is up. Under `up --wait --wait-timeout 300` in host/pull.sh.
+# Each check starts a process, so check often only until a container is up. A release waits at most 300 s for that (host/pull.sh).
 x-health-timing: &health-timing
   start_period: 180s
   start_interval: 5s

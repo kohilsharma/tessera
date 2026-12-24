@@ -22,10 +22,9 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
 from tessera.generation.evidence import truncate_ms
-from tessera.graph.config import PROMOTABLE_KINDS
+from tessera.graph.config import PASS_OR_PRUNE_LOCK_SQL, PROMOTABLE_KINDS
 from tessera.graph.edge_bound import both_ends_bound_sql
 from tessera.graph.merge import MergeSide, apply_entity_merge, refusal_key_sql
-from tessera.ingestion.retention import GRAPH_WRITE_LOCK
 from tessera.market.tickers import apply_curated_tickers
 from tessera.settings import Settings
 
@@ -313,7 +312,7 @@ def run_entity_resolution(engine: Engine, settings: Settings) -> dict[str, Any]:
     status, error_summary = "succeeded", None
     try:
         with engine.begin() as conn:
-            conn.execute(text(f"SELECT pg_advisory_xact_lock({GRAPH_WRITE_LOCK})"))  # waits for a prune; a prune skips its turn for us
+            conn.execute(text(f"SELECT pg_advisory_xact_lock({PASS_OR_PRUNE_LOCK_SQL})"))  # waits for a prune; a prune skips its turn for us
             tally["annotationsRead"], tally["articlesRead"] = read_counts(conn)
             stage_candidates(conn)
             counts = conn.execute(

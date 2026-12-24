@@ -275,7 +275,7 @@ def test_a_prune_during_a_pass_skips_its_turn_and_neither_fails(g, monkeypatch):
     monkeypatch.setattr("tessera.graph.resolution.rebuild_edges", prune_then_rebuild)
     run = g.resolve()
 
-    assert (run["status"], run["errorSummary"], pruned_during_the_pass) == ("succeeded", None, [0])
+    assert (run["status"], run["errorSummary"], pruned_during_the_pass) == ("succeeded", None, [None])
     assert g.edges() == [("Ada Lovelace — Grace Hopper", FLOOR)]
     assert prune_expired_gdelt_articles(g.engine, 2) == len(aged) and g.edges() == []
 

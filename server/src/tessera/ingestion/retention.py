@@ -20,14 +20,11 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tessera.generation.evidence import truncate_ms
+from tessera.graph.config import PASS_OR_PRUNE_LOCK_SQL
 
 log = logging.getLogger("tessera.ingestion")
 
 EXPIRING_KINDS = ("gdelt_gkg", "gdelt_doc")
-
-# Held for the length of a graph pass and of a prune: both delete EntityEdges (the prune by cascade) in their own order, so running
-# together they deadlock, and the pass could cite an Article the prune has just removed.
-GRAPH_WRITE_LOCK = "hashtextextended('tessera.graph.write', 0)"
 
 # shortcut: one unbatched DELETE per tick, no LIMIT (as in the reference). A database restored from a week-old dump deletes
 # everything at once and holds the locks while it does; delete in `createdAt`-ordered slices if a pass ever takes long enough to notice.
@@ -42,11 +39,11 @@ PRUNE_SQL = text("""
 """)
 
 
-def prune_expired_gdelt_articles(engine: Engine, days: int, now: datetime | None = None) -> int:
-    """Returns how many Articles were deleted: 0 while a graph pass runs, whose aged Articles the next tick removes."""
+def prune_expired_gdelt_articles(engine: Engine, days: int, now: datetime | None = None) -> int | None:
+    """Returns how many Articles were deleted, or None when a graph pass is running: it skips its turn, and the next tick prunes."""
     moment = truncate_ms(now or datetime.now(UTC))
     with engine.begin() as conn:
-        if not conn.execute(text(f"SELECT pg_try_advisory_xact_lock({GRAPH_WRITE_LOCK})")).scalar_one():
+        if not conn.execute(text(f"SELECT pg_try_advisory_xact_lock({PASS_OR_PRUNE_LOCK_SQL})")).scalar_one():
             log.info("retention prune skipped: a graph pass is running")
-            return 0
+            return None
         return conn.execute(PRUNE_SQL, {"cutoff": moment - timedelta(days=days), "kinds": list(EXPIRING_KINDS)}).rowcount

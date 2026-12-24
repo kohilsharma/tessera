@@ -44,6 +44,10 @@ GRAPH_EXCLUDED_NAMES_SQL = "ARRAY[" + ",".join(f"'{name}'" for name in GRAPH_EXC
 # Write side: the pass keeps a pair only if it is among the strongest EDGES_PER_ENTITY of either end.
 EDGES_PER_ENTITY = 25
 
+# Held for the length of a graph pass and of a retention prune: both delete EntityEdges (the prune by cascade) in their own order, so
+# running together they deadlock, and the pass could cite an Article the prune has just removed.
+PASS_OR_PRUNE_LOCK_SQL = "hashtextextended('tessera.graph.pass_or_prune', 0)"
+
 # Names that look like each other (#67): at or above AUTO the pass merges; in the band down to REVIEW it holds a proposal.
 ENTITY_MERGE_AUTO_SIMILARITY = 0.9
 ENTITY_MERGE_REVIEW_SIMILARITY = 0.6

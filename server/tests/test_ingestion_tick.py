@@ -8,10 +8,12 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import text
 
 from tessera.celery_app import INGESTION_QUEUE
 from tessera.cli import main
 from tessera.ingestion import tasks
+from tessera.graph.config import PASS_OR_PRUNE_LOCK_SQL
 from tessera.ingestion.retention import prune_expired_gdelt_articles
 from tessera.ingestion.tasks import WorkerContext, handle_tick
 from tessera.ingestion.run_connector import RunConnectorDeps
@@ -237,6 +239,9 @@ def test_the_prune_command_refuses_the_reference_database_and_prunes_a_clone_wit
 
     monkeypatch.setenv("DATABASE_URL", world.engine.url.render_as_string(hide_password=False))
     monkeypatch.setenv("RETENTION_WINDOW_DAYS", "2")
+    with world.engine.begin() as conn:  # as a graph pass holds it
+        conn.execute(text(f"SELECT pg_advisory_xact_lock({PASS_OR_PRUNE_LOCK_SQL})"))
+        assert main(["prune"]) == 1 and "a graph pass is running" in capsys.readouterr().err
     assert main(["prune"]) == 0
     assert capsys.readouterr().out == "pruned 1 Articles stored more than 2 days ago\n"
     assert rows.held() == []
