@@ -37,7 +37,7 @@ from tessera.synthesis import SynthesisProvider
 
 log = logging.getLogger("tessera.clustering")
 
-# Seeds scored per matrix product: bounds what a pass holds at once (256 rows of doubles against every candidate).
+# Seeds scored per matrix product, so the scores never sit in memory as one candidates-by-candidates matrix.
 MATCH_BLOCK = 256
 
 
@@ -344,8 +344,8 @@ def likely_matches(candidates: list[Candidate], threshold: float) -> Iterator[tu
 
 def seed_stories(engine: Engine, candidates: list[Candidate], deps: ClusteringDeps, tally: dict[str, int], clustering_run_id: uuid.UUID) -> None:
     placed: set[uuid.UUID] = set()
-    # shortcut: the shortlist still compares every pair, about 3 seconds at 6,600 candidates. Move to an indexed search if the
-    # backlog grows tenfold.
+    # shortcut: a pass holds every candidate's vector in memory, about 65 KB each (0.5 GB at 6,600). Hold them more compactly
+    # before the backlog passes about 14,000 on a 2 GiB host.
     for seed, others in likely_matches(candidates, deps.similarity_threshold):
         if seed.id in placed:
             continue
