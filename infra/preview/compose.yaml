@@ -24,6 +24,14 @@ x-worker: &worker
   <<: *server
   stop_grace_period: 15m
 
+# Each check starts a process, so check often only until a container is up. Under `up --wait --wait-timeout 300` in host/pull.sh.
+x-health-timing: &health-timing
+  start_period: 180s
+  start_interval: 5s
+  interval: 60s
+  timeout: 10s
+  retries: 3
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.6-pg16
@@ -36,10 +44,8 @@ services:
       - postgres:/var/lib/postgresql/data
     networks: [preview]
     healthcheck:
+      <<: *health-timing
       test: [CMD-SHELL, 'pg_isready -U tessera -d "$${POSTGRES_DB}"']
-      interval: 5s
-      timeout: 5s
-      retries: 20
 
   redis:
     image: redis:7-alpine
@@ -48,10 +54,8 @@ services:
     command: [redis-server, --save, "", --appendonly, "no"]
     networks: [preview]
     healthcheck:
+      <<: *health-timing
       test: [CMD, redis-cli, ping]
-      interval: 5s
-      timeout: 5s
-      retries: 20
 
   migrate:
     <<: *server
@@ -70,10 +74,8 @@ services:
       # Only the tunnel's pinned address; uvicorn takes the rightmost untrusted X-Forwarded-For entry.
       FORWARDED_ALLOW_IPS: &tunnel-ip 172.30.0.10
     healthcheck:
+      <<: *health-timing
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
 
   ingestion-worker:
     <<: *worker
@@ -103,10 +105,8 @@ services:
       api:
         condition: service_healthy
     healthcheck:
+      <<: *health-timing
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
 
   cloudflared:
     image: cloudflare/cloudflared:2026.12.1
