@@ -1,8 +1,8 @@
-"""Port of `backend/src/market/MarketProvider.ts` and the two adapters beside it (ADR-0036).
+"""Port of `backend/src/market/MarketProvider.ts` and the two adapters beside it, plus Equibles (ADR-0036).
 
 The market seam is the third instance of ADR-0003's pattern: a narrow interface, a real provider chosen from env, and a
-deterministic Mock beside it. A Quote is a plain dict in the reference's key order, and its `source` ("tiingo" or "mock")
-is the rater's name that must travel with the number: a Mock price is plausible-looking and must never read as a market's.
+deterministic Mock beside it. A Quote is a plain dict in the reference's key order, and its `source` ("tiingo",
+"equibles" or "mock") is the rater's name that must travel with the number: a Mock price is plausible-looking and must never read as a market's.
 """
 
 import math
@@ -94,10 +94,13 @@ def _iso(raw: str) -> str:
     return iso_ms(moment)
 
 
-class TiingoMarketProvider:
-    """Tiingo's IEX quotes and daily prices. A failure is raised, so a caller can tell "Tiingo is down" from "nothing trades
-    under that Ticker" and cache only the second. No retry loop: a quote is a best-effort read behind a cache, and retrying
-    into a rate limit spends the budget the cache protects."""
+class _HttpProvider:
+    """A failure is raised, so a caller can tell "the provider is down" from "nothing trades under that Ticker" and cache
+    only the second. No retry loop: a quote is a best-effort read behind a cache, and retrying into a rate limit spends the
+    budget the cache protects."""
+
+    name: str
+    scheme: str
 
     def __init__(self, api_key: str, api_base: str, client: httpx.Client | None = None) -> None:
         if urlparse(api_base).scheme != "https":
@@ -106,13 +109,25 @@ class TiingoMarketProvider:
         self.api_base = api_base[:-1] if api_base.endswith("/") else api_base
         self.client = client  # None: one request through httpx's own, so a provider built per cache miss holds no pool
 
-    def _get(self, url: str, what: str) -> Any:
+    def _send(self, url: str) -> httpx.Response:
         # The token goes in a header rather than the query string, so it stays out of request logs and redirect targets.
         get = self.client.get if self.client else httpx.get
-        res = get(url, headers={"Authorization": f"Token {self.api_key}"}, follow_redirects=False, timeout=REQUEST_TIMEOUT_S)
+        return get(url, headers={"Authorization": f"{self.scheme} {self.api_key}"}, follow_redirects=False, timeout=REQUEST_TIMEOUT_S)
+
+    def _json(self, res: httpx.Response, what: str) -> Any:
         if not res.is_success:
-            raise RuntimeError(f"tiingo {what} failed: {res.status_code}")
+            raise RuntimeError(f"{self.name} {what} failed: {res.status_code}")
         return res.json()
+
+    def _get(self, url: str, what: str) -> Any:
+        return self._json(self._send(url), what)
+
+
+class TiingoMarketProvider(_HttpProvider):
+    """Tiingo's IEX quotes and daily prices."""
+
+    name = "tiingo"
+    scheme = "Token"
 
     def quotes(self, tickers: list[str]) -> list[Quote | None]:
         rows = self._get(f"{self.api_base}/iex/?tickers={_encode_uri_component(','.join(tickers))}", f"quote for {','.join(tickers)}")
@@ -153,4 +168,51 @@ class TiingoMarketProvider:
             if not (is_number(close) and is_number(adj) and math.isfinite(close) and math.isfinite(adj)):
                 continue
             bars.append({"date": _iso(row["date"]), "close": close, "adjClose": adj})
+        return bars
+
+
+class EquiblesMarketProvider(_HttpProvider):
+    """Equibles' end-of-day closes. The Free plan has no live quote, so a quote here is the latest close and its day's move."""
+
+    name = "equibles"
+    scheme = "Bearer"
+
+    def _rows(self, res: httpx.Response, what: str) -> list[dict[str, Any]]:
+        body = self._json(res, what)
+        if not isinstance(body, dict) or not isinstance(body.get("data"), list):
+            raise RuntimeError(f"equibles {what} failed: no data list")  # an empty list would be cached as "nothing trades here"
+        return [row for row in body["data"] if isinstance(row, dict) and isinstance(row.get("date"), str)]
+
+    def quotes(self, tickers: list[str]) -> list[Quote | None]:
+        names = ",".join(tickers)
+        rows = self._rows(self._send(f"{self.api_base}/prices/latest?tickers={_encode_uri_component(names)}"), f"quote for {names}")
+        by_ticker = {row.get("ticker"): row for row in rows}
+        result: list[Quote | None] = []
+        for ticker in tickers:
+            row = by_ticker.get(ticker.replace(".", "-"))  # a share class asked for as BRK.B is answered as BRK-B
+            price = row.get("close") if row else None
+            if not is_number(price) or not math.isfinite(price) or price <= 0:
+                result.append(None)
+                continue
+            # Their own previous close and move, absent across a split, where the two prices do not compare.
+            move = {key: row[key] if is_number(row.get(key)) else 0 for key in ("change", "changePercent", "previousClose")}
+            result.append({
+                "ticker": ticker, "price": price, **move,
+                # They date a close by its day. New York has closed by 21:00 UTC all year, and it is still that day there.
+                "asOf": _iso(f"{row['date']}T21:00:00Z"),
+                "source": self.name,
+            })
+        return result
+
+    def daily_series(self, ticker: str) -> list[DailyBar]:
+        what = f"daily series for {ticker}"
+        start = (datetime.now(UTC) - timedelta(days=370)).date().isoformat()
+        res = self._send(f"{self.api_base}/stocks/{_encode_uri_component(ticker)}/prices?startDate={start}&limit=500")
+        if res.status_code == 404 and '"not_found"' in res.text:  # their code for an unknown Ticker; a wrong address has none
+            return []
+        bars: list[DailyBar] = []
+        for row in reversed(self._rows(res, what)):  # newest first on the wire; the indicators read oldest first
+            close, adj = row.get("close"), row.get("adjustedClose")
+            if is_number(close) and is_number(adj) and math.isfinite(close) and math.isfinite(adj):
+                bars.append({"date": _iso(row["date"]), "close": close, "adjClose": adj})
         return bars

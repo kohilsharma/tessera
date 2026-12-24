@@ -18,6 +18,7 @@ import {
   DashboardRegister,
   RegisterRow,
 } from "@/components/dashboardArchetype";
+import { QuoteSource } from "@/components/QuoteSource";
 import { EmptyState, EntryList, ErrorState } from "@/components/uiStates";
 import DashboardShell from "./DashboardShell";
 
@@ -144,7 +145,7 @@ function WatchlistRegister({
                               // ADR-0036: a quote carries the name of who produced
                               // it, so a simulated Mock price can never read as
                               // though a market set it.
-                              { term: "Source", value: quote.source },
+                              { term: "Source", value: <QuoteSource source={quote.source} /> },
                             ]
                           : [
                               {

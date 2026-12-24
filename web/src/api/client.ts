@@ -285,7 +285,7 @@ export type MarketPanel = {
     changePercent: number;
     previousClose: number;
     asOf: string;
-    source: "tiingo" | "mock";
+    source: "tiingo" | "equibles" | "mock";
   };
   indicators: { sma50: number | null; rsi14: number | null; volatility: number | null };
   series: { date: string; close: number; adjClose: number }[];

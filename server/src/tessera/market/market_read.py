@@ -129,6 +129,9 @@ def generate_market_read(
     market = load_story_market(session, cache, settings, story_id)
     if not market["market"]:
         return {"unavailable": "market_data"}
+    # ADR-0036 item 9: the paragraph would state invented figures as a market's, and it carries no `source` of its own.
+    if any(panel["quote"]["source"] == "mock" for panel in market["market"]):
+        return {"unavailable": "simulated_prices"}
     rows = session.execute(
         select(Article, Publisher).join(Publisher, Publisher.id == Article.publisherId)
         .where(Article.storyId == story_id, accepted_membership(Article))

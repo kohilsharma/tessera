@@ -45,10 +45,10 @@
 .leaningScale[data-band="right"] > span[data-on] { background: var(--right); }
 .leaningLabel { color: var(--ink); font-weight: 700; }
 .leaningSource,
-.leaningAttribution a { color: var(--quiet); text-underline-offset: 3px; }
+.leaningAttribution a, .quoteSource { color: var(--quiet); text-underline-offset: 3px; }
 .leaningSource { text-decoration: underline; }
 .leaningSource:hover,
-.leaningAttribution a:hover { color: var(--ink); }
+.leaningAttribution a:hover, .quoteSource:hover { color: var(--ink); }
 .leaningUnrated { color: var(--quiet); }
 /* The attribution is a licence condition, so it is set at reading size rather
    than shrunk to a footnote: text nobody can read is not displayed. --t-small,

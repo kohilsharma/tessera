@@ -17,7 +17,7 @@ from tessera.lib.cache import Cache
 from tessera.lib.encoding import js_log, js_round, to_fixed2, to_precision2
 from tessera.market.indicators import relative_strength_index, simple_moving_average, volatility
 from tessera.market.market_read import validate_market_read
-from tessera.market.provider import MockMarketProvider, TiingoMarketProvider, normalize_ticker
+from tessera.market.provider import EquiblesMarketProvider, MockMarketProvider, TiingoMarketProvider, normalize_ticker
 from tessera.market.service import create_market_provider, daily_series_result, quote_result, quotes_result
 
 TS = json.loads((Path(__file__).parent / "fixtures" / "ts_market.json").read_text())
@@ -152,10 +152,14 @@ def test_the_provider_is_chosen_from_env_and_never_silently_falls_back():
     assert isinstance(create_market_provider(settings()), MockMarketProvider)
     assert isinstance(create_market_provider(settings(market_provider=" MOCK ")), MockMarketProvider)
     assert isinstance(create_market_provider(settings(market_api_key="k", market_api_base="https://api.example.com")), TiingoMarketProvider)
-    with pytest.raises(ValueError, match='MARKET_PROVIDER must be mock or tiingo; got "iex"'):
+    with pytest.raises(ValueError, match='MARKET_PROVIDER must be mock, tiingo or equibles; got "iex"'):
         create_market_provider(settings(market_provider="iex"))
     with pytest.raises(ValueError, match="MARKET_PROVIDER=tiingo needs MARKET_API_KEY"):
         create_market_provider(settings(market_provider="tiingo"))
+    equibles_env = dict(market_provider="equibles", market_api_base="https://api.example.com/v1")
+    assert isinstance(create_market_provider(settings(**equibles_env, market_api_key="k")), EquiblesMarketProvider)
+    with pytest.raises(ValueError, match="MARKET_PROVIDER=equibles needs MARKET_API_KEY"):
+        create_market_provider(settings(**equibles_env))
     with pytest.raises(ValueError, match="MARKET_API_BASE is required"):
         create_market_provider(settings(market_api_key="k"))
     with pytest.raises(ValueError, match="https"):
@@ -167,8 +171,8 @@ def test_a_quote_is_cached_for_its_ttl_and_a_stored_no_quote_is_not_a_miss():
     cache, conf = Cache(redis), settings(market_quote_cache_ttl_seconds="90")
     status, value = quote_result(cache, conf, " nvda ")
     assert status == "ready" and value["ticker"] == "NVDA" and value["source"] == "mock"
-    assert redis.ttls == {"tessera-server:quote:v1:NVDA": 90}
-    redis.values["tessera-server:quote:v1:ZZZ"] = json.dumps({"quote": None})
+    assert redis.ttls == {"tessera-server:quote:v1:mock:NVDA": 90}
+    redis.values["tessera-server:quote:v1:mock:ZZZ"] = json.dumps({"quote": None})
     assert quote_result(cache, conf, "ZZZ") == ("empty", None)
     assert quote_result(cache, conf, "not a ticker") == ("empty", None)
 
@@ -176,10 +180,19 @@ def test_a_quote_is_cached_for_its_ttl_and_a_stored_no_quote_is_not_a_miss():
 def test_cached_json_of_the_wrong_shape_is_a_miss():
     redis = FakeRedis()
     for bad in ('{"quote": {"price": "1"}}', "{}", "[]", '"x"', '{"quote": []}', "not json"):
-        redis.values["tessera-server:quote:v1:AAPL"] = bad
+        redis.values["tessera-server:quote:v1:mock:AAPL"] = bad
         assert quote_result(Cache(redis), settings(), "AAPL")[0] == "ready"
-    redis.values["tessera-server:market-series:v1:AAPL"] = json.dumps({"series": "no"})
+    redis.values["tessera-server:market-series:v1:mock:AAPL"] = json.dumps({"series": "no"})
     assert daily_series_result(Cache(redis), settings(), "AAPL")[0] == "ready"
+
+
+def test_a_provider_never_serves_what_another_one_cached(monkeypatch):
+    # A series carries no `source`, so a chart the Mock drew would otherwise sit under a real quote until its TTL ran out.
+    cache = Cache(FakeRedis())
+    assert daily_series_result(cache, settings(), "AAPL")[0] == quote_result(cache, settings(), "AAPL")[0] == "ready"
+    monkeypatch.setattr("tessera.market.service.create_market_provider", lambda _settings: Broken())
+    real = settings(market_provider="equibles", market_api_key="k", market_api_base="https://api.example.com/v1")
+    assert daily_series_result(cache, real, "AAPL") == quote_result(cache, real, "AAPL") == ("unavailable", None)
 
 
 def test_a_cache_outage_goes_to_the_provider():
@@ -274,3 +287,64 @@ def test_tiingo_daily_bars_drop_rows_missing_a_number_and_keep_the_rest():
 
     assert tiingo(handler).daily_series("BRK.B") == [{"date": "2026-01-02T00:00:00.000Z", "close": 10, "adjClose": 9.5}]
     assert seen[0].startswith("https://api.example.com/tiingo/daily/BRK.B/prices?startDate=")
+
+
+# --- Equibles: response shapes from https://equibles.com/docs/api/endpoints/prices and /docs/api/errors -----------------------------
+
+def equibles(handler):
+    return EquiblesMarketProvider("secret", "https://api.example.com/v1/", httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_equibles_quotes_are_the_latest_close_in_one_request():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"data": [
+            {"ticker": "BRK-B", "currency": "USD", "date": "2026-08-07", "close": 500.0, "adjustedClose": 500.0},
+            {"ticker": "NVDA", "currency": "USD", "date": "2026-08-07", "close": 223.96, "adjustedClose": 223.96,
+             "previousClose": 218.99, "change": 4.97, "changePercent": 2.2695},
+            {"ticker": "BAD", "date": "2026-08-07", "close": None},
+        ], "notFound": ["GONE"]})
+
+    got = equibles(handler).quotes(["NVDA", "BRK.B", "BAD", "GONE"])
+    assert [str(request.url) for request in seen] == ["https://api.example.com/v1/prices/latest?tickers=NVDA%2CBRK.B%2CBAD%2CGONE"]
+    assert seen[0].headers["authorization"] == "Bearer secret" and "secret" not in str(seen[0].url)
+    assert got[0] == {"ticker": "NVDA", "price": 223.96, "change": 4.97, "changePercent": 2.2695, "previousClose": 218.99,
+                      "asOf": "2026-08-07T21:00:00.000Z", "source": "equibles"}
+    # Equibles leaves the day's move out across a split.
+    assert got[1] == {"ticker": "BRK.B", "price": 500.0, "change": 0, "changePercent": 0, "previousClose": 0,
+                      "asOf": "2026-08-07T21:00:00.000Z", "source": "equibles"}
+    assert got[2:] == [None, None]
+
+
+def test_equibles_daily_bars_come_back_oldest_first_as_the_indicators_read_them():
+    seen = []
+
+    def handler(request):
+        seen.append(request.url)
+        return httpx.Response(200, json={"ticker": "NVDA", "data": [
+            {"date": "2026-12-14", "close": 123.62, "adjustedClose": 123.5},
+            {"date": "2026-12-12", "close": 1, "adjustedClose": None},
+            {"date": "2026-12-11", "close": 127.53, "adjustedClose": 127.4},
+        ]})
+
+    assert equibles(handler).daily_series("NVDA") == [
+        {"date": "2026-12-11T00:00:00.000Z", "close": 127.53, "adjClose": 127.4},
+        {"date": "2026-12-14T00:00:00.000Z", "close": 123.62, "adjClose": 123.5},
+    ]
+    assert seen[0].path == "/v1/stocks/NVDA/prices"
+    assert seen[0].params["limit"] == "500"  # their default of 260 can cut the year short
+
+
+def test_an_unknown_equibles_ticker_is_an_answer_and_every_other_failure_is_not():
+    unknown = {"error": {"code": "not_found", "message": "Stock not found.", "status": 404}}
+    assert equibles(lambda r: httpx.Response(404, json=unknown)).daily_series("ZZZ") == []
+    for response in (
+        httpx.Response(429, json={"error": {"code": "rate_limited"}}), httpx.Response(401), httpx.Response(503),
+        httpx.Response(404, text="<html>"), httpx.Response(302, headers={"location": "https://evil.example"}), httpx.Response(200, json=[]),
+    ):
+        with pytest.raises(RuntimeError, match="equibles"):
+            equibles(lambda r, response=response: response).daily_series("AAPL")
+        with pytest.raises(RuntimeError, match="equibles"):
+            equibles(lambda r, response=response: response).quotes(["AAPL"])
