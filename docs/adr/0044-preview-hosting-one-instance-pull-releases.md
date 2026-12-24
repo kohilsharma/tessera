@@ -8,6 +8,7 @@ the Preview only; where they differ, this record overrides spec 07.
 Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
 Amended 2026-12-24 (PV-19, #212, PR #260): the instance runs in ap-south-2 (Hyderabad). No ap-south-1 zone had
 t4g.small capacity that day; the price is the same. The backup bucket stays in ap-south-1.
+Amended 2026-12-24 (PV-27, #220): the always-on cutover happened; the Preview's database is the record.
 
 ## Context
 
@@ -45,7 +46,7 @@ previous tag, so Alembic migrations stay backward compatible for one release. Op
 the repo and names no hostname: paths matching `^/api/v1/` go to the API, everything else to the
 web container. The tunnel credential is a secret on the instance, and the DNS record points at the
 tunnel. The API trusts forwarding headers only from the tunnel container's fixed address, so the
-rate limiter keeps one bucket per reader. Why: the instance runs only while the founder works, and
+rate limiter keeps one bucket per reader. Why: the instance then ran only while the founder worked, and
 a stopped and started instance gets a new public IPv4; a tunnel needs no Elastic IP, no
 DNS-editing token on the instance, no origin certificate, no Cloudflare address list in the
 security group and no Caddy. Leaving Cloudflare means adding a reverse proxy back.
@@ -61,6 +62,10 @@ two days, so the database fits the instance's disk and page cache.
 primary and the Preview's database is disposable. Going always-on is one cutover: restore the
 latest backup on the instance, stop the development Beat, and work on clones afterwards. Two
 primaries never ingest at once.
+
+_2026-12-24 (#220):_ the cutover happened. The Preview runs all the time with the only Beat, and its database
+is the record. The development Beat is stopped and disabled, and the development `tessera` database is a copy that
+no longer ingests. Nothing copies it over the Preview again: a refresh now goes from a Preview backup to development.
 
 **Serving rights stay open.** Invite-only limits who sees what Tessera serves; it grants no right
 to serve it. Terms Class serving (ADR-0032) is unchanged, and spec 07's requirement to settle
