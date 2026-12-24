@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from tessera.graph.config import ENTITY_MERGE_AUTO_SIMILARITY, ENTITY_MERGE_REVIEW_SIMILARITY, ENTITY_PROMOTION_FLOOR, PROMOTABLE_KINDS
 from tessera.graph.merge import MergeSide, apply_entity_merge
-from tessera.graph.resolution import run_entity_resolution
+from tessera.graph.resolution import rebuild_edges, run_entity_resolution
+from tessera.ingestion.retention import prune_expired_gdelt_articles
 from tessera.ingestion.run_connector import stage_annotations
 from tessera.market.tickers import CURATED_TICKERS
 from tests.test_auth import h  # noqa: F401  (the app, database and in-memory Clerk fixture)
@@ -244,6 +245,41 @@ def test_a_rerun_over_unchanged_annotations_keeps_the_same_entity_ids_and_edges(
         assert second[key] == first[key]
 
 
+def test_a_pass_rewrites_only_the_edges_that_changed(g):
+    publisher = g.publisher("difference.example")
+    kept = g.co_mention(publisher, ["Ada Lovelace", "Grace Hopper"], FLOOR + 1)
+    g.resolve()
+    rows = {r.articleId: r.id for r in g.sql('SELECT id, "articleId" FROM entity_edges')}
+
+    gone = kept.pop()
+    g.sql('DELETE FROM gkg_annotations WHERE "articleId" = :a', a=gone)
+    added = g.co_mention(publisher, ["Ada Lovelace", "Grace Hopper"], 1, "added")
+    run = g.resolve()
+
+    after = {r.articleId: r.id for r in g.sql('SELECT id, "articleId" FROM entity_edges')}
+    assert set(after) == {*kept, *added} and run["edgesBuilt"] == 1
+    # The same row ids: a citation that still holds was left alone, not deleted and written again.
+    assert all(after[article] == rows[article] for article in kept)
+
+
+def test_a_prune_during_a_pass_skips_its_turn_and_neither_fails(g, monkeypatch):
+    """2026-12-24: the prune's cascade and the pass's own delete of EntityEdges deadlocked, and Postgres cancelled the pass."""
+    aged = g.co_mention(g.publisher("aged.example"), ["Ada Lovelace", "Grace Hopper"], FLOOR)
+    g.sql("UPDATE articles SET \"createdAt\" = now() - interval '30 days'")
+    pruned_during_the_pass = []
+
+    def prune_then_rebuild(conn, edges_per_entity):
+        pruned_during_the_pass.append(prune_expired_gdelt_articles(g.engine, 2))
+        return rebuild_edges(conn, edges_per_entity)
+
+    monkeypatch.setattr("tessera.graph.resolution.rebuild_edges", prune_then_rebuild)
+    run = g.resolve()
+
+    assert (run["status"], run["errorSummary"], pruned_during_the_pass) == ("succeeded", None, [None])
+    assert g.edges() == [("Ada Lovelace — Grace Hopper", FLOOR)]
+    assert prune_expired_gdelt_articles(g.engine, 2) == len(aged) and g.edges() == []
+
+
 def test_a_database_failure_is_recorded_as_the_bare_database_message(g, monkeypatch):
     def break_sql(conn):
         conn.execute(text("SELECT 1 FROM no_such_table"))
@@ -364,6 +400,13 @@ def test_a_bar_that_the_real_column_rounds_to_is_met_as_it_is_in_the_reference(g
     stored = g.sql("SELECT similarity(:a, :b)::float", a=BAND_PAIR[0].lower(), b=BAND_PAIR[1].lower())[0][0]
     run = g.resolve(graph_entity_merge_auto_similarity=stored + 1e-9)
     assert (run["merged"], run["proposed"]) == (1, 0)
+
+
+def test_a_pair_exactly_on_the_review_bar_survives_the_index_shortlist(g):
+    """`%` compares in float8, so with the bar itself as its threshold it would drop a pair whose `real` score rounds to the bar."""
+    g.merge_pair(g.publisher("tie.example"), BAND_PAIR)
+    stored = g.sql("SELECT similarity(:a, :b)::float", a=BAND_PAIR[0].lower(), b=BAND_PAIR[1].lower())[0][0]
+    assert g.resolve(graph_entity_merge_review_similarity=stored + 1e-9)["proposed"] == 1
 
 
 def test_a_held_pair_is_re_oriented_when_attestation_moves_rather_than_left_behind(g):

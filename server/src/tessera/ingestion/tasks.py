@@ -60,10 +60,10 @@ def enqueue_enabled_connectors(context: WorkerContext) -> int:
     return len(ids)
 
 
-def handle_tick(context: WorkerContext) -> tuple[int, int]:
-    """One tick: (connectors enqueued, Articles pruned). It enqueues and never runs a connector itself, or the fleet would run
-    inside one job and the per-connector dedupe would stop deduplicating. Enqueued first, so a prune that raises cannot hold the
-    fleet up: it fails the tick job, which the worker logs."""
+def handle_tick(context: WorkerContext) -> tuple[int, int | None]:
+    """One tick: (connectors enqueued, Articles pruned or None if the prune skipped its turn). It enqueues and never runs a connector
+    itself, or the fleet would run inside one job and the per-connector dedupe would stop deduplicating. Enqueued first, so a prune
+    that raises cannot hold the fleet up: it fails the tick job, which the worker logs."""
     enqueued = enqueue_enabled_connectors(context)
     pruned = prune_expired_gdelt_articles(context.engine, context.retention_window_days)
     log.info("ingestion tick", extra={"enqueued": enqueued, "pruned": pruned})

@@ -1,8 +1,9 @@
 """Port of `runEntityResolution` in `backend/src/graph/runEntityResolution.ts` (ADR-0012, ADR-0019, ADR-0028): the graph's one write path.
 
-Every pass rebuilds the whole graph inside one transaction, so a reader sees the previous graph until this one commits and a failure
-leaves the previous graph intact. The SQL is the reference's, with `$n` turned into named binds. Two things in it are about the
-database and not the port, so they are kept exactly:
+Every pass works out the whole graph inside one transaction and writes what changed, so a reader sees the previous graph until this one
+commits and a failure leaves the previous graph intact. The SQL is the reference's, with `$n` turned into named binds, except that
+`stage_merge_candidates` finds its pairs through an index and `rebuild_edges` writes only the difference (#266). Two things in it are
+about the database and not the port, so they are kept exactly:
 
 - Names are folded and ordered by Postgres (`normalized_name_sql`, `LEAST`, `<`), never by Python: `lower()` and code-point order
   differ from Postgres', and a refusal is keyed on the folded name.
@@ -21,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
 from tessera.generation.evidence import truncate_ms
-from tessera.graph.config import PROMOTABLE_KINDS
+from tessera.graph.config import PASS_OR_PRUNE_LOCK_SQL, PROMOTABLE_KINDS
 from tessera.graph.edge_bound import both_ends_bound_sql
 from tessera.graph.merge import MergeSide, apply_entity_merge, refusal_key_sql
 from tessera.market.tickers import apply_curated_tickers
@@ -161,26 +162,35 @@ def stage_mentions(conn: Connection) -> None:
 
 def stage_merge_candidates(conn: Connection, review_similarity: float) -> None:
     """Names that look like each other, above the review floor, oriented and filtered down to the pairs still open to a decision.
-    Same-kind and same-FeatureID only. `similarity(a, b) >= bar` and not the `%` operator, which reads a session GUC."""
+    Same-kind and same-FeatureID only. `%` only shortlists, through the trigram index; `similarity(a, b) >= bar` decides. `%` compares
+    in float8 where the bar is `real`, so its own bar sits a sliver lower or a pair exactly on the bar would be lost."""
+    conn.execute(
+        text("""CREATE TEMP TABLE "resolution_promoted" ON COMMIT DROP AS
+     SELECT e."id", e."kind", e."normalizedName",
+            COALESCE(e."featureId", '') AS "featureKey", c."articleCount"
+       FROM "entities" e
+       JOIN "resolution_candidate" c
+         ON c."kind" = e."kind"
+        AND c."normalizedName" = e."normalizedName"
+        AND c."featureKey" = COALESCE(e."featureId", '')""")
+    )
+    conn.execute(text('CREATE INDEX ON "resolution_promoted" USING gin ("normalizedName" gin_trgm_ops)'))
+    conn.execute(text('ANALYZE "resolution_promoted"'))
+    conn.execute(  # `true`: for this transaction only
+        text("SELECT set_config('pg_trgm.similarity_threshold', GREATEST(CAST(:review AS float8) - 1e-6, 0)::text, true)"),
+        {"review": review_similarity},
+    )
     conn.execute(
         text(f"""CREATE TEMP TABLE "resolution_merge_candidate" ON COMMIT DROP AS
-     WITH promoted AS (
-       SELECT e."id", e."kind", e."normalizedName",
-              COALESCE(e."featureId", '') AS "featureKey", c."articleCount"
-         FROM "entities" e
-         JOIN "resolution_candidate" c
-           ON c."kind" = e."kind"
-          AND c."normalizedName" = e."normalizedName"
-          AND c."featureKey" = COALESCE(e."featureId", '')
-     )
      SELECT s."id" AS "survivorEntityId", m."id" AS "mergedEntityId",
             s."kind", s."featureKey",
             s."normalizedName" AS "survivorName", m."normalizedName" AS "mergedName",
             s."articleCount" AS "survivorArticleCount", m."articleCount" AS "mergedArticleCount",
             similarity(s."normalizedName", m."normalizedName") AS "similarity"
-       FROM promoted s
-       JOIN promoted m
-         ON m."kind" = s."kind" AND m."featureKey" = s."featureKey"
+       FROM "resolution_promoted" s
+       JOIN "resolution_promoted" m
+         ON m."normalizedName" % s."normalizedName"
+        AND m."kind" = s."kind" AND m."featureKey" = s."featureKey"
         -- Each unordered pair appears once, already oriented: the better-attested name survives, ties by name.
         AND (s."articleCount" > m."articleCount"
              OR (s."articleCount" = m."articleCount" AND s."normalizedName" < m."normalizedName"))
@@ -257,13 +267,14 @@ def resolve_merges(conn: Connection, settings: Settings) -> tuple[int, int]:
 
 
 def rebuild_edges(conn: Connection, edges_per_entity: int) -> int:
-    """The co-occurrence graph, rebuilt whole: one citation row per pair per Article, for the pairs among the strongest
+    """The co-occurrence graph, worked out whole: one citation row per pair per Article, for the pairs among the strongest
     EDGES_PER_ENTITY of either endpoint (`both_ends_bound_sql`, shared with the read path). A mention row is distinct per (Article,
     Entity), so a pair is observed at most once per Article and the weight is a count of Articles. `m2.entityId > m1.entityId` is
-    Postgres' uuid order, which is what the `entityAId < entityBId` CHECK compares."""
-    conn.execute(text('DELETE FROM "entity_edges"'))
+    Postgres' uuid order, which is what the `entityAId < entityBId` CHECK compares. Only the difference is written: most citations
+    outlive an hour, and rewriting millions of unchanged rows was most of a pass."""
     conn.execute(
-        text(f"""WITH cite AS MATERIALIZED (
+        text(f"""CREATE TEMP TABLE "resolution_edge" ON COMMIT DROP AS
+     WITH cite AS MATERIALIZED (
        SELECT m1."entityId" AS a, m2."entityId" AS b, m1."articleId"
          FROM "resolution_mention" m1
          JOIN "resolution_mention" m2
@@ -271,11 +282,18 @@ def rebuild_edges(conn: Connection, edges_per_entity: int) -> int:
      ),
      pair AS (SELECT a, b, COUNT(*)::int AS w FROM cite GROUP BY 1, 2),
      {both_ends_bound_sql("CAST(:bound AS integer)")}
-     INSERT INTO "entity_edges" ("entityAId", "entityBId", "articleId")
-     SELECT c.a, c.b, c."articleId" FROM cite c JOIN kept k ON k.a = c.a AND k.b = c.b"""),
+     SELECT c.a AS "entityAId", c.b AS "entityBId", c."articleId" FROM cite c JOIN kept k ON k.a = c.a AND k.b = c.b"""),
         {"bound": edges_per_entity},
     )
-    return conn.execute(text('SELECT COUNT(*)::int FROM (SELECT DISTINCT "entityAId", "entityBId" FROM "entity_edges") p')).scalar_one()
+    conn.execute(text('ANALYZE "resolution_edge"'))
+    same_edge = 'o."entityAId" = e."entityAId" AND o."entityBId" = e."entityBId" AND o."articleId" = e."articleId"'
+    conn.execute(text(f'DELETE FROM "entity_edges" e WHERE NOT EXISTS (SELECT 1 FROM "resolution_edge" o WHERE {same_edge})'))
+    conn.execute(
+        text('INSERT INTO "entity_edges" ("entityAId", "entityBId", "articleId") '
+             'SELECT e."entityAId", e."entityBId", e."articleId" FROM "resolution_edge" e '
+             f'WHERE NOT EXISTS (SELECT 1 FROM "entity_edges" o WHERE {same_edge})')
+    )
+    return conn.execute(text('SELECT COUNT(*)::int FROM (SELECT DISTINCT "entityAId", "entityBId" FROM "resolution_edge") p')).scalar_one()
 
 
 def run_entity_resolution(engine: Engine, settings: Settings) -> dict[str, Any]:
@@ -294,6 +312,7 @@ def run_entity_resolution(engine: Engine, settings: Settings) -> dict[str, Any]:
     status, error_summary = "succeeded", None
     try:
         with engine.begin() as conn:
+            conn.execute(text(f"SELECT pg_advisory_xact_lock({PASS_OR_PRUNE_LOCK_SQL})"))  # waits for a prune; a prune skips its turn for us
             tally["annotationsRead"], tally["articlesRead"] = read_counts(conn)
             stage_candidates(conn)
             counts = conn.execute(

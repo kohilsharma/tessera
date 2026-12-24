@@ -13,12 +13,16 @@ GKG Annotations, EntityEdges and the other children go with the Article (ON DELE
 (ADR-0028), not a defect: no reference rule keeps an Article alive for an edge.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tessera.generation.evidence import truncate_ms
+from tessera.graph.config import PASS_OR_PRUNE_LOCK_SQL
+
+log = logging.getLogger("tessera.ingestion")
 
 EXPIRING_KINDS = ("gdelt_gkg", "gdelt_doc")
 
@@ -35,8 +39,11 @@ PRUNE_SQL = text("""
 """)
 
 
-def prune_expired_gdelt_articles(engine: Engine, days: int, now: datetime | None = None) -> int:
-    """Returns how many Articles were deleted."""
+def prune_expired_gdelt_articles(engine: Engine, days: int, now: datetime | None = None) -> int | None:
+    """Returns how many Articles were deleted, or None when a graph pass is running: it skips its turn, and the next tick prunes."""
     moment = truncate_ms(now or datetime.now(UTC))
     with engine.begin() as conn:
+        if not conn.execute(text(f"SELECT pg_try_advisory_xact_lock({PASS_OR_PRUNE_LOCK_SQL})")).scalar_one():
+            log.info("retention prune skipped: a graph pass is running")
+            return None
         return conn.execute(PRUNE_SQL, {"cutoff": moment - timedelta(days=days), "kinds": list(EXPIRING_KINDS)}).rowcount
