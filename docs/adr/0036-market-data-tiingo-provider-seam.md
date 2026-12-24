@@ -154,7 +154,8 @@ and became "is there any reason to keep two vendors". There is not.
      item 8, so a headline never adds a second panel for a Ticker.
    - "US Intel", "the Amazon" and a name in all lower case are not the company.
    - The cost: a headline can still name a product or a namesake. A crime story about a body found in a
-     Tesla shows Tesla's price.
+     Tesla shows Tesla's price, and "Trump Fires Intel Chief" would show Intel's. The other way round,
+     "the Amazon warehouse strike" or a headline that also writes the name in lower case is missed.
 
 ## Consequences
 
