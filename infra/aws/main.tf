@@ -162,7 +162,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
 resource "aws_instance" "preview" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = "t4g.small"
-  subnet_id                   = one(data.aws_subnets.default.ids)
+  subnet_id                   = data.aws_subnets.default.ids[0] # Fails on a mistyped zone; one() would pass null and let AWS choose.
   associate_public_ip_address = true
   vpc_security_group_ids      = [aws_security_group.preview.id]
   iam_instance_profile        = aws_iam_instance_profile.preview.name
