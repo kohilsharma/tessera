@@ -53,7 +53,7 @@ and re-measures every ratio, so editing §3 fails the suite until the stylesheet
 | Student | Studio | light |
 | Investor | Terminal | dark |
 | Admin | Newsroom | light |
-| *nobody — the landing page, login, register, `/status`* | Newsroom | light |
+| *nobody — the landing page, login, register, `/terms`, `/status`* | Newsroom | light |
 
 The role sets `data-theme` on `<html>` and is **not** user-overridable. Light/dark is the separate
 axis the reader controls: it follows `prefers-color-scheme` by default, with a per-account override

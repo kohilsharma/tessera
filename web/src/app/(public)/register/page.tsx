@@ -195,9 +195,16 @@ export default function Register() {
     </Field>
   );
 
+  // On both forms: an invited reader signs up on Clerk's own page and first meets Tessera at the finish step.
+  const terms = (
+    <>
+      By registering you agree to the <Link href="/terms">terms of use</Link>.
+    </>
+  );
+
   if (phase === "finish") {
     return (
-      <FormPage folio="New account" title="Finish registration" onSubmit={onFinish}>
+      <FormPage folio="New account" title="Finish registration" onSubmit={onFinish} aside={terms}>
         {roleField}
         {errors.form && <ErrorState>{errors.form}</ErrorState>}
         <FormSubmit pending={submitting} pendingLabel="Registering…">
@@ -214,7 +221,7 @@ export default function Register() {
       onSubmit={onSubmit}
       aside={
         <>
-          Already have an account? <Link href="/login">Log in</Link>
+          {terms} Already have an account? <Link href="/login">Log in</Link>
         </>
       }
     >

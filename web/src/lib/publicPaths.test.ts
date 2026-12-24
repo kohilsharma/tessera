@@ -10,6 +10,8 @@ describe("public paths", () => {
     ["/login/factor-one", true],
     ["/register", true],
     ["/register/verify", true],
+    ["/terms", true],
+    ["/termsx", false],
     ["/dashboard", false],
     ["/stories/123", false],
     ["/statusx", true],

@@ -161,7 +161,9 @@ export default function Landing() {
 
       <footer className={styles.foot}>
         <span>Tessera — evidence-grounded news intelligence.</span>
-        <Link href="/status">API status</Link>
+        <span>
+          <Link href="/terms">Terms of use</Link> · <Link href="/status">API status</Link>
+        </span>
       </footer>
     </main>
   );
