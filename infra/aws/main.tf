@@ -1,5 +1,5 @@
 locals {
-  region        = "ap-south-1"
+  region        = regex("^(.+)[a-z]$", var.availability_zone)[0]
   parameter_arn = "arn:aws:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter/tessera/preview/*"
   user_data = templatefile("${path.module}/user-data.sh.tftpl", {
     render_env = file("${path.module}/render-env.sh")
@@ -26,6 +26,10 @@ data "aws_subnets" "default" {
   filter {
     name   = "default-for-az"
     values = ["true"]
+  }
+  filter {
+    name   = "availability-zone"
+    values = [var.availability_zone]
   }
 }
 
@@ -158,7 +162,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
 resource "aws_instance" "preview" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = "t4g.small"
-  subnet_id                   = sort(data.aws_subnets.default.ids)[0]
+  subnet_id                   = one(data.aws_subnets.default.ids)
   associate_public_ip_address = true
   vpc_security_group_ids      = [aws_security_group.preview.id]
   iam_instance_profile        = aws_iam_instance_profile.preview.name
@@ -185,6 +189,8 @@ resource "aws_instance" "preview" {
     # A stopped instance has no public IP; the provider reads that as false and would replace it, disk included.
     # A newer Ubuntu image must not replace it either; rebuild deliberately with -replace.
     ignore_changes = [associate_public_ip_address, ami]
+    # A zone can have no free capacity: keep the old instance until the new one exists.
+    create_before_destroy = true
     precondition {
       condition     = local.user_data_bytes <= local.user_data_limit
       error_message = "Rendered EC2 user data exceeds ${local.user_data_limit} bytes. Reduce the embedded scripts before applying."

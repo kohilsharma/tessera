@@ -6,6 +6,8 @@ Amends: ADR-0041 (hosting target and backup destination, for now) and ADR-0015 (
 instance runs in containers; development stays native). Brings spec 07's deployment forward for
 the Preview only; where they differ, this record overrides spec 07.
 Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
+Amended 2026-12-24 (PV-19, #212): the instance runs in ap-south-2 (Hyderabad). No ap-south-1 zone had
+t4g.small capacity that day; the price is the same. The backup bucket stays in ap-south-1.
 
 ## Context
 
@@ -22,7 +24,7 @@ must stay a restore and a DNS change, not a rewrite.
 gate and ADR-0041's "complete the agreed release journeys before invitations" still govern the
 alpha.
 
-**Host.** One EC2 t4g.small (arm64, 2 GiB) in ap-south-1, with CPU credits in standard mode so a
+**Host.** One EC2 t4g.small (arm64, 2 GiB) in ap-south-2, with CPU credits in standard mode so a
 burst throttles instead of billing. Measured on the live stack over a full hour that included the
 clustering and graph passes: peak working set about 1.1 GiB, average 0.14 core against a
 sustained baseline of 0.4 core. Swap and the firehose bound below cover the rest.

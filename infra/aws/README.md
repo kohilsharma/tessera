@@ -1,7 +1,7 @@
 # Preview AWS infrastructure
 
 This creates the Preview instance, its role and security group, a private backup bucket,
-and a monthly account cost alert in `ap-south-1`. It uses the existing default VPC and a
+and a monthly account cost alert, in the region of `availability_zone` (`ap-south-2a`, Hyderabad). It uses the existing default VPC and a
 default subnet. There are no inbound ports, key pair, DNS records or secret parameters.
 Shell access uses SSM Session Manager. The Preview tunnel connects outbound.
 
@@ -69,6 +69,11 @@ Errors name the parameter without its value.
 An instance replacement destroys its root volume and local data. Changes to embedded
 scripts replace the instance. A stopped instance or a newer Ubuntu AMI does not; to rebuild
 on the newest AMI, run `tofu apply -replace=aws_instance.preview`.
+If a start fails with `InsufficientInstanceCapacity`, wait, or set `availability_zone` in
+`terraform.tfvars` to another zone and apply. That replaces the instance too. The new instance
+is created before the old one is destroyed, so a full zone leaves the old one in place.
+For a zone in another region, copy the parameters to that region first. An existing backup
+bucket stays in its region, so `host/RESTIC_REPOSITORY` does not change.
 Take and verify backups before applying a replacement, then restore the Preview clone.
 The backup bucket has no versioning resource, so it stays unversioned, and is not force-deleted.
 
@@ -133,14 +138,14 @@ files rendered here. Use a separate off-provider repository for the Preview.
 
 The first boot stops unless all three `file/` parameters exist. Before the tunnel is
 created, store `{}` as `file/tunnel-credentials.json`. After overwriting it, run
-`sudo /opt/tessera/bin/render-env.sh` on the instance. If the stack already runs, also run
+`sudo systemctl restart tessera-env` on the instance (the unit sets the region; the script alone does not). If the stack already runs, also run
 `sudo /opt/tessera/bin/tc up -d --no-deps --force-recreate cloudflared`, because a running
 tunnel keeps the old file and `TUNNEL_ID`.
 
 The role can read only this parameter subtree. Its explicit deny prevents
 `AmazonSSMManagedInstanceCore` from granting reads elsewhere. KMS decryption is
 limited to keys in this account and region through SSM. Backup permissions cover
-only this bucket and its objects. The renderer defaults to this region and uses
+only this bucket and its objects. The renderer reads the region its unit sets and uses
 the instance role; no AWS key is placed in user data or an env file.
 
 ## Checks without AWS

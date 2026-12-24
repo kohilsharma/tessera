@@ -9,6 +9,17 @@ variable "root_volume_gb" {
   }
 }
 
+variable "availability_zone" {
+  description = "Zone of the instance. Its region must hold the parameters. Changing it replaces the instance and its disk."
+  type        = string
+  default     = "ap-south-2a"
+
+  validation {
+    condition     = can(regex("^[a-z]+(-[a-z]+)+-[0-9]+[a-z]$", var.availability_zone))
+    error_message = "availability_zone must be a zone such as ap-south-2a, not a region."
+  }
+}
+
 variable "monthly_budget_usd" {
   description = "Monthly account cost alert limit; set privately in terraform.tfvars."
   type        = number
