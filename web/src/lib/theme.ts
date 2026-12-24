@@ -18,7 +18,7 @@ export const ROLE_THEMES: Record<UserRole, ThemeName> = {
   student: "studio",
 };
 
-// Login, register and /status have no role to read, so they wear the Admin
+// Login, register, /terms and /status have no role to read, so they wear the Admin
 // theme — the editorial one, which is what an unsigned visitor should meet.
 export const SIGNED_OUT_THEME: ThemeName = "newsroom";
 

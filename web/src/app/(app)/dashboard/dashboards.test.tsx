@@ -189,7 +189,7 @@ describe("Investor dashboard", () => {
     expect(link).toHaveAttribute("href", "/search?ticker=AAPL");
     const row = link.closest("li")!;
     expect(within(row).getByText("$328.21")).toBeInTheDocument();
-    expect(within(row).getByText("mock")).toBeInTheDocument();
+    expect(within(row).getByText("Simulated, not a market price")).toBeInTheDocument();
     expect(within(row).getByText("2")).toBeInTheDocument();
     expect(within(row).getByText(new Date("2026-09-06T14:00:00.000Z").toLocaleDateString())).toBeInTheDocument();
   });

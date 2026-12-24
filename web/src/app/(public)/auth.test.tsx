@@ -177,6 +177,7 @@ describe("Register - verification and the local account", () => {
 
     expect(await screen.findByRole("heading", { name: "Finish registration" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "terms of use" })).toHaveAttribute("href", "/terms");
     await userEvent.click(screen.getByRole("button", { name: "Finish registration" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard"));
   });

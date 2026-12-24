@@ -226,7 +226,7 @@ Never do that to real data or frozen evidence.
 
 ## Where things are
 
-`/` is the signed-out front door; `/login`, `/register` and `/status` are open too, and every other
+`/` is the signed-out front door; `/login`, `/register`, `/terms` and `/status` are open too, and every other
 route needs an account. `/stories` is the
 corpus and `/stories/:id` is one Story with its cited analysis, coverage spectrum
 and timeline. `/search` is hybrid search, Postgres full-text and pgvector cosine fused by

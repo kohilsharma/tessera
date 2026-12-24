@@ -13,6 +13,7 @@ describe("Landing", () => {
     expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/register");
     expect(screen.getByRole("link", { name: "API status" })).toHaveAttribute("href", "/status");
+    expect(screen.getByRole("link", { name: "Terms of use" })).toHaveAttribute("href", "/terms");
   });
 
   it("lists the four pipeline stages in order, the frozen one marked held", () => {

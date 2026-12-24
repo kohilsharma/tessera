@@ -103,7 +103,7 @@ The canonical words for code, docs and conversation. Definitions describe the cu
   series. (ADR-0036)
 - **Market Read**: a generated paragraph on what reporting and indicators each show, with no
   causal link and no advice (`prohibited_investor_language`). A failed Read is *refused*, tells the
-  caller which rule stopped it, and is not cached.
+  caller which rule stopped it, and is not cached. None is written over Mock prices. (ADR-0036)
 - **Watchlist**: an Investor-owned set of Tickers and sectors.
 - **Role Theme**: the visual identity of a role (Student: Studio, Investor: Terminal, Admin and
   signed-out: Newsroom). Not user-overridable; light/dark is the reader's axis. `DESIGN.md` is the

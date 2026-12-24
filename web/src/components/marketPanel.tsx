@@ -1,11 +1,12 @@
 "use client";
 
-// Ported unchanged from frontend/src/components/marketPanel.tsx (S01-16); `citationLabel` is the one in CitationChip.
+// Ported from frontend/src/components/marketPanel.tsx (S01-16), plus the simulated-price label (PV-26); `citationLabel` is the one in CitationChip.
 import { ChartLineUp, Eye, Sparkle, TrendDown, TrendUp } from "@phosphor-icons/react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MarketPanel as MarketPanelData, MarketRead } from "@/api/client";
 import { citationLabel } from "./CitationChip";
 import { RolePanel } from "./primitives";
+import { QuoteSource } from "./QuoteSource";
 import { EmptyState, RetryableError } from "./uiStates";
 import styles from "./marketPanel.module.css";
 
@@ -38,6 +39,8 @@ export function InvestorMarketPanel({
   onAddWatchlist?: (ticker: string) => void;
   addingWatchlist?: boolean;
 }) {
+  // Any Mock price turns the Read off, as the API does (ADR-0036 item 9).
+  const simulated = markets?.some((market) => market.quote.source === "mock") ?? false;
   return (
     <RolePanel role="Investor">
       <div className={styles.heading}>
@@ -47,13 +50,14 @@ export function InvestorMarketPanel({
         </div>
         <ChartLineUp aria-hidden="true" size={24} weight="duotone" />
       </div>
+      {simulated && <p className={styles.source}>These prices are simulated and come from no market. Market reads are off while they are.</p>}
       {read ? (
         <div className={styles.read}>
           <p className={styles.readLabel}>Generated read</p>
           <p>{read.read}</p>
           <p className={styles.source}>Sources: {read.citationDetails.map((citation) => <a key={citation.evidenceId} className="citation" href={`/articles/${citation.articleId}`} title={citation.title} data-evidence-id={citation.evidenceId}>{citationLabel(citation.publisherName, citation.publishedAt)}</a>)} · {read.provider} · <time dateTime={read.generatedAt}>{new Date(read.generatedAt).toLocaleString()}</time></p>
         </div>
-      ) : status === "ready" && markets && markets.length > 0 ? (
+      ) : status === "ready" && !simulated && markets && markets.length > 0 ? (
         <div className={styles.readAction}>
           <button type="button" className="record-command" onClick={onGenerateRead} disabled={generatingRead}>
             <Sparkle aria-hidden="true" size={18} /> {generatingRead ? "Writing read…" : "Generate market read"}
@@ -101,7 +105,7 @@ export function InvestorMarketPanel({
                   <div><dt>RSI 14</dt><dd>{value(market.indicators.rsi14)}</dd></div>
                   <div><dt>Volatility</dt><dd>{value(market.indicators.volatility, "%")}</dd></div>
                 </dl>
-                <p className={styles.source}>Source: {market.quote.source}. As of <time dateTime={market.quote.asOf}>{new Date(market.quote.asOf).toLocaleString()}</time>.</p>
+                <p className={styles.source}>Source: <QuoteSource source={market.quote.source} />. As of <time dateTime={market.quote.asOf}>{new Date(market.quote.asOf).toLocaleString()}</time>.</p>
               </li>
             );
             })}

@@ -9,6 +9,7 @@ import json
 import pytest
 from tessera.generation.comparable import COMPARABLE_STORIES_CACHE_KEY, invalidate_comparable_stories_cache
 from tessera.lib.cache import Cache
+from tessera.market.provider import MockMarketProvider
 from tessera.synthesis import MockSynthesisProvider, SynthesisIdentity
 from tests.test_auth import h  # noqa: F401
 from tests.test_generation import DIMENSIONS, vector
@@ -458,6 +459,13 @@ class Spy(MockSynthesisProvider):
         return self.answer if self.answer is not None else super().complete(request)
 
 
+class MarketPriced(MockMarketProvider):
+    """The Mock's figures under a market's name, with no network: no Read is written over quotes sourced "mock"."""
+
+    def quotes(self, tickers):
+        return [{**quote, "source": "tiingo"} for quote in super().quotes(tickers)]
+
+
 class MarketWorld:
     def __init__(self, h, corpus) -> None:  # noqa: F811
         self.h, self.corpus = h, corpus
@@ -482,7 +490,7 @@ class MarketWorld:
         return request(self.h, "POST", f"/stories/{story or self.story}/market-read", sub=sub)
 
     def quote(self, **fields):
-        self.h.client.app.state.cache.set("quote:v1:NWD", {"quote": {"ticker": "NWD", "source": "mock", **fields}}, 60)
+        self.h.client.app.state.cache.set("quote:v1:mock:NWD", {"quote": {"ticker": "NWD", "source": "tiingo", **fields}}, 60)
 
     def cache_keys(self):
         client = self.h.client.app.state.cache.client
@@ -493,8 +501,16 @@ class MarketWorld:
 
 
 @pytest.fixture
-def world(h, corpus):  # noqa: F811
+def world(h, corpus, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("tessera.market.service.create_market_provider", lambda _settings: MarketPriced())
     return MarketWorld(h, corpus)
+
+
+def test_no_market_read_is_written_over_simulated_prices_and_nothing_is_frozen_or_asked(world, monkeypatch):
+    monkeypatch.setattr("tessera.market.service.create_market_provider", lambda _settings: MockMarketProvider())
+    res = world.post()
+    assert (res.status_code, res.json()) == (422, {"error": "Market reads are off while prices are simulated"})
+    assert world.spy.prompts == [] and tuple(world.counts()) == (0, 0) and world.cache_keys() == []
 
 
 def test_a_market_read_is_a_cited_frozen_answer_in_the_reference_shape(world):

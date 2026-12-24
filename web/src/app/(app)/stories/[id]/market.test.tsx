@@ -34,7 +34,7 @@ const story = {
 const market: MarketPanel[] = [
   {
     entity: { id: "entity-1", canonicalName: "NVIDIA Corporation", ticker: "NVDA" },
-    quote: { ticker: "NVDA", price: 101.25, change: 1.25, changePercent: 2.5, previousClose: 100, asOf: "2026-09-03T20:00:00Z", source: "mock" },
+    quote: { ticker: "NVDA", price: 101.25, change: 1.25, changePercent: 2.5, previousClose: 100, asOf: "2026-09-03T20:00:00Z", source: "equibles" },
     indicators: { sma50: 98.5, rsi14: 61.2, volatility: 24.4 },
     series: [
       { date: "2026-09-01T00:00:00Z", close: 99, adjClose: 99 },
@@ -42,6 +42,8 @@ const market: MarketPanel[] = [
     ],
   },
 ];
+
+const simulatedMarket: MarketPanel[] = [{ ...market[0], quote: { ...market[0].quote, source: "mock" } }];
 
 const marketRead: MarketRead = {
   read: "The reporting and the indicators are shown together without a causal conclusion.",
@@ -75,8 +77,21 @@ describe("Story detail: the Investor market panel", () => {
     expect(panel).toHaveTextContent("Showing 1 of 2");
     expect(panel).toHaveTextContent("+$1.25 (+2.50%)");
     expect(panel).toHaveTextContent("50-day average");
-    // ADR-0036: the Mock price keeps its Mock label on screen.
-    expect(panel).toHaveTextContent("Source: mock.");
+    expect(panel).toHaveTextContent("Source: Equibles.");
+    const credit = within(panel).getByRole("link", { name: "Equibles" });
+    expect(credit).toHaveAttribute("href", "https://equibles.com");
+    expect(credit.getAttribute("rel")).not.toMatch(/nofollow|sponsored|ugc/); // their terms: a link search engines may count
+    expect(panel).not.toHaveTextContent(/simulated/i);
+  });
+
+  // ADR-0036 item 9.
+  it("says a Mock price is simulated and offers no market read over it", async () => {
+    render("investor", { market: simulatedMarket, marketStatus: "ready", marketTotal: 1 });
+
+    const panel = await screen.findByRole("region", { name: "Investor panel" });
+    expect(panel).toHaveTextContent("These prices are simulated and come from no market. Market reads are off while they are.");
+    expect(panel).toHaveTextContent("Source: Simulated, not a market price.");
+    expect(within(panel).queryByRole("button", { name: /Generate market read/ })).not.toBeInTheDocument();
   });
 
   it("renders only the panel belonging to the signed-in role", async () => {

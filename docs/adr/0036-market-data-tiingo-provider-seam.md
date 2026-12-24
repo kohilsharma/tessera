@@ -1,10 +1,12 @@
-# 36. Market data through a provider seam: Tiingo, with a Mock beside it
+# 36. Market data through a provider seam: Tiingo or Equibles, with a Mock beside them
 
 Date: 2026-09-04
 Status: Accepted
 Rewritten: 2026-09-08, by chapter 06 of `docs/archive/course/plans/`. Decision item 8 was added: which Ticker a
 Story's panel attributes itself to is an *ordering* question — title match above mentions, one
 join shared by every surface that asks it. Items 1–7 are unchanged.
+Amended: 2026-12-24, by PV-26 (#219), before the first invitations to the Preview. Items 9 and 10 were
+added. Item 10 ends "the only one" in item 1 and adds `"equibles"` to the sources in item 3.
 Depends on: ADR-0003 (provider-agnostic interfaces, env-configured providers, a Mock beside them),
 ADR-0033 (a provider is chosen on access and cost), ADR-0001 (course-first scope), the Phase 3.6
 spec §4
@@ -64,7 +66,7 @@ and became "is there any reason to keep two vendors". There is not.
 
 ## Decision
 
-**Market data reaches Tessera through `createMarketProvider()`, resolving Tiingo or
+**Market data reaches Tessera through `createMarketProvider()`, resolving Tiingo, Equibles or
 `MockMarketProvider` from env. Quotes are served from Redis, and no render calls a provider.**
 
 1. **Tiingo is the real provider, and the only one.** It serves both jobs §4 needs — real-time quotes
@@ -84,7 +86,7 @@ and became "is there any reason to keep two vendors". There is not.
    a plausible-looking number, which is precisely the kind that must never be displayed as though a
    market produced it.
 4. **The cache is the rate control, not just a freshness bound.** `quote()` reads and writes #81's
-   Redis seam at `tessera:quote:v1:<TICKER>` with a 60-second TTL
+   Redis seam at `tessera-server:quote:v1:<provider>:<TICKER>` with a 60-second TTL
    (`MARKET_QUOTE_CACHE_TTL_SECONDS`). One Ticker on one busy Story costs one call a minute however
    many readers open it. The seam fails open, so with Redis down every call reaches the provider and
    the feature still works — slower and closer to the limit, never broken. "50/hour is safe" is a
@@ -118,6 +120,26 @@ and became "is there any reason to keep two vendors". There is not.
    to-Ticker join behind this lives once, in `storyMarket.ts` — the panel ranks by it, search narrows
    by it, and the watchlist counts through it — because a second copy of that join is how "a Story
    resolves to a Ticker" starts meaning different things on different pages.
+9. **No Market Read is written over Mock prices (added 2026-12-24).** The paragraph would state invented
+   figures as a market's, and unlike a Quote it carries no `source` of its own. The API answers that
+   Reads are off before any EvidenceSet is frozen or model asked, and the panel withholds the button.
+   On screen a Mock price's source reads "Simulated, not a market price", because "mock" is our word
+   and not a reader's.
+10. **Equibles is a second real provider, chosen by `MARKET_PROVIDER=equibles` (added 2026-12-24).**
+   Tiingo stays the default whenever a key is set. Equibles is here because its terms offer a way to show
+   prices to other people: written consent or a paid plan, with a visible, followable credit beside the
+   prices, which `QuoteSource` draws. A deployment chooses in its own environment. On its Free plan:
+   - A Quote is the latest **close** and that day's move, not a live price. `asOf` is 21:00
+     UTC on that day, by when New York has closed in summer and in winter. On the day of a split, or
+     after a missing day, it reports no move, so that Ticker has no Quote and leaves the Story panel until
+     the next close.
+   - One close a day and 100 requests a day mean the quote and series TTLs belong at 12 hours, not at
+     their defaults.
+   - Its `adjustedClose` accounts for splits and dividends, so the indicators read it as they read
+     Tiingo's `adjClose`. Over the same 254 days of NVDA, MSFT and NFLX the two agreed within 0.01%.
+
+   A cache key now names its provider, because a series carries no `source`, and a chart the Mock drew
+   must not outlive a switch to a real one.
 
 ## Consequences
 

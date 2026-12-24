@@ -113,6 +113,8 @@ The `file/` suffixes become files in `/etc/tessera/`.
 /tessera/preview/app/MARKET_PROVIDER
 /tessera/preview/app/MARKET_API_KEY
 /tessera/preview/app/MARKET_API_BASE
+/tessera/preview/app/MARKET_QUOTE_CACHE_TTL_SECONDS
+/tessera/preview/app/MARKET_SERIES_CACHE_TTL_SECONDS
 /tessera/preview/app/HEARTBEAT_URL
 /tessera/preview/app/SENTRY_DSN
 /tessera/preview/compose/APP_ENV_FILE

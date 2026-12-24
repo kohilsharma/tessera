@@ -21,6 +21,7 @@ from tessera.routes.generation import synthesis_for
 router = APIRouter(prefix="/api/v1", route_class=ExpressRoute)
 UNAVAILABLE_MESSAGE = {
     "market_data": "This Story has no usable market data to read",
+    "simulated_prices": "Market reads are off while prices are simulated",
     "reporting": "This Story has no accepted reporting to read",
 }
 
