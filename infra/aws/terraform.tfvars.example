@@ -4,4 +4,5 @@
 # alert_email
 # Optional variable names:
 # root_volume_gb
+# availability_zone
 # enable_budget
