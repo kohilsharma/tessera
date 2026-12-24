@@ -7,6 +7,7 @@ two-dimensional plane has cosine similarity cos(off_axis) with the plane's axis 
 `parity/test_clustering_pass.py` runs the reference's pass and this one on one clone."""
 
 import math
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -14,7 +15,7 @@ import pytest
 import sentry_sdk
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, STORY_NAMING_TIMEOUT_MS, review_threshold
-from tessera.clustering.run import ClusteringDeps, run_clustering
+from tessera.clustering.run import ClusteringDeps, cosine_similarity, likely_matches, make_candidate, run_clustering
 from tessera.error_tracking import init_error_tracking
 from tessera.settings import Settings
 from tessera.embeddings import EMBEDDING_DIMENSIONS, MockEmbeddingProvider, to_vector_literal
@@ -214,6 +215,25 @@ def test_a_story_last_seen_five_days_ago_is_still_inside_the_one_week_window(w):
     joiner = w.article(second, "match", vector=axis_vector(0))
     w.cluster()
     assert w.row("articles", joiner, "storyId")[0] == story
+
+
+@pytest.mark.parametrize("threshold", [0, 0.6, 0.85, 1])
+def test_the_shortlist_never_drops_a_pair_the_exact_score_accepts(monkeypatch, threshold):
+    monkeypatch.setattr("tessera.clustering.run.MATCH_BLOCK", 7)  # smaller than the corpus, so blocks meet mid-list
+    rng = random.Random(220)
+    base = [rng.gauss(0, 1) for _ in range(16)]
+    vectors = [[x + rng.gauss(0, spread) for x in base] for spread in (0, 0, 0.3, 0.6, 1, 3) for _ in range(5)]
+    vectors += [[0.0] * 16, axis_vector(0)[:16], axis_vector(0, 0.15)[:16]]
+    candidates = [make_candidate(uuid.uuid4(), "t", uuid.uuid4(), hours_ago(1), v) for v in vectors]
+
+    shortlists = list(likely_matches(candidates, threshold))
+
+    assert [seed for seed, _ in shortlists] == candidates
+    for seed, others in shortlists:
+        accepted = [c for c in candidates if cosine_similarity(seed, c) >= threshold]
+        assert [c for c in others if cosine_similarity(seed, c) >= threshold] == accepted
+        assert all(cosine_similarity(seed, c) >= threshold - 1e-6 for c in others)
+    assert list(likely_matches([], threshold)) == []
 
 
 def test_one_publisher_repeating_itself_never_seeds_a_story(w):

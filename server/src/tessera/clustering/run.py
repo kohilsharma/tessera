@@ -8,16 +8,19 @@ from a different Publisher (no singleton Stories). The Curated Corpus is closed 
 Centroids are never computed here: they are pgvector's `avg` over accepted members (`accepted_centroid_sql`), the same expression
 the reference runs, so stored centroids are equal rather than merely close. The pairwise scores the reference computes in
 JavaScript doubles are computed here the same way, left to right over each vector (never `sum()`, which compensates since 3.12).
+numpy only shortlists the pairs worth that exact score.
 """
 
 import json
 import logging
 import math
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import numpy as np
 import sentry_sdk
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
@@ -33,6 +36,9 @@ from tessera.lib.text_modes import CLUSTERABLE_TEXT_MODES
 from tessera.synthesis import SynthesisProvider
 
 log = logging.getLogger("tessera.clustering")
+
+# Seeds scored per matrix product: bounds what a pass holds at once (256 rows of doubles against every candidate).
+MATCH_BLOCK = 256
 
 
 @dataclass
@@ -321,15 +327,30 @@ def _seed_story(conn: Connection, group: list[Candidate], clustering_run_id: uui
     )
 
 
+def likely_matches(candidates: list[Candidate], threshold: float) -> Iterator[tuple[Candidate, list[Candidate]]]:
+    """Each candidate with every candidate that could score at or above the threshold against it, itself included, in the given order.
+    The margin is far wider than the rounding between this product and `cosine_similarity`, which stays the one that decides."""
+    if not candidates:
+        return
+    unit = np.array([c.vector for c in candidates], dtype=float)
+    norms = np.sqrt([c.norm for c in candidates])
+    norms[norms == 0] = 1  # a zero vector scores 0 against everything, as in `cosine_similarity`
+    unit /= norms[:, None]
+    for start in range(0, len(candidates), MATCH_BLOCK):
+        near = unit[start:start + MATCH_BLOCK] @ unit.T >= threshold - 1e-9
+        for seed, row in zip(candidates[start:start + MATCH_BLOCK], near):
+            yield seed, [candidates[i] for i in np.flatnonzero(row)]
+
+
 def seed_stories(engine: Engine, candidates: list[Candidate], deps: ClusteringDeps, tally: dict[str, int], clustering_run_id: uuid.UUID) -> None:
     placed: set[uuid.UUID] = set()
-    # shortcut: greedy maximal cliques are O(n^3) in the worst case, as in the reference. Replace with an indexed graph/clique pass
-    # only if the hourly eligible backlog makes this measurable.
-    for seed in candidates:
+    # shortcut: the shortlist still compares every pair, about 3 seconds at 6,600 candidates. Move to an indexed search if the
+    # backlog grows tenfold.
+    for seed, others in likely_matches(candidates, deps.similarity_threshold):
         if seed.id in placed:
             continue
         corroborator = next(
-            (other for other in candidates
+            (other for other in others
              if other.id != seed.id and other.id not in placed and other.publisherId != seed.publisherId
              and cosine_similarity(seed, other) >= deps.similarity_threshold),
             None,
@@ -337,7 +358,7 @@ def seed_stories(engine: Engine, candidates: list[Candidate], deps: ClusteringDe
         if corroborator is None:
             continue
         group = [seed, corroborator]
-        for other in candidates:
+        for other in others:
             if any(member.id == other.id for member in group) or other.id in placed:
                 continue
             if all(cosine_similarity(member, other) >= deps.similarity_threshold for member in group):

@@ -20,6 +20,7 @@ dependencies = [
     "httpcore==1.0.9",
     "packaging==26.4",  # kombu's Redis transport imports it at runtime
     "sentry-sdk[celery,fastapi]==3.1.0",
+    "numpy==2.5.5",
 ]
 
 [project.scripts]
