@@ -21,15 +21,18 @@ def _normalized(expression: str) -> str:
     return f"btrim(regexp_replace(lower({expression}), '[^[:alnum:]]+', ' ', 'g'))"
 
 
-_CURATED_NAMES = ", ".join(f"('{name}', '{ticker}')" for name, ticker in CURATED_TICKERS.items())
+_HEADLINE_NAMES = ", ".join(f"(' {name} ', '{ticker}')" for name, ticker in CURATED_TICKERS.items())
+_NOT_THE_COMPANY = " (the amazon|amazon (rainforest|forest|river|basin|jungle|tribe)|(u s|us|house|senate) intel) "
 
-# One row per time an accepted member names an Entity that carries a Ticker: a GKG organization annotation, through the alias fold,
-# or a curated name in the Article's own headline. GDELT annotates only some of the RSS reporting, so without the headline a Story
-# can be about Nvidia and resolve to nothing. An all-lower-case match is the ordinary word ("US intel"), not the company.
-# shortcut: a headline can name a company's product or a namesake ("found in a Tesla"), and a company GDELT has not named yet has no
-# Entity to resolve to. Upgrade to an entity linker if wrong or missing panels show up often.
+# One row per time an accepted member names a listed company: a GKG organization annotation, through the alias fold to an Entity that
+# carries a Ticker, or a curated name in the Article's own headline. GDELT annotates only some of the RSS reporting, so without the
+# headline a Story can be about Nvidia and resolve to nothing. `_NOT_THE_COMPANY` is cut out of the headline first, and a name it
+# holds in all lower case is the ordinary word. A headline is not joined to an Entity, because the graph pass drops one whenever GDELT
+# names it too rarely: its Ticker stands in for the id, and its own spelling for the name. OFFSET 0 folds a headline once, not per name.
+# shortcut: a headline can name a company's product or a namesake ("found in a Tesla"). Upgrade to an entity linker if wrong panels
+# show up often.
 RESOLVED_TICKERS = f"""(
-  SELECT ts_a."id" AS "articleId", ts_a."storyId", ts_a."title", ts_e."id" AS "entityId", ts_e."canonicalName", ts_e."normalizedName",
+  SELECT ts_a."id" AS "articleId", ts_a."storyId", ts_a."title", ts_e."id"::text AS "entityId", ts_e."canonicalName", ts_e."normalizedName",
          ts_e."ticker"::text AS "ticker", false AS "fromHeadline"
     FROM "gkg_annotations" ts_ga
     JOIN "articles" ts_a ON ts_a."id" = ts_ga."articleId"
@@ -43,17 +46,17 @@ RESOLVED_TICKERS = f"""(
          AND ts_e."ticker" IS NOT NULL
    WHERE ts_ga."kind" = 'organization' AND ts_a."storyId" IS NOT NULL AND {accepted_membership_sql("ts_a")}
   UNION ALL
-  SELECT ts_a."id", ts_a."storyId", ts_a."title", ts_e."id", ts_e."canonicalName", ts_e."normalizedName", ts_e."ticker", true
+  SELECT ts_a."id", ts_a."storyId", ts_a."title", ts_n."ticker",
+         btrim(substr(ts_t."words", position(ts_n."name" IN ts_t."folded"), length(ts_n."name"))), btrim(ts_n."name"), ts_n."ticker", true
     FROM "articles" ts_a
-   CROSS JOIN LATERAL (SELECT ' ' || regexp_replace(ts_a."title", '[^[:alnum:]]+', ' ', 'g') || ' ' AS "words" OFFSET 0) ts_t
-    JOIN (
-         SELECT DISTINCT ON (n."ticker", n."name") n."ticker", n."name", e."id", e."canonicalName", e."normalizedName"
-           FROM (VALUES {_CURATED_NAMES}) n("name", "ticker")
-           JOIN "entities" e ON e."kind" = 'organization' AND e."ticker" = n."ticker"
-          ORDER BY n."ticker", n."name", (e."normalizedName" = n."name") DESC, e."normalizedName"
-       ) ts_e
-          ON position(' ' || ts_e."name" || ' ' IN lower(ts_t."words")) > 0
-         AND position(' ' || ts_e."name" || ' ' IN ts_t."words") = 0
+   CROSS JOIN LATERAL (
+         SELECT w AS "words", lower(w) AS "folded"
+           FROM (SELECT regexp_replace(' ' || regexp_replace(ts_a."title", '[^[:alnum:]]+', ' ', 'g') || ' ', '{_NOT_THE_COMPANY}', ' ', 'gi')) spaced(w)
+         OFFSET 0
+       ) ts_t
+    JOIN (VALUES {_HEADLINE_NAMES}) ts_n("name", "ticker")
+          ON position(ts_n."name" IN ts_t."folded") > 0
+         AND position(ts_n."name" IN ts_t."words") = 0
    WHERE ts_a."storyId" IS NOT NULL AND {accepted_membership_sql("ts_a")}
 )"""
 
@@ -79,10 +82,11 @@ def ticker_story_stats(session: Session, tickers: list[str]) -> dict[str, dict[s
     return {row["ticker"]: {"storyCount": row["storyCount"], "lastUpdatedAt": row["lastUpdatedAt"]} for row in rows}
 
 
-# Which organizations the panel is about is an ordering question: a Ticker a member Article's title names (through a curated name, or
-# the entity's canonical name or any alias, on the shared normalization) above one it is only mentioned in; then mentions (an
-# annotation row is one occurrence); then alphabetically, so the result is stable. The Story's own title is never read: it is
-# model-written at creation and may name no company at all. An Entity only a headline names is dropped when its Ticker is already here.
+# Which organizations the panel is about is an ordering question: one a member Article's title names (through its canonical name or any
+# alias, on the shared normalization) above one it is only mentioned in; then mentions (an annotation row is one occurrence); then
+# alphabetically, so the result is stable. The Story's own title is never read: it is model-written at creation and may name no
+# company at all. A company only a headline names is dropped when an annotated Entity already shows its Ticker, and that Entity takes
+# its place in the order.
 STORY_ENTITIES_SQL = f"""
     WITH resolved AS (
       SELECT ts.*, {_normalized('ts."title"')} AS "titleWords" FROM {RESOLVED_TICKERS} ts WHERE ts."storyId" = :story_id
@@ -108,15 +112,15 @@ STORY_ENTITIES_SQL = f"""
        GROUP BY r."entityId", r."canonicalName", r."ticker"
     ),
     ranked AS (
-      SELECT "id", "canonicalName", "ticker", "mentions",
-             bool_or("titled") OVER (PARTITION BY "ticker") AS "titled",
-             ROW_NUMBER() OVER (PARTITION BY "ticker" ORDER BY "mentions" DESC, "canonicalName") AS "place"
+      SELECT "id", "canonicalName", "ticker", "mentions", "titled",
+             bool_or("titled") OVER (PARTITION BY "ticker") AS "tickerTitled",
+             ROW_NUMBER() OVER (PARTITION BY "ticker" ORDER BY "mentions" > 0 DESC, "titled" DESC, "mentions" DESC, "canonicalName") AS "tickerRank"
         FROM counted
     )
     SELECT ranked.*, (COUNT(*) OVER ())::int AS "total"
       FROM ranked
-     WHERE "mentions" > 0 OR "place" = 1
-     ORDER BY "titled" DESC, "mentions" DESC, "canonicalName" ASC
+     WHERE "mentions" > 0 OR "tickerRank" = 1
+     ORDER BY ("titled" OR ("tickerTitled" AND "tickerRank" = 1)) DESC, "mentions" DESC, "canonicalName" ASC
      LIMIT 8
 """
 
