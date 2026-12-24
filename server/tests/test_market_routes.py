@@ -446,6 +446,62 @@ def test_an_alias_folds_a_surface_name_into_its_survivor(h, corpus):  # noqa: F8
     assert [p["entity"]["ticker"] for p in request(h, "GET", f"/stories/{story}").json()["market"]] == ["GOOGL"]
 
 
+def companies(h, corpus, *titles, annotated=()):  # noqa: F811
+    """The companies an Investor sees on a Story whose Articles carry these headlines, with GDELT naming `annotated` on the first."""
+    p = corpus.publisher("headline.example")
+    story = corpus.story("Headline story")
+    articles = [corpus.article(p, story, mode="metadata_only", title=title, text=None) for title in titles]
+    for surface, times in annotated:
+        annotate(h, articles[0], surface, times)
+    body = request(h, "GET", f"/stories/{story}").json()
+    panels = body["market"] or []
+    assert body["marketTotal"] == len(panels) == len({panel["entity"]["id"] for panel in panels})
+    return [(panel["entity"]["canonicalName"], panel["entity"]["ticker"]) for panel in panels]
+
+
+def test_a_headline_resolves_a_ticker_on_every_surface_with_no_annotation_and_no_entity(h, corpus):  # noqa: F811
+    assert companies(h, corpus, "Regulator opens a probe", "WSJ: SEC opens probe into Nvidia’s disclosures") == [("Nvidia", "NVDA")]
+    request(h, "POST", "/watchlist", json={"kind": "ticker", "value": "NVDA"})
+    assert request(h, "GET", "/dashboard/investor").json()["watchlist"][0]["stats"]["storyCount"] == 1
+    assert get(h, "/search", ticker="NVDA").json()["total"] == 2
+
+
+def test_a_headline_company_keeps_the_headlines_own_name(h, corpus):  # noqa: F811
+    organization(h, "Facebook", "META")
+    assert companies(h, corpus, "Meta sues a regulator") == [("Meta", "META")]
+
+
+@pytest.mark.parametrize("title", [
+    "US intel points to a new site", "Report: U.S. Intel Indicates a Plot", "Chief Faces Classified House Intel Hearing", "Intelligence chief resigns",
+    "Hunting for hidden fires in the Amazon", "Isolated Amazon tribe emerges", "Pineapple and metal prices rise",
+])
+def test_an_ordinary_word_or_place_in_a_headline_is_not_a_company(h, corpus, title):  # noqa: F811
+    assert companies(h, corpus, title) == []
+
+
+def test_a_company_still_counts_beside_the_ordinary_word(h, corpus):  # noqa: F811
+    assert companies(h, corpus, "Intel sues over leaked US intel") == [("Intel", "INTC")]
+
+
+def test_a_headline_never_repeats_a_ticker_and_its_annotated_entity_takes_the_place(h, corpus):  # noqa: F811
+    for name, ticker in (("Walt Disney", "DIS"), ("Nvidia", "NVDA")):
+        organization(h, name, ticker)
+    titles = ["Disney sues Google and YouTube"]
+    assert companies(h, corpus, *titles, annotated=[("Walt Disney", 1), ("Nvidia", 4)]) == [("Walt Disney", "DIS"), ("Google", "GOOGL"), ("Nvidia", "NVDA")]
+
+
+def test_a_headline_lifts_only_the_organization_it_names(h, corpus):  # noqa: F811
+    for name, ticker in (("Google", "GOOGL"), ("YouTube", "GOOGL"), ("Nvidia", "NVDA")):
+        organization(h, name, ticker)
+    ranked = companies(h, corpus, "Google and Nvidia sign a deal", annotated=[("YouTube", 5), ("Nvidia", 2), ("Google", 1)])
+    assert [name for name, _ in ranked] == ["Nvidia", "Google", "YouTube"]
+
+
+def test_a_headline_company_ranks_above_one_the_annotations_only_mention(h, corpus):  # noqa: F811
+    organization(h, "Nvidia", "NVDA")
+    assert companies(h, corpus, "Tesla and SpaceX end merger talks", annotated=[("Nvidia", 4)]) == [("Tesla", "TSLA"), ("Nvidia", "NVDA")]
+
+
 # --- market read ----------------------------------------------------------------------------------------------------------------
 
 class Spy(MockSynthesisProvider):

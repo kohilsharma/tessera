@@ -7,6 +7,8 @@ Story's panel attributes itself to is an *ordering* question — title match abo
 join shared by every surface that asks it. Items 1–7 are unchanged.
 Amended: 2026-12-24, by PV-26 (#219), before the first invitations to the Preview. Items 9 and 10 were
 added. Item 10 ends "the only one" in item 1 and adds `"equibles"` to the sources in item 3.
+Amended: 2026-12-24, after the first look at the Preview as an Investor. Item 11 was added: a headline
+resolves a Ticker, where item 8 read annotations alone.
 Depends on: ADR-0003 (provider-agnostic interfaces, env-configured providers, a Mock beside them),
 ADR-0033 (a provider is chosen on access and cost), ADR-0001 (course-first scope), the Phase 3.6
 spec §4
@@ -140,6 +142,20 @@ and became "is there any reason to keep two vendors". There is not.
 
    A cache key now names its provider, because a series carries no `source`, and a chart the Mock drew
    must not outlive a switch to a real one.
+11. **An Article's own headline resolves a Ticker too (added 2026-12-24).** Item 8's join read GKG
+   Annotations alone, and GDELT annotates only some of what the RSS connector brings: on the Preview 137
+   of 205 Stories held no annotated Article, so "SEC reportedly investigating Nvidia disclosures" had no
+   market data. A curated name in an accepted Article's title now resolves in the same one relation
+   (`RESOLVED_TICKERS`), so the panel, search and the watchlist agree.
+   - It needs no Entity. The hourly graph pass deletes an Entity once too few retained Articles name it,
+     and a price should not leave a Story for that. The panel's `entity.id` is then the Ticker, and its
+     name is the headline's own spelling.
+   - An annotated Entity with the same Ticker is shown instead, in the headline company's place under
+     item 8, so a headline never adds a second panel for a Ticker.
+   - "US Intel", "the Amazon" and a name in all lower case are not the company.
+   - The cost: a headline can still name a product or a namesake. A crime story about a body found in a
+     Tesla shows Tesla's price, and "Trump Fires Intel Chief" would show Intel's. The other way round,
+     "the Amazon warehouse strike" or a headline that also writes the name in lower case is missed.
 
 ## Consequences
 
