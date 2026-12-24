@@ -6,7 +6,7 @@ Amends: ADR-0041 (hosting target and backup destination, for now) and ADR-0015 (
 instance runs in containers; development stays native). Brings spec 07's deployment forward for
 the Preview only; where they differ, this record overrides spec 07.
 Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
-Amended 2026-12-24 (PV-19, #212): the instance runs in ap-south-2 (Hyderabad). No ap-south-1 zone had
+Amended 2026-12-24 (PV-19, #212, PR #260): the instance runs in ap-south-2 (Hyderabad). No ap-south-1 zone had
 t4g.small capacity that day; the price is the same. The backup bucket stays in ap-south-1.
 
 ## Context
