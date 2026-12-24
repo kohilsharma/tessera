@@ -197,7 +197,7 @@ sudo systemctl start tessera-pull.service
 
 Stop `tessera-pull.timer` before deliberate maintenance or a manual version pin.
 The timer cannot overlap its own service; manual pulls also share a file lock.
-The service allows 45 minutes for pulls, backups, graceful worker shutdown and
+The service allows 90 minutes for pulls, backups, graceful worker shutdown and
 smoke. A failed release leaves the previous digest receipt for the next retry.
 Channel tags are promoted separately; see the release section for partial
 promotion recovery.
@@ -252,8 +252,9 @@ Set `RESTIC_REPOSITORY` (the Preview S3 bucket),
 `RESTIC_PASSWORD_FILE` in `/etc/tessera/host.env`. The off-provider path must never
 be the development backup repository. Write the shared password to that root-only
 file, mode 0600; its second copy lives in the founder's password manager. Keep any
-rclone configuration root-only too. Initialize both repositories once before the
-first backup, with these settings exported privately:
+rclone configuration root-only too. Initialize both repositories once, before the
+first release: a deploy that fails after creating the database is retried behind a
+backup, which needs them. Export these settings privately first:
 
 ```bash
 restic init
@@ -261,8 +262,8 @@ restic -r "$RESTIC_REPOSITORY_OFFSITE" init --from-repo "$RESTIC_REPOSITORY" \
   --from-password-file "$RESTIC_PASSWORD_FILE" --copy-chunker-params
 ```
 
-S3 credentials on the instance come from its role. Instance-role access remains a
-go-live rehearsal check. A local rehearsal uses MinIO access keys in
+S3 credentials on the instance come from its role; restic needs no AWS key there.
+A local rehearsal uses MinIO access keys in
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`,
 `RESTIC_REPOSITORY=s3:http://127.0.0.1:9000/preview-backup`, and a new local directory
 for `RESTIC_REPOSITORY_OFFSITE`. Use the isolated local Preview stack and restored
