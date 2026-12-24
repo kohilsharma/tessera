@@ -150,7 +150,7 @@ as root with mode 0700 and privately write these root-owned files, each mode 060
 
 - `compose.env`, based on `compose.env.example`: set `COMPOSE_PROFILES=tunnel`,
   `POSTGRES_PASSWORD`, `PREVIEW_DATABASE`, `TUNNEL_ID`, `SERVER_IMAGE` and `WEB_IMAGE`.
-  Leave Beat off until the approved always-on cutover.
+  Leave Beat off until the latest Preview backup is restored, then set `tunnel,beat`.
 - `app.env`, based on `app.env.example`: application and provider settings.
 - `host.env`, based on `host/host.env.example`: `GHCR_USER`, a classic `GHCR_TOKEN`
   with only `read:packages`, and `PREVIEW_URL` (the Preview host's HTTPS URL).
@@ -224,8 +224,10 @@ shellcheck infra/preview/host/*.sh
 
 ## Scheduler and stopping
 
-Beat is absent by default. Enable it only for the approved always-on cutover, or
-briefly against an empty rehearsal database to test the lease:
+The Preview is always on and runs the only Beat (since 2026-12-24, #220): its
+`compose.env` has `COMPOSE_PROFILES=tunnel,beat`. Never start another Beat on a copy of
+its data. Beat is absent by default everywhere else. Enable it locally only
+briefly, against an empty rehearsal database, to test the lease:
 
 ```bash
 preview --profile beat up -d beat

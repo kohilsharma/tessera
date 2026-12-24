@@ -8,6 +8,7 @@ the Preview only; where they differ, this record overrides spec 07.
 Amended 2026-12-11 (PV-13, #206, PR #243): the Front is a locally-managed Cloudflare Tunnel.
 Amended 2026-12-24 (PV-19, #212, PR #260): the instance runs in ap-south-2 (Hyderabad). No ap-south-1 zone had
 t4g.small capacity that day; the price is the same. The backup bucket stays in ap-south-1.
+Amended 2026-12-24 (PV-27, #220): the always-on cutover happened; the Preview's database is the record.
 
 ## Context
 
@@ -61,6 +62,10 @@ two days, so the database fits the instance's disk and page cache.
 primary and the Preview's database is disposable. Going always-on is one cutover: restore the
 latest backup on the instance, stop the development Beat, and work on clones afterwards. Two
 primaries never ingest at once.
+
+_2026-12-24 (#220):_ the cutover happened. The Preview runs all the time with the only Beat, and its database
+is the record. The development Beat is stopped and disabled, and the development `tessera` database is a copy that
+no longer ingests. Nothing copies it over the Preview again: a refresh now goes from a Preview backup to development.
 
 **Serving rights stay open.** Invite-only limits who sees what Tessera serves; it grants no right
 to serve it. Terms Class serving (ADR-0032) is unchanged, and spec 07's requirement to settle
