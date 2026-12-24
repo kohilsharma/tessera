@@ -201,7 +201,8 @@ class EquiblesMarketProvider(_HttpProvider):
         for ticker in tickers:
             row = by_ticker.get(ticker.replace(".", "-"))  # a share class asked for as BRK.B is answered as BRK-B
             # Across a split they leave the previous close and the move out, and a move of 0 would be ours, not the market's.
-            if not row or not all(is_number(row.get(key)) for key in ("close", "change", "changePercent", "previousClose")) or row["close"] <= 0:
+            figures = [row.get(key) for key in ("close", "change", "changePercent", "previousClose")] if row else [None]
+            if not all(is_number(figure) and math.isfinite(figure) for figure in figures) or row["close"] <= 0:
                 result.append(None)
                 continue
             result.append({

@@ -127,11 +127,12 @@ and became "is there any reason to keep two vendors". There is not.
    and not a reader's.
 10. **Equibles is a second real provider, chosen by `MARKET_PROVIDER=equibles` (added 2026-12-24).**
    Tiingo stays the default whenever a key is set. Equibles is here because its terms offer a way to show
-   prices to other people, which Tiingo's free tier does not: written consent or a paid plan, with a
-   visible, followable credit beside the prices, which `QuoteSource` draws. On its Free plan:
+   prices to other people: written consent or a paid plan, with a visible, followable credit beside the
+   prices, which `QuoteSource` draws. A deployment chooses in its own environment. On its Free plan:
    - A Quote is the latest **close** and that day's move, not a live price. `asOf` is 21:00
-     UTC on that day, by when New York has closed in summer and in winter. On the day of a split it
-     reports no move, so that Ticker has no Quote until the next close.
+     UTC on that day, by when New York has closed in summer and in winter. On the day of a split, or
+     after a missing day, it reports no move, so that Ticker has no Quote and leaves the Story panel until
+     the next close.
    - One close a day and 100 requests a day mean the quote and series TTLs belong at 12 hours, not at
      their defaults.
    - Its `adjustedClose` accounts for splits and dividends, so the indicators read it as they read
@@ -148,10 +149,8 @@ and became "is there any reason to keep two vendors". There is not.
   that is how market data licensing works, and Twelve Data simply puts a $29/mo price on the same
   clause. What makes it acceptable here is exactly what ADR-0033 said about free-tier LLM providers:
   public data, no user PII, one demo machine, a course project with no commercial exposure
-  (ADR-0001). Not a licence. That reasoning covers one demo machine and not a deployment with
-  invited readers, whose provider is chosen by its own environment (#219). If this were ever to
-  become a product, market data is the line item that has to be bought first, and that is a fact about
-  the domain rather than a defect in the build.
+  (ADR-0001). Not a licence. If this were ever to become a product, market data is the line item that
+  has to be bought first, and that is a fact about the domain rather than a defect in the build.
 - **Two ADRs now share one criterion and one honest sentence.** ADR-0033 stopped this project claiming
   a no-training contract it did not have; this one declines to claim a display licence it does not
   have. The viva answer is the same shape in both places.
