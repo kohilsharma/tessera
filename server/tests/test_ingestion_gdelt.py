@@ -1,7 +1,7 @@
 """GDELT GKG and DOC parsing (S01-20, #139): ports of `backend/tests/gkg.test.ts` and `doc.test.ts`, widened.
 
 Every expected value is what the reference TS returned for the same input, recorded in `fixtures/ts_gdelt.json` by
-`tests/ts/gdelt_fixtures.ts` (the command is in its header). Nothing here is computed by the code under test, and nothing
+`tests/ts/gdelt_fixtures.ts` (the command is in its header), but for one catch-up plan (#270). Nothing here is computed by the code under test, and nothing
 reaches the network.
 """
 
@@ -65,8 +65,20 @@ def test_lastupdate_resolves_as_the_reference_does(item):
 
 
 @pytest.mark.parametrize("item", TS["catchUp"], ids=lambda c: f"{c['cursor']}->{c['current']}")
-def test_catch_up_plan_matches_the_reference(item):
-    assert attempt(lambda: vars(plan_gkg_catch_up(item["cursor"], item["current"]))) == item["result"]
+def test_catch_up_plan_matches_the_reference_up_to_the_cap(item):
+    expected = item["result"]
+    if item["cursor"] == "20260830100000":  # #270: the recording skips all 35 missed windows; ours reads the newest 8 of them
+        assert expected["value"] == {"stamps": ["20260830190000"], "skippedWindows": 35}
+        expected = {"value": {"stamps": [
+            "20260830170000", "20260830171500", "20260830173000", "20260830174500", "20260830180000", "20260830181500", "20260830183000",
+            "20260830184500", "20260830190000"], "skippedWindows": 27}}
+    assert attempt(lambda: vars(plan_gkg_catch_up(item["cursor"], item["current"]))) == expected
+
+
+@pytest.mark.parametrize(("cursor", "skipped"), [("20260830164500", 0), ("20260830163000", 1), ("20260830161500", 2)])
+def test_a_plan_at_the_cap_and_just_past_it_reads_the_same_nine_windows(cursor, skipped):
+    plan = plan_gkg_catch_up(cursor, "20260830190000")
+    assert (len(plan.stamps), plan.stamps[0], plan.stamps[-1], plan.skippedWindows) == (9, "20260830170000", "20260830190000", skipped)
 
 
 @pytest.mark.parametrize("item", TS["stampChecks"], ids=lambda c: repr(c["value"]))

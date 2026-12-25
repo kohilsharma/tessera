@@ -156,8 +156,8 @@ The canonical words for code, docs and conversation. Definitions describe the cu
 - **Window Cursor**: where a connector's source got to: GKG, the 14-digit stamp of the last finished
   15-minute window; RSS, `lastBuildDate`; Atom, `updated`; DOC, nothing (re-ranked, capped at 250).
   Read from the connector's succeeded runs. Gaps are normal: GKG heals windows up to a two-hour cap
-  (file names computed from the grid, never `masterfilelist.txt`); a wider gap is skipped and stated
-  on the run.
+  (file names computed from the grid, never `masterfilelist.txt`); of a wider gap it heals the newest
+  two hours, and the run states how many older windows it skipped.
 - **Record Cap**: the DOC API's 250-record limit with no paging. A run asks for the maximum and
   states on the IngestionRun when it hit the cap. _Avoid_: reading `discovered` as "everything that
   matched".

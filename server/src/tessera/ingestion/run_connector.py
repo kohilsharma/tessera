@@ -382,12 +382,12 @@ def last_processed_window(engine: Engine, connector_id: uuid.UUID) -> str | None
 def discover_gkg(engine: Engine, connector: ConnectorRow, deps: RunConnectorDeps) -> Discovery:
     """ADR-0018: poll `lastupdate.txt`, take the current 15-minute window, turn its rows into Articles. ADR-0024: GKG has no body
     and no snippet, so every row is the weakest rung, `metadata_only`, with genuinely null text. `lastupdate.txt` names only the
-    *current* window, so windows missed since the cursor are healed first, bounded by the catch-up cap."""
+    *current* window, so windows missed since the cursor are healed first, the newest ones up to the catch-up cap."""
     current = resolve_gkg_window_url(deps.fetch_text(connector.endpoint), connector.endpoint)
     held = last_processed_window(engine, connector.id)
     plan = plan_gkg_catch_up(held, current.stamp)
     notes = (
-        [f"skipped {plan.skippedWindows} missed window(s) before {current.stamp}: over the {MAX_CATCH_UP_WINDOWS}-window catch-up cap"]
+        [f"skipped {plan.skippedWindows} missed window(s) before {plan.stamps[0]}: over the {MAX_CATCH_UP_WINDOWS}-window catch-up cap"]
         if plan.skippedWindows > 0 else []
     )
     items: list[DiscoveredItem] = []
