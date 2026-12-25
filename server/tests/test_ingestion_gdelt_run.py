@@ -137,6 +137,16 @@ def test_the_annotation_of_a_non_location_is_sql_null_not_json_null(world):  # n
     assert [tuple(k) for k in kinds] == [("location", False, False), ("organization", True, False), ("person", True, False), ("theme", True, False)]
 
 
+def test_after_a_long_gap_a_refused_current_window_does_not_stop_the_connector(world):  # noqa: F811
+    """GDELT's CDN answered 404 for the newest windows for an hour on 2026-12-25; reading the current one alone never recovers."""
+    connector = world.connector(kind="gdelt_gkg", endpoint=GKG_ENDPOINT)
+    run_connector(world.engine, connector, gkg_deps("20260829190000", {"20260829190000": "ok"}))
+    windows = dict.fromkeys(["20260830170000", "20260830171500", "20260830173000", "20260830174500", "20260830180000", "20260830181500", "20260830183000"], "ok")
+    run = run_connector(world.engine, connector, gkg_deps("20260830190000", {**windows, "20260830184500": "refused", "20260830190000": "refused"}))
+    assert (run.status, run.cursor) == ("succeeded", "20260830183000")
+    assert run.errorSummary.startswith("skipped 87 missed window(s)")
+
+
 def test_a_gkg_run_on_a_disabled_connector_records_nothing(world):  # noqa: F811
     connector = world.connector(kind="gdelt_gkg", endpoint=GKG_ENDPOINT, enabled=False)
     assert run_connector(world.engine, connector, gkg_deps("20260830190000", {})) is None

@@ -31,7 +31,7 @@ RECORD_ID, DATE, SOURCE_DOMAIN, DOCUMENT_IDENTIFIER, THEMES, LOCATIONS, PERSONS,
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_CSV_BYTES = 32 * 1024 * 1024
 GKG_WINDOW_MS = 15 * 60 * 1000
-# Two hours: enough to heal a lunch break or a restart, short enough that a machine off all weekend refuses the backfill.
+# Two hours: enough to heal a lunch break or a restart, short enough that a machine off all weekend skips most of the backfill.
 MAX_CATCH_UP_WINDOWS = 8
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _MS = timedelta(milliseconds=1)
@@ -128,9 +128,9 @@ def plan_gkg_catch_up(cursor: str | None, current: str) -> GkgCatchUp:
     missed = (2 * (_epoch_ms(current_at) - start) + GKG_WINDOW_MS) // (2 * GKG_WINDOW_MS) - 1
     if missed < 0:  # the cursor is the current window, or ahead of it after an upstream clock correction
         return GkgCatchUp([], 0)
-    if missed > MAX_CATCH_UP_WINDOWS:
-        return GkgCatchUp([current], missed)
-    return GkgCatchUp([*(_format_stamp(start + (step + 1) * GKG_WINDOW_MS) for step in range(missed)), current], 0)
+    # Never the current window alone: GDELT's CDN can answer 404 for the newest files for an hour, and the cursor would never move.
+    skipped = max(0, missed - MAX_CATCH_UP_WINDOWS)
+    return GkgCatchUp([*(_format_stamp(start + (step + 1) * GKG_WINDOW_MS) for step in range(skipped, missed)), current], skipped)
 
 
 def is_gkg_window_stamp(value: str | None) -> bool:
