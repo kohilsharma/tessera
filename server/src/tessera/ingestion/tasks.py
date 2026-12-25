@@ -75,9 +75,18 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
 
     @app.task(name="heartbeat.ping.v1", bind=True)
     def heartbeat_ping_v1(task: Any) -> None:
-        heartbeat_url = task.app.worker_context.heartbeat_url
+        context = task.app.worker_context
+        heartbeat_url = context.heartbeat_url
         if not heartbeat_url:
             return
+        # A live worker answers pings even while open receipts block every connector, so ping only if jobs really get through.
+        with context.engine.connect() as conn:
+            if not conn.execute(text("""
+                SELECT EXISTS (SELECT 1 FROM ingestion_runs WHERE status = 'succeeded' AND "completedAt" > now() - interval '1 hour')
+                   AND NOT EXISTS (SELECT 1 FROM job_deliveries WHERE status IN ('queued', 'running', 'unknown') AND "startedAt" < now() - interval '1 hour')
+            """)).scalar_one():
+                log.warning("heartbeat withheld: no ingestion run succeeded in the last hour, or a job has been open for longer")
+                return
         # httpx's INFO request line contains the secret URL; quiet it for this call only, so fetch.py keeps its logs.
         httpx_log = logging.getLogger("httpx")
         level = httpx_log.level

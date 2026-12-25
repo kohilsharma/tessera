@@ -78,6 +78,8 @@ ln -sfn "$staging" "$TESSERA_OPT/ops.next"
 mv -Tf "$TESSERA_OPT/ops.next" "$TESSERA_OPT/ops"
 staging=
 
+# Before anything stops: an image that cannot be had must not leave the old release down.
+"$TESSERA_OPT/bin/tc" pull --quiet --policy missing
 volumes=$(docker volume ls --format '{{.Name}}')
 if grep -qx 'tessera-preview_postgres' <<<"$volumes"; then
   "$TESSERA_OPT/ops/host/backup.sh"

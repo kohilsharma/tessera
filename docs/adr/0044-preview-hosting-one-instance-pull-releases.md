@@ -87,7 +87,8 @@ differ from development ones, so ADR-0043's import and reconciliation apply.
   public IPv4 needs an Elastic IP (charged while stopped) or a DNS-editing token on the instance,
   and the address list, certificate and Caddy container are three more things to keep current.
 - **Zero-downtime deploys (Kamal).** A few seconds of restart per release is acceptable for an
-  invite-only Preview.
+  invite-only Preview. (2026-12-25: a release also stops the app for its backup's snapshot, about 4
+  minutes, and longer while the CPU is throttled. Still accepted.)
 
 ## Consequences
 

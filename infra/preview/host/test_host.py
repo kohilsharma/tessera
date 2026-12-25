@@ -83,4 +83,22 @@ elif args[0] not in ('pull', 'rm'):
     receipt.write_text("server@sha256:test\nweb@sha256:test\n")
     result = subprocess.run([str(host / "pull.sh")], env=env, capture_output=True, text=True)
     assert result.returncode == 0 and result.stdout.strip() == "unchanged", result.stderr
-print("PASS: units, missing config, extraction failure, secret trace refusal, unchanged release")
+    # An image that cannot be had fails the release before the backup stops anything.
+    receipt.write_text("old-server\nold-web\n")
+    docker.write_text(docker.read_text().replace("    sys.exit(42)\n", """    import pathlib
+    for name in ('compose.yaml', 'smoke.sh', 'host/pull.sh', 'host/backup.sh', 'host/restore-drill.sh', 'cloudflared/config.yml', 'scripts/restore-verify.sh', 'scripts/schema-fingerprint.sql'):
+        path = pathlib.Path(args[-1], name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('#!/usr/bin/env bash\\ntouch "$TESSERA_STATE/stopped-the-app"\\n')
+        path.chmod(0o755)
+elif args[0] == 'volume':
+    print('tessera-preview_postgres')
+"""))
+    tc = root / "opt/bin/tc"
+    tc.write_text("#!/usr/bin/env bash\n[[ $1 != pull ]] || exit 43\n")
+    tc.chmod(0o755)
+    result = subprocess.run([str(host / "pull.sh")], env=env, capture_output=True, text=True)
+    assert result.returncode == 43, result.stderr
+    assert not (root / "state/stopped-the-app").exists()
+    assert receipt.read_text() == "old-server\nold-web\n"
+print("PASS: units, missing config, extraction failure, secret trace refusal, unchanged release, missing image")
