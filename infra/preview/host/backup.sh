@@ -58,10 +58,13 @@ if (( ${#services[@]} )); then
   "$tc" stop "${services[@]}"
 fi
 "$restore_verify" snapshot --db "$PREVIEW_DATABASE" --out "$staging/snapshot"
-if (( ${#services[@]} )); then
-  "$tc" start "${services[@]}"
+# A release recreates containers next, so it starts them itself: a job begun in between would be cut off.
+if [[ ${TESSERA_BACKUP_LOCK_HELD:-0} != 1 ]]; then
+  if (( ${#services[@]} )); then
+    "$tc" start "${services[@]}"
+  fi
+  services=()
 fi
-services=()
 
 (cd "$staging" && restic backup --tag preview snapshot)
 restic -r "$RESTIC_REPOSITORY_OFFSITE" copy --from-repo "$RESTIC_REPOSITORY" \
@@ -71,4 +74,5 @@ for repository in "$RESTIC_REPOSITORY" "$RESTIC_REPOSITORY_OFFSITE"; do
   restic -r "$repository" forget --tag preview --group-by host,tags --keep-daily 7 --keep-weekly 4 --prune
   restic -r "$repository" check
 done
+services=()
 echo 'PASS: Preview backup stored and checked in both repositories'

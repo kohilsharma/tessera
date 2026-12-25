@@ -243,9 +243,9 @@ fetch connectors. `preview ps` must show no Beat before the profile is enabled.
 Use `preview stop` or `preview down` to stop the rehearsal. Workers have a
 15-minute grace period to finish a pass. Do not shorten it or kill a busy worker:
 an interrupted run can leave an unresolved `job_deliveries` receipt that needs
-operator reconciliation (see `server/README.md`, delivery receipts). Redis has no
-persistence; losing queued messages also requires receipt reconciliation. Keep
-the Postgres volume and upload directory until the rehearsal data is no longer
+operator reconciliation (see `server/README.md`, delivery receipts). Redis keeps
+its queue in the `redis` volume; losing it also requires receipt reconciliation.
+Keep the Postgres volume and upload directory until the rehearsal data is no longer
 needed. No restore, prune or migration command may target the founder's database.
 
 ## Backups and restore drill

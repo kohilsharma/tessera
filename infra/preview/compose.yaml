@@ -50,8 +50,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    # shortcut: no persistence, so queued tasks are lost on restart; add AOF if a lost tick matters.
-    command: [redis-server, --save, "", --appendonly, "no"]
+    # A queued job lost with its container leaves a receipt that blocks its connector until an operator clears it.
+    command: [redis-server, --save, "", --appendonly, "yes"]
+    volumes:
+      - redis:/data
     networks: [preview]
     healthcheck:
       <<: *health-timing
@@ -128,6 +130,7 @@ services:
 
 volumes:
   postgres:
+  redis:
 
 networks:
   preview:
