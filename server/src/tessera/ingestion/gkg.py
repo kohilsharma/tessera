@@ -128,7 +128,8 @@ def plan_gkg_catch_up(cursor: str | None, current: str) -> GkgCatchUp:
     missed = (2 * (_epoch_ms(current_at) - start) + GKG_WINDOW_MS) // (2 * GKG_WINDOW_MS) - 1
     if missed < 0:  # the cursor is the current window, or ahead of it after an upstream clock correction
         return GkgCatchUp([], 0)
-    # Never the current window alone: GDELT's CDN can answer 404 for the newest files for an hour, and the cursor would never move.
+    # Past the cap the reference read the current window alone. GDELT's CDN can answer 404 for the newest files for an hour, so a
+    # cursor that old would never move again; read the newest missed windows too (a deliberate divergence).
     skipped = max(0, missed - MAX_CATCH_UP_WINDOWS)
     return GkgCatchUp([*(_format_stamp(start + (step + 1) * GKG_WINDOW_MS) for step in range(skipped, missed)), current], skipped)
 

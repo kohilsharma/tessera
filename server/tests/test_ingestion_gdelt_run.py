@@ -1,5 +1,5 @@
-"""`run_connector` over a GKG window and the DOC API (S01-20, #139). The expected rows are the reference's: `tests/ts/gdelt_runs.ts`
-ran the same steps through the TypeScript `runConnector` and recorded what it left behind. Windows and result sets are committed
+"""`run_connector` over a GKG window and the DOC API (S01-20, #139). The expected rows are the reference's, but for the run after a
+long gap (#270): `tests/ts/gdelt_runs.ts` ran the same steps through the TypeScript `runConnector` and recorded what it left behind. Windows and result sets are committed
 captures served from memory, so nothing here touches the network."""
 
 import json
@@ -63,6 +63,13 @@ def test_the_same_windows_and_result_sets_leave_the_same_rows_as_the_reference(w
     """Articles, Publishers, annotations (the jsonb as text, so `12` against `12.0` and SQL NULL against JSON `null` both show),
     runs and enrichments. Ids and the run's own clocks are the only columns left out."""
     recorded = json.loads((FIXTURES / "ts_gdelt_runs.json").read_text(encoding="utf-8"))
+    # #270: after a gap of 12 missed windows the reference read the current one alone. Ours also reads the newest 8, each serving the
+    # same 4 rows here, so 9 windows of duplicates are found and 4 windows skipped.
+    after_gap, gap_run = recorded["steps"][8], recorded["rows"]["runs"][13]
+    assert after_gap["windows"] == {"20260830233000": "ok"} and gap_run["errorSummary"].startswith("skipped 12 missed window(s) before 20260830233000")
+    after_gap["windows"] = dict.fromkeys(["20260830213000", "20260830214500", "20260830220000", "20260830221500", "20260830223000", "20260830224500",
+                                          "20260830230000", "20260830231500", "20260830233000"], "ok")
+    gap_run.update(discovered=36, duplicate=36, errorSummary="skipped 4 missed window(s) before 20260830213000: over the 8-window catch-up cap")
     connectors = {}
     for step in recorded["steps"]:
         name = step["connector"]
@@ -137,6 +144,14 @@ def test_the_annotation_of_a_non_location_is_sql_null_not_json_null(world):  # n
     assert [tuple(k) for k in kinds] == [("location", False, False), ("organization", True, False), ("person", True, False), ("theme", True, False)]
 
 
+def test_a_gkg_run_on_a_disabled_connector_records_nothing(world):  # noqa: F811
+    connector = world.connector(kind="gdelt_gkg", endpoint=GKG_ENDPOINT, enabled=False)
+    assert run_connector(world.engine, connector, gkg_deps("20260830190000", {})) is None
+    assert world.sql("SELECT count(*) FROM ingestion_runs")[0][0] == 0
+
+
+# --- our own departure from the reference (#270) ------------------------------------------------------------------------------
+
 def test_after_a_long_gap_a_refused_current_window_does_not_stop_the_connector(world):  # noqa: F811
     """GDELT's CDN answered 404 for the newest windows for an hour on 2026-12-25; reading the current one alone never recovers."""
     connector = world.connector(kind="gdelt_gkg", endpoint=GKG_ENDPOINT)
@@ -144,13 +159,9 @@ def test_after_a_long_gap_a_refused_current_window_does_not_stop_the_connector(w
     windows = dict.fromkeys(["20260830170000", "20260830171500", "20260830173000", "20260830174500", "20260830180000", "20260830181500", "20260830183000"], "ok")
     run = run_connector(world.engine, connector, gkg_deps("20260830190000", {**windows, "20260830184500": "refused", "20260830190000": "refused"}))
     assert (run.status, run.cursor) == ("succeeded", "20260830183000")
-    assert run.errorSummary.startswith("skipped 87 missed window(s)")
-
-
-def test_a_gkg_run_on_a_disabled_connector_records_nothing(world):  # noqa: F811
-    connector = world.connector(kind="gdelt_gkg", endpoint=GKG_ENDPOINT, enabled=False)
-    assert run_connector(world.engine, connector, gkg_deps("20260830190000", {})) is None
-    assert world.sql("SELECT count(*) FROM ingestion_runs")[0][0] == 0
+    assert run.errorSummary.startswith("skipped 87 missed window(s) before 20260830170000")
+    caught_up = run_connector(world.engine, connector, gkg_deps("20260830191500", dict.fromkeys(["20260830184500", "20260830190000", "20260830191500"], "ok")))
+    assert (caught_up.status, caught_up.cursor, caught_up.errorSummary) == ("succeeded", "20260830191500", None)
 
 
 # --- the DOC and GKG fetchers --------------------------------------------------------------------------------------------------

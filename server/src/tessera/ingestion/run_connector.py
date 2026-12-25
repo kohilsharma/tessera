@@ -387,7 +387,7 @@ def discover_gkg(engine: Engine, connector: ConnectorRow, deps: RunConnectorDeps
     held = last_processed_window(engine, connector.id)
     plan = plan_gkg_catch_up(held, current.stamp)
     notes = (
-        [f"skipped {plan.skippedWindows} missed window(s) before {current.stamp}: over the {MAX_CATCH_UP_WINDOWS}-window catch-up cap"]
+        [f"skipped {plan.skippedWindows} missed window(s) before {plan.stamps[0]}: over the {MAX_CATCH_UP_WINDOWS}-window catch-up cap"]
         if plan.skippedWindows > 0 else []
     )
     items: list[DiscoveredItem] = []

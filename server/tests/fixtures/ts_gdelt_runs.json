@@ -73,14 +73,6 @@
       "kind": "gkg",
       "current": "20260830233000",
       "windows": {
-        "20260830213000": "ok",
-        "20260830214500": "ok",
-        "20260830220000": "ok",
-        "20260830221500": "ok",
-        "20260830223000": "ok",
-        "20260830224500": "ok",
-        "20260830230000": "ok",
-        "20260830231500": "ok",
         "20260830233000": "ok"
       }
     },
@@ -6451,13 +6443,13 @@
       {
         "connectorName": "GKG",
         "status": "succeeded",
-        "discovered": 36,
+        "discovered": 4,
         "inserted": 0,
         "enriched": 0,
-        "duplicate": 36,
+        "duplicate": 4,
         "rejectedByPolicy": 0,
         "failed": 0,
-        "errorSummary": "skipped 4 missed window(s) before 20260830233000: over the 8-window catch-up cap",
+        "errorSummary": "skipped 12 missed window(s) before 20260830233000: over the 8-window catch-up cap",
         "cursor": "20260830233000"
       },
       {
