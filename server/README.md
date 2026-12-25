@@ -266,7 +266,8 @@ local UUID. `web/parity/live/run-import.sh` is the live acceptance run: imported
 and graph resolution hourly at :20. Start the three existing workers in separate terminals, each with concurrency 1. Beat
 refuses another owner; Beat and workers refuse remaining BullMQ repeatables in their Redis. A 30-second lease renews at most
 every five seconds. Beat exits on lease loss or Redis failure; restart it after inspecting the outage. Missed intervals are
-not replayed. GKG's cursor still heals its bounded gap on the next connector run.
+not replayed. GKG's cursor still heals its bounded gap on the next connector run. The heartbeat ping is withheld when no ingestion
+run succeeded in the last hour, or when a delivery receipt of any pipeline has been open for longer: look for one before suspecting Beat.
 
 Upgrade a clone to Alembic `head` before starting workers or accepting Admin triggers. Revision `0003` adds `job_deliveries`;
 it does not change domain rows. Domain run history remains in Postgres and renders with workers stopped. Publication records

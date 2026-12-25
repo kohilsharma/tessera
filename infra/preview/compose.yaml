@@ -50,7 +50,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    # A queued job lost with its container leaves a receipt that blocks its connector until an operator clears it.
+    # A queued job lost with its container leaves a receipt that blocks its subject until an operator clears it.
     command: [redis-server, --save, "", --appendonly, "yes"]
     volumes:
       - redis:/data

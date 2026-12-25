@@ -23,10 +23,11 @@ with tempfile.TemporaryDirectory() as directory:
     tc.write_text("""#!/usr/bin/env bash
 case "$*" in
   'config --format json') printf '{"services":{"postgres":{"environment":{"POSTGRES_DB":"tessera_preview"}},"api":{"volumes":[{"target":"/data/uploads","source":"/unused"}]}}}';;
-  'ps --status running --services') printf 'postgres\\nredis\\napi\\nweb\\n';;
+  'ps --status running --services') printf 'postgres\\nredis\\napi\\nweb\\ngraph-worker\\nbeat\\n';;
   'ps -aq postgres') echo stopped-postgres;;
-  'stop api web') echo stopped > "$TESSERA_STATE/stopped";;
-  'start api web') echo restarted > "$TESSERA_STATE/restarted";;
+  'stop api web graph-worker beat') echo stopped > "$TESSERA_STATE/stopped";;
+  'start api web graph-worker beat') echo restarted > "$TESSERA_STATE/restarted";;
+  'start api web'|'start graph-worker beat') ;;
   *) echo "unexpected tc: $*" >&2; exit 99;;
 esac
 """)
@@ -48,7 +49,7 @@ esac
     assert (root / "state/restarted").exists(), result.stderr
     assert "must-not-be-traced" not in result.stdout + result.stderr
     assert not list((root / "state").glob(".backup.*"))
-    # With a good snapshot: a nightly backup restarts the app before the upload; a release leaves it stopped for its own `up`.
+    # With a good snapshot: a nightly backup restarts everything before the upload; a release holds the jobs back for its own `up`.
     ops = root / "opt/ops"
     (ops / "host").mkdir(parents=True)
     (ops / "scripts").mkdir()
@@ -56,7 +57,7 @@ esac
     log = root / "calls"
     tc.write_text(tc.read_text().replace("""#!/usr/bin/env bash
 """, f"""#!/usr/bin/env bash
-case $1 in stop|start) echo "$1" >> '{log}';; esac
+case $1 in stop|start) echo "$*" >> '{log}';; esac
 """))
     snapshot = ops / "scripts/restore-verify.sh"
     snapshot.write_text(f"""#!/usr/bin/env bash
@@ -68,16 +69,17 @@ echo snapshot >> '{log}'; mkdir -p "${{@: -1}}"
 """)
     for script in (snapshot, restic):
         script.chmod(0o755)
+    stop = "stop api web graph-worker beat"
     for extra, code, calls in (
-        ({}, 0, ["stop", "snapshot", "start", "upload"]),
-        ({"TESSERA_BACKUP_LOCK_HELD": "1"}, 0, ["stop", "snapshot", "upload"]),
-        ({"TESSERA_BACKUP_LOCK_HELD": "1", "RESTIC_EXIT": "44"}, 44, ["stop", "snapshot", "upload", "start"]),
+        ({}, 0, [stop, "snapshot", "start api web graph-worker beat", "upload"]),
+        ({"TESSERA_BACKUP_LOCK_HELD": "1"}, 0, [stop, "snapshot", "start api web", "upload"]),
+        ({"TESSERA_BACKUP_LOCK_HELD": "1", "RESTIC_EXIT": "44"}, 44, [stop, "snapshot", "start api web", "upload", "start graph-worker beat"]),
     ):
         log.unlink(missing_ok=True)
         result = subprocess.run([str(ops / "host/backup.sh")], env={**env, **extra}, capture_output=True, text=True)
-        assert (result.returncode, log.read_text().split()) == (code, calls), (extra, log.read_text(), result.stderr)
+        assert (result.returncode, log.read_text().splitlines()) == (code, calls), (extra, log.read_text(), result.stderr)
 print("PASS: failed snapshot restarts only previously running services; no secret trace or staging")
-print("PASS: a release's backup leaves the app stopped, and restarts it if the upload fails")
+print("PASS: a release's backup holds back the workers and Beat, and starts them if the upload fails")
 
 # A corrupt restored upload tree must not strand an unmarked drill database.
 with tempfile.TemporaryDirectory() as directory:

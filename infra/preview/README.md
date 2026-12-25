@@ -180,7 +180,8 @@ Do not execute it on the development machine.
 
 The first pull extracts Compose, the tunnel config and host tools from the server
 image into `/opt/tessera/ops`, so no checkout is needed. Later pulls do nothing
-when both recorded image digests match. A changed release runs the backup hook
+when both recorded image digests match. A changed release first downloads any
+missing image, so a bad one stops nothing, then runs the backup hook
 when present and a database volume exists, starts Compose, waits for health, then
 runs smoke including the schema check. A server release also refreshes the
 tunnel's mount. Only a successful smoke records digests and installs the newer
@@ -244,7 +245,9 @@ Use `preview stop` or `preview down` to stop the rehearsal. Workers have a
 15-minute grace period to finish a pass. Do not shorten it or kill a busy worker:
 an interrupted run can leave an unresolved `job_deliveries` receipt that needs
 operator reconciliation (see `server/README.md`, delivery receipts). Redis keeps
-its queue in the `redis` volume; losing it also requires receipt reconciliation.
+its queue and one-run lock keys in the `redis` volume; losing it also requires
+receipt reconciliation, and clearing a receipt also means clearing its key.
+Empty that volume before restoring another corpus, or old jobs run on it.
 Keep the Postgres volume and upload directory until the rehearsal data is no longer
 needed. No restore, prune or migration command may target the founder's database.
 
@@ -285,7 +288,9 @@ also backs up before restarting containers. Backup stops the running API, web,
 workers and Beat with Compose's graceful shutdown, snapshots the Preview database
 and uploads, and restarts those same services even if the snapshot fails. Beat
 stays off if it was off. Any backup failure (snapshot, upload, copy, prune or check) exits nonzero and blocks the release.
-The app resumes before restic uploads the snapshot.
+The app resumes before restic uploads the snapshot. In a release only the API and
+web do: the workers and Beat wait for the new version, so no job starts just
+before its containers are replaced.
 
 Backups carry the `preview` tag. Each run copies them to the second repository,
 keeps seven daily and four weekly snapshots per host/tag, prunes, and checks both

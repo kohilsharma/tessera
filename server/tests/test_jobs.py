@@ -88,31 +88,35 @@ def test_heartbeat_task_without_a_url_makes_no_request(redis_url, monkeypatch):
     app.tasks["heartbeat.ping.v1"].apply(throw=True)
 
 
-def finished_run(h, status="succeeded", minutes_ago=5):  # noqa: F811
+def finished_run(h, status="succeeded", minutes_ago=5):
     h.sql('INSERT INTO ingestion_runs (status, "startedAt", "completedAt") VALUES (:s, now() - interval \'2 hours\', now() - make_interval(mins => :m))',
           s=status, m=minutes_ago)
 
 
-@pytest.mark.parametrize("run", [None, ("failed", 5), ("succeeded", 61)])
-def test_heartbeat_is_withheld_when_no_ingestion_run_succeeded_in_the_last_hour(h, redis_url, monkeypatch, caplog, run):
+@pytest.mark.parametrize(("run", "open_receipt"), [(None, None), (("failed", 5), None), (("succeeded", 61), None), (("succeeded", 5), "queued"), (("succeeded", 5), "running")])
+def test_heartbeat_is_withheld_when_no_news_comes_in_or_a_job_is_stuck(h, redis_url, monkeypatch, caplog, run, open_receipt):
     """2026-12-25: every connector was blocked for eight hours while the pings, on the same worker, stayed green."""
     import tessera.ingestion.tasks as ingestion_tasks
 
     if run:
         finished_run(h, *run)
+    if open_receipt:
+        h.sql('INSERT INTO job_deliveries ("taskId", subject, status, "startedAt") VALUES (\'t\', \'s\', :s, now() - interval \'61 minutes\')', s=open_receipt)
     app = make_celery_app(redis_url)
     ingestion_tasks.register_tasks(app, SimpleNamespace(heartbeat_url="https://health.example/ping", engine=h._engine))
     monkeypatch.setattr(ingestion_tasks.httpx, "get", lambda *_args, **_kwargs: pytest.fail("heartbeat sent"))
 
     with caplog.at_level(logging.WARNING, logger="tessera.ingestion"):
         app.tasks["heartbeat.ping.v1"].apply(throw=True)
-    assert [record.getMessage() for record in caplog.records] == ["heartbeat withheld: no ingestion run succeeded in the last hour"]
+    assert [record.getMessage() for record in caplog.records] == [
+        "heartbeat withheld: no ingestion run succeeded in the last hour, or a job has been open for longer"]
 
 
 def test_heartbeat_task_gets_the_configured_url_once_without_logging_it(h, redis_url, r, monkeypatch, caplog):
     import tessera.ingestion.tasks as ingestion_tasks
 
     finished_run(h)
+    h.sql('INSERT INTO job_deliveries ("taskId", subject, status, "startedAt") VALUES (\'t\', \'s\', \'running\', now() - interval \'59 minutes\')')
     url = "https://health.example/ping"
     requests = []
 
@@ -133,7 +137,7 @@ def test_heartbeat_task_gets_the_configured_url_once_without_logging_it(h, redis
         app.tasks["heartbeat.ping.v1"].apply(throw=True)
     assert [(str(request.url), request.method) for request in requests] == [(url, "GET")]
     assert url not in caplog.text
-    assert h.sql("SELECT count(*) FROM job_deliveries")[0][0] == 0
+    assert h.sql("SELECT count(*) FROM job_deliveries")[0][0] == 1  # only the one above: a ping writes no receipt
     assert r.dbsize() == 0
 
 
