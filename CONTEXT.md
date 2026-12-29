@@ -85,6 +85,18 @@ The canonical words for code, docs and conversation. Definitions describe the cu
   No model writes it. _Avoid_: "generated timeline". (ADR-0020, ADR-0028)
 - **Story Milestone** *(product target)*: an evidence-backed development in a Story, dated by when
   the event occurred, distinct from publication time. (ADR-0041)
+- **Thread** *(product target)*: two or more Stories in date order that continue the same affair, put
+  together automatically. A Story is in at most one Thread, and a page shows at most five steps. It says
+  what came before, never that one Story caused another. A single Story's own reporting is its Timeline,
+  not a Thread. (ADR-0047) _Avoid_: calling one Story a thread.
+- **Grave Story** *(product target)*: a Story about deaths, attacks, war or disasters. It never appears on
+  the landing page or beside the kitten. A Story nobody could judge counts as Grave. (ADR-0046)
+- **Follow** *(product target)*: a Student's or Investor's choice to see on their desk what is new in a
+  Story, or in a later Story of its Thread, since they last opened it. Shown inside Tessera only; nothing
+  is sent. (ADR-0020, ADR-0047) _Avoid_: "subscribe", "alert".
+- **Edition** *(product target)*: the real news the landing page shows: one Thread, one Story told from
+  three sides, and a few companies. Made automatically, at most once a day; a part with nothing new keeps
+  what it had. (ADR-0047)
 - **Entity Relationship** *(product target)*: a typed, evidence-backed, dated assertion between
   Entities. Co-mention alone never establishes one. (ADR-0041)
 
@@ -108,7 +120,7 @@ The canonical words for code, docs and conversation. Definitions describe the cu
 - **Watchlist**: an Investor-owned set of Tickers and sectors.
 - **Role Theme**: the visual identity of a role (Student: Studio, Investor: Terminal, Admin and
   signed-out: Newsroom). Not user-overridable; light/dark is the reader's axis. `DESIGN.md` is the
-  contract.
+  contract. Replaced by one look for every role as spec 05 is built (ADR-0046).
 
 ## Roles
 

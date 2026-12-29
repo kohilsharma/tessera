@@ -4,6 +4,9 @@ Date: 2026-07-26
 Status: Accepted
 Supersedes: the "timeline change-detection cut" of ADR-0011 (monitoring stays cut)
 Depends on: ADR-0009 (Stories), ADR-0018 (ingestion timestamps)
+Amended 2026-12-29 (ADR-0047, spec 05): a reader can follow a Story, and their desk marks what is new since they
+last opened it, including later Stories in its Thread. That is a read over stored rows. Diffing texts, notifications
+and any delivery outside Tessera stay cut.
 
 ## Context
 

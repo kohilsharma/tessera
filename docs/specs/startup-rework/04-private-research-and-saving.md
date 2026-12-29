@@ -93,3 +93,7 @@ Public decisions: [ADR-0038](../../adr/0038-student-first-product-and-free-alpha
 Local context required, unavailable in a clean clone: `full-product-spec.md` (reviewed master; do not edit), `astra-spec-review-2026-10-25.md` (final correction verification), `current-plan.md`, `reader-journey.md`, `data-evidence-contract.md`, `research-register.md`, `decision-chronology.md`, `build-plan.md`, `specs-context-guide.md` (relevant private stage/cost context), `alpha-cost-envelope-2026-10-25.md`, and `fixed-cost-recheck-2026-10-25.md`. A private operating annex is required locally for actual budget caps and founder-time constraints; those personal values do not belong in this tracked specification. Research notes are evidence lineage, not independent authorization or proof of production suitability.
 
 This spec records a buildable contract, not an implemented capability. No source coverage, retrieval quality, provider policy, cost, or readiness result is claimed.
+
+**Changed by stage 05 (2026-12-29, [#273](https://github.com/kohilsharma/tessera/issues/273)).** Stage 05 runs before this one,
+so the "Handoff to 05" above is history: this stage builds its own screens in the style of ADR-0046, including the landing
+page's "Just ask." and the entry to research from a Story. Follow (stage 05) marks what is new in a Story; it saves nothing.

@@ -1,7 +1,7 @@
 # 31. Bureau retired; the product is themed by role
 
 Date: 2026-09-03
-Status: Accepted
+Status: Superseded by ADR-0046 (2026-12-29), page by page as spec 05 is built
 Rewritten: 2026-09-08, by chapter 02 of `docs/archive/course/plans/`. The Decision below is the current one; a
 note at the head of that section says exactly what changed and what did not. The Context is
 untouched — it is the measurement the rewrite rests on.

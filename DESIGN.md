@@ -3,6 +3,9 @@
 Source: the design canvas `docs/Tessera Directions.html` (from `docs/design-brief.md`). Every
 palette value is re-measured for contrast here.
 
+**Being replaced page by page.** Spec 05 brings one look for every role (ADR-0046). This file describes the pages
+it hasn't rebuilt yet.
+
 ---
 
 ## 1. North star

@@ -85,3 +85,7 @@ Public decisions: [ADR-0034](../../adr/0034-flashcards-own-frozen-evidence.md), 
 Local context required, unavailable in a clean clone: `full-product-spec.md` (reviewed master; do not edit), `astra-spec-review-2026-10-25.md` (final correction verification), `current-plan.md`, `reader-journey.md`, `learning-delivery-proposal.md`, `operations.md`, `readiness.md`, `specs-context-guide.md` (relevant private stage/cost context), `research-register.md`, and `decision-chronology.md`. The private operating annex is required locally for the actual budget and founder-time constraints. Research on retrieval practice and spaced review supports trying these behaviors, but does not establish that engagement mechanics improve current-affairs understanding or validate Tessera's outcomes.
 
 This spec incorporates the final Astra corrections: edited wording does not inherit support; new attempt meaning is preserved; missing legacy history remains honest; tutor starting choices are optional; adaptation can use relevant study results with a learner override; and goals/reminders have control checks. These are required observable behaviors, not a selected storage or model design.
+
+**Changed by stage 05 (2026-12-29, [#273](https://github.com/kohilsharma/tessera/issues/273)).** Stage 05 explains five hard
+words inside Stories; this stage adds more and may ask them back later. Reminders here also cover followed Stories:
+stage 05 shows what is new on the desk and sends nothing.

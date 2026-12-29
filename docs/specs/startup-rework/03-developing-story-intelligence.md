@@ -72,3 +72,10 @@ Local context required for later ticket derivation: `full-product-spec.md` (revi
 **Carried from stage 01 ([#180](https://github.com/kohilsharma/tessera/issues/180)).** Discrepancy rows left open at the stage 01 exit review (2026-11-17) for this spec's grilling. Full row text: `docs/verification/stage-01/discrepancies.md` (local, gitignored).
 
 - **D91, unmerge residue (open question).** Unmerging a Story restores the merged Story with its members, rejections, EvidenceSets, GenerationRuns and Briefs, and recomputes its centroid and span from its accepted members. The survivor gets only its centroid recomputed (`clustering/merge.py`), so it keeps the `firstSeenAt`/`lastSeenAt` and `lastUpdatedAt` the merge set. Decide whether unmerge recomputes the survivor's span from its remaining members.
+
+**Changed by stage 05 (2026-12-29, [#273](https://github.com/kohilsharma/tessera/issues/273)).** Stage 05 runs before this one.
+It connects Stories that continue the same affair into Threads (ADR-0047). This stage's milestones date events inside a
+Story and have to fit onto a Thread; decide at the start whether they replace its short headlines. This stage also builds
+two parts of the landing page in the style of ADR-0046: "Who's right?" (reports that differ on a number) and
+"Who knows who?" (a path of cited steps, only people and companies). "Redesigned reader UI (M5)" under Out of Scope is
+done by then.

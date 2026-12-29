@@ -14,10 +14,10 @@ Migration/current-visual parity is the first milestone; it is not the invited-al
 | Order | Specification | Required result before its exit | Context carried forward |
 |---|---|---|---|
 | 01 | [Preserve and migrate](01-preserve-and-migrate.md) | Recoverable reference, current behavior/data/UI on the selected stack, verified identity/schema/job transition and safe cutover. | Refreshed parity/schema/route inventory, exact evidence/vector/file ownership, known discrepancies and recovery evidence. |
+| 05 | [The new look, Threads and Follow](05-editorial-reader-experience.md) (runs second, decided 2026-12-29) | One look for everybody on phone and laptop, a landing page with current news, Stories connected into Threads, and Follow. | The look and its measured rules, the visitor test, Threads and their measured quality. |
 | 02 | [News evidence and bounded storage](02-news-evidence-and-storage.md) | Real usable independent input meets the predeclared source rubric; source revisions and measured storage changes preserve required meaning. | Selected source facts, provenance/version/date contracts, diagnostic results, actual resource/cost observations and retained evidence rules. |
 | 03 | [Developing Story intelligence](03-developing-story-intelligence.md) | Visitor-independent checked shared updates, meaningful milestones, focused Entity exploration and supported dated connections. | Evaluated support/publication contract, refresh timing/invalidation, stable Story/Entity meaning and correction cases. |
 | 04 | [Private research and saving](04-private-research-and-saving.md) | Supported scoped cross-Story answers and owned saved Briefs/notes with frozen evidence and deliberate refresh. | Retrieval/support evaluation, multi-Story owned-result contract, privacy and correction behavior. |
-| 05 | [Editorial reader experience](05-editorial-reader-experience.md) | Expressive editorial applied to the complete reader/research/saved-work flow on phone/laptop, with chosen depth and usable interaction. | Reviewed real-content direction, design contract, reusable patterns and observed journey checks. |
 | 06 | [Learning and tutor](06-learning-and-tutor.md) | Chosen study/test/review/progress and adaptable text tutoring, with preserved attempt meaning, controls and optional character/reminders. | Learning/support/scoring contracts, actual task/delivery costs and correction/control evidence. |
 | 07 | [Release and operation](07-release-and-operation.md) | All agreed journeys, admission/privacy, source/support/cost/resource and real recovery checks pass before five invitations. | Operating/recovery instructions, measured release evidence and the plan for the first post-invitation learning review. |
 
@@ -55,7 +55,7 @@ work advances. No parallel build is required by this organization.
 - Reuse shared checked output for ordinary public reads. One scheduling owner and domain handlers,
   bounded/reserved paid work and reconciliation of unknown provider outcomes protect operation.
   Automatic refresh and support checking need explicit actual-workload costing.
-- Preserve capable-reader restraint and the chosen Expressive editorial identity. Research,
+- Follow the look of ADR-0046, which replaced the Expressive editorial direction. Research,
   learning and explanation are chosen; the optional tutor character does not burden reading.
   Reuse suitable existing UI parts and purposeful motion without adding unrelated products.
 - Both private operating scenarios cover the same product and cohort. No scenario establishes
