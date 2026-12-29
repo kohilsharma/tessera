@@ -203,7 +203,7 @@ def write_report(out: str, report: dict, markdown: str) -> None:
 def clone_url(settings: Settings) -> URL:
     url = to_sqlalchemy_url(settings.database_url)
     refuse_reference_database(url)
-    if url.database == REFERENCE_DATABASE:  # `run` writes GenerationRuns: no override, not even TESSERA_ALLOW_REFERENCE
+    if url.database == REFERENCE_DATABASE:  # a harness is for clones, and `run` writes GenerationRuns: no override, not even TESSERA_ALLOW_REFERENCE
         raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': run the harness on a restored clone")
     return url
 

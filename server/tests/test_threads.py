@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tessera.clustering.thread_acceptance import measure, render, run_command
-from tessera.clustering.threads import Candidate, DatedStory, UnusablePick, earlier_stories, pick_earlier_story
+from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, earlier_stories, pick_earlier_story
 from tessera.db.guards import Refused
 from tessera.embeddings import to_vector_literal
 from tessera.settings import Settings
@@ -99,8 +99,8 @@ def test_the_curated_corpus_is_closed_in_both_directions(s):
 # --- the pick ----------------------------------------------------------------------------------------------------------------
 
 ASKING = DatedStory(uuid.uuid4(), "Death toll in the blast rises", on(22))
-BLAST = Candidate(uuid.uuid4(), "Blast at a factory", on(12), 0.8)
-FLOOD = Candidate(uuid.uuid4(), "Flood in the valley", on(14), 0.7)
+BLAST = EarlierStory(uuid.uuid4(), "Blast at a factory", on(12), 0.8)
+FLOOD = EarlierStory(uuid.uuid4(), "Flood in the valley", on(14), 0.7)
 
 
 def answer(value) -> str:
@@ -205,7 +205,7 @@ def test_right_wrong_missed_and_out_of_reach_are_counted_apart_for_each_part(aff
     # Three continue the blast: one found, one missed, one no model could find.
     assert (bar["continuing"], bar["found"], bar["missed"], bar["outOfReach"]) == (3, 1, 1, 1)
     assert bar["verdict"] == "not met"
-    page = render(report)
+    page = render({"provider": "p", "model": "m", "extraBody": {}, **report})
     for line in ("blast toll (2026-12-16) -> blast again (2026-12-03)", "other blast (2026-12-17) -> blast (2026-12-01)",
                  "blast trial (2026-12-18) -> blast toll (2026-12-16)", "blast song (2026-12-19) -> blast trial (2026-12-18)"):
         assert line in page

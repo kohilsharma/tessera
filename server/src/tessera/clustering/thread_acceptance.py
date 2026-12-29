@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Engine, create_engine, text
 
-from tessera.clustering.threads import Candidate, DatedStory, UnusablePick, curated_story_sql, earlier_stories, pick_earlier_story
+from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, curated_story_sql, earlier_stories, pick_earlier_story
 from tessera.db.guards import Refused
 from tessera.generation.acceptance import clone_url, named_synthesis, write_report
 from tessera.settings import Settings
@@ -45,10 +45,10 @@ def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, str |
     gone = {row["title"] for row in marks["stories"]} - {row["title"] for _, row in found if row}
     if unmarked or gone:
         raise Refused(f"the list doesn't fit this database: {len(unmarked)} Stories without a mark {unmarked[:3]}, {len(gone)} marks without a Story {sorted(gone)[:3]}")
-    return [(story, row["affair"]) for story, row in found if row]
+    return [(story, row["affair"]) for story, row in found]
 
 
-def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[Candidate]) -> dict:
+def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> dict:
     try:
         picked = pick_earlier_story(model, story, candidates)
     except UnusablePick as problem:
@@ -77,7 +77,7 @@ def _tally(rows: list[dict]) -> dict:
 def measure(engine: Engine, model: SynthesisProvider, marks: dict, max_calls: int, part: str = "all") -> dict:
     marked = _marked_stories(engine, marks)
     affair_of = {str(story.id): affair for story, affair in marked}
-    asked: list[tuple[DatedStory, list[Candidate]]] = []
+    asked: list[tuple[DatedStory, list[EarlierStory]]] = []
     rows = []
     for story, affair in marked:
         in_part = "bar" if story.firstSeenAt >= BAR_FROM else "tuning"
@@ -114,10 +114,11 @@ def render(report: dict) -> str:
     def link(row: dict, earlier: str) -> str:
         return f"- {report['titles'][row['id']]} -> {report['titles'][earlier]}"
 
-    lines = ["# Thread acceptance", ""]
-    if "model" in report:
-        lines += [f"Provider `{report['provider']}`, model `{report['model']}`, extra body `{json.dumps(report['extraBody'], sort_keys=True)}`.", ""]
-    lines += [f"Calls: {report['calls']} of the {report['callsNeeded']} needed, under a cap of {report['maxCalls']}. A Story with no candidate needs none."]
+    lines = [
+        "# Thread acceptance", "",
+        f"Provider `{report['provider']}`, model `{report['model']}`, extra body `{json.dumps(report['extraBody'], sort_keys=True)}`.", "",
+        f"Calls: {report['calls']} of the {report['callsNeeded']} needed, under a cap of {report['maxCalls']}. A Story with no candidate needs none.",
+    ]
     for name, t in report["parts"].items():
         rows = [r for r in report["stories"] if r["part"] == name]
         picked = [r for r in rows if r["picked"]]
@@ -126,7 +127,7 @@ def render(report: dict) -> str:
             f"- {t['stories']} Stories. The model connected {t['picks']}: {t['right']} right, {t['wrong']} wrong.",
             f"- {t['continuing']} are marked as continuing an earlier one: {t['found']} found, {t['missed']} missed, {t['outOfReach']} with none of its affair among the candidates.",
             f"- Unusable answers {t['unusable']}, failed calls {t['failed']}, not asked {t['notAsked']}.",
-            f"- Nine of ten right and half found: **{t['verdict']}**.",
+            f"- Nine of ten right and half found: **{t['verdict']}**. That rests on {t['picks']} picks and {t['continuing']} marked Stories, so one Story moves it a lot.",
         ]
         for title, links in (
             ("Right", [link(r, r["picked"]) for r in picked if r["right"]]),
