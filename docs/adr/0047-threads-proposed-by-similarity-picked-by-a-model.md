@@ -1,8 +1,9 @@
 # 47. Threads: similarity proposes, a model picks, nobody approves each one
 
 Date: 2026-12-29
-Status: Accepted; the pick is built and measured, and missed its bar twice on 2026-12-29 (#274: 7 of 9 picks
-right, then 24 of 27 with a stricter prompt and new Stories; nine of ten needed. Found: 7 of 11, then 24 of 27; half needed). Readers see no Thread until the founder decides what comes next
+Status: Accepted; the pick is built, and its bar is still open. With one question per Story it missed twice on
+2026-12-29 (#274: 7 of 9 picks right, then 24 of 27; nine of ten needed. Found: 7 of 11, then 24 of 27; half
+needed). It now asks in three orders (below), which waits for a test on new Stories. Readers see no Thread before that
 Depends on: ADR-0026 (clustering and its one threshold), ADR-0033 and ADR-0045 (hosted synthesis models)
 Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut)
 
@@ -26,9 +27,14 @@ Article membership, a centroid or a Story's title.
 A Thread says what came before, never that one Story caused another.
 
 **Similarity proposes, a model picks.** For each new Story, the nearest earlier Stories go to the synthesis
-model, which names the one it continues, or none. The new Story joins that one's Thread, or the two start one.
-An answer outside the proposed list is refused. If the call fails, the Story has no Thread, and nothing on
-screen claims one.
+model with titles and dates. The new Story joins the Thread of the one it continues, or the two start one. An
+answer that doesn't label exactly the proposed list is refused. If a call fails, the Story has no Thread, and
+nothing on screen claims one.
+
+**The model labels, code picks, and a link must survive the order of the list.** The model gives every proposal one
+of five labels: same event, follow-up, reaction, same topic, unrelated. The first three make a link. It is asked
+again with the list farthest first and oldest first, and only a link that each order repeats counts. The strongest
+label wins, then the nearest Story. Most Stories need one call, because the first answer leaves no link.
 
 **Measured before it is shown.** A list marked by hand comes first, with links that should be found and pairs
 that should not. The picker goes live only when it passes a bar set before the run.
@@ -47,10 +53,21 @@ outlet and link. No sentence is generated there: that would be a claim, and clai
 - **A lower similarity threshold.** The scores above overlap, so it would either miss real links or invent some.
 - **An Admin puts Threads together.** The most reliable, but it is a daily job, and the page goes stale without it.
 - **Wait for Story Milestones (spec 03).** They date events inside a Story. They do not link two Stories.
+- **One question, "which one does it continue?".** What missed the bar. It has to weigh eight Stories and choose at
+  once, and it links Stories that share a topic or an occasion.
+- **A second question about the chosen pair, with or without real headlines.** Compared on 2026-12-29 over the 304
+  marked Stories and 75 single Articles, in every combination of six list orders. One order: 90% right, 78% found.
+  One order and a check: 92 to 94%, 71%. Three orders that agree: 95%, 74%. Both: 95 to 96%, 67 to 68%. The orders
+  do as well as the check and need no second prompt and no Article text. These gaps are small for the sample.
+- **An approximate index for the proposals.** Not needed yet: comparing with every Story took 0.05 seconds at
+  10,000 Stories and 0.5 at 100,000. After that the HNSW index works, with pgvector's iterative scan on: it then
+  found all 256 proposals for 60 of 6,618 real Article vectors, and 244 with it off.
 
 ## Consequences
 
-- One more short model call per new Story, on the same provider that names Stories.
+- One to three more short model calls per new Story, on the same provider that names Stories: about $0.0003 for a
+  Story with proposals, at the peak price. The number doesn't grow with the corpus.
+- A changed model or prompt has to pass `tessera thread-acceptance` again, on Stories it was not tuned on.
 - Wrong links will happen. They cost a reader's trust, so the strict rule prefers a missing link to a wrong one.
 - A Story merge has to carry the Thread and the follows to the surviving Story, and an unmerge has to put them
   back.
