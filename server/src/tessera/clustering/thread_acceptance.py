@@ -7,7 +7,6 @@ holds the answers against affairs marked by hand. The connection is read only.
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 
 from sqlalchemy import Engine, create_engine, text
 
@@ -17,11 +16,10 @@ from tessera.generation.acceptance import clone_url, named_synthesis, write_repo
 from tessera.settings import Settings
 from tessera.synthesis import SynthesisProvider
 
-MARKS_VERSION = 1
+MARKS_VERSION = 2
 REPORT_VERSION = 1
-# The prompt may be worked on with Stories first seen before this. The bar counts for the others.
-BAR_FROM = datetime(2026, 12, 15, tzinfo=UTC)
-PARTS = {"bar": f"Counted for the bar: first seen from {BAR_FROM:%Y-%m-%d}", "tuning": f"For work on the prompt: first seen before {BAR_FROM:%Y-%m-%d}"}
+# The list says which part each Story is in. Once a `bar` run's answers have been read, its Stories are `tuning` ones.
+PARTS = {"bar": "Counted for the bar: Stories no prompt was tried on", "tuning": "Open to work on the prompt"}
 WORKERS = 4
 
 
@@ -33,8 +31,8 @@ def read_marks(path: str) -> dict:
     return doc
 
 
-def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, str | None]]:
-    """Every real Story on the database with its affair, oldest first. By id, else by title: a restored corpus may have new ids."""
+def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, dict]]:
+    """Every real Story on the database with its row on the list, oldest first. By id, else by title: a restored corpus may have new ids."""
     with engine.connect() as conn:
         stories = [DatedStory(r.id, r.title, r.firstSeenAt) for r in conn.execute(text(
             f'SELECT s."id", s."title", s."firstSeenAt" FROM "stories" s WHERE NOT {curated_story_sql("s")} ORDER BY s."firstSeenAt", s."id"'))]
@@ -45,7 +43,7 @@ def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, str |
     gone = {row["title"] for row in marks["stories"]} - {row["title"] for _, row in found if row}
     if unmarked or gone:
         raise Refused(f"the list doesn't fit this database: {len(unmarked)} Stories without a mark {unmarked[:3]}, {len(gone)} marks without a Story {sorted(gone)[:3]}")
-    return [(story, row["affair"]) for story, row in found]
+    return found
 
 
 def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> dict:
@@ -76,15 +74,15 @@ def _tally(rows: list[dict]) -> dict:
 
 def measure(engine: Engine, model: SynthesisProvider, marks: dict, max_calls: int, part: str = "all") -> dict:
     marked = _marked_stories(engine, marks)
-    affair_of = {str(story.id): affair for story, affair in marked}
+    affair_of = {str(story.id): mark["affair"] for story, mark in marked}
     asked: list[tuple[DatedStory, list[EarlierStory]]] = []
     rows = []
-    for story, affair in marked:
-        in_part = "bar" if story.firstSeenAt >= BAR_FROM else "tuning"
+    for story, mark in marked:
+        affair, in_part = mark["affair"], mark["part"]
         if part not in ("all", in_part):
             continue
         candidates = earlier_stories(engine, story.id)
-        continues = [str(s.id) for s, a in marked if affair and a == affair and s.firstSeenAt < story.firstSeenAt]
+        continues = [str(s.id) for s, m in marked if affair and m["affair"] == affair and s.firstSeenAt < story.firstSeenAt]
         near = {str(c.id) for c in candidates}
         rows.append({
             "id": str(story.id), "title": story.title, "firstSeen": f"{story.firstSeenAt:%Y-%m-%d}", "part": in_part, "affair": affair,

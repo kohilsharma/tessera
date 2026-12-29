@@ -170,16 +170,16 @@ class ByTitle:
 
 
 def marks(*rows) -> dict:
-    return {"version": 1, "stories": [{"id": str(i), "title": title, "affair": affair} for i, title, affair in rows]}
+    return {"version": 2, "stories": [{"id": str(i), "title": title, "affair": affair, "part": part} for i, title, affair, part in rows]}
 
 
 @pytest.fixture
 def affairs(s):
-    """Before 15 December: a blast and an unrelated flood. After: Stories that continue the blast, or don't."""
+    """For prompt work: a blast and an unrelated flood. For the bar: Stories that continue the blast, or don't."""
     rows = []
 
     def add(title, seen, affair, similarity=1.0):
-        rows.append((s.add(title, seen, similarity), title, affair))
+        rows.append((s.add(title, seen, similarity), title, affair, "tuning" if seen < on(15) else "bar"))
 
     add("blast", on(1), "the blast")
     add("flood", on(2), None)
@@ -276,5 +276,6 @@ def test_the_reference_is_refused_even_with_the_override(tmp_path, monkeypatch, 
 
 def test_the_committed_list_marks_every_story_once_and_every_affair_joins_two():
     rows = json.loads(MARKS.read_text())["stories"]
-    assert len(rows) == len({r["id"] for r in rows}) == len({r["title"] for r in rows}) == 204
+    assert len(rows) == len({r["id"] for r in rows}) == len({r["title"] for r in rows}) == 304
+    assert Counter(r["part"] for r in rows) == {"tuning": 204, "bar": 100}
     assert min(Counter(r["affair"] for r in rows if r["affair"]).values()) >= 2

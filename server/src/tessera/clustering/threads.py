@@ -61,10 +61,12 @@ def _prompt(story: DatedStory, candidates: list[EarlierStory]) -> str:
         *[f"{n}. {c.firstSeenAt:%Y-%m-%d}: {c.title}" for n, c in enumerate(candidates, 1)],
         "",
         "Which earlier story does the new one continue? It continues one only when both are about the same affair: the same event, or "
-        "a later development of it. Two stories about the same event count as one affair.",
-        "The same country, person, company or topic is not enough. When in doubt, answer null.",
+        "something that follows from that very event, such as a reaction to it, an inquiry, a court step, a result or a successor. "
+        "Two stories about the same event count as one affair.",
+        "The same country, person, company or topic is not enough. A war, a trade dispute or a company is a topic: two separate events in it "
+        "are two affairs. When in doubt, answer null.",
         "If several belong to the affair, choose the closest one.",
-        'Answer with {"continues": the number of the earlier story, or null}.',
+        'Answer with {"event": the event behind the new story, in at most ten words, "continues": the number of the earlier story, or null}.',
     ])
 
 
