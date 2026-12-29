@@ -44,3 +44,9 @@ STORY_NAMING_TIMEOUT_MS = 15_000
 
 # Shared with the Mock so its deterministic answer always passes naming validation (UTF-16 code units, as the reference counts).
 STORY_NAME_MAX_LENGTH = 120
+
+# What a Story's earlier ones must reach to be offered to the model that picks its Thread (ADR-0047). Fixed, not tuned:
+# `tessera thread-acceptance` measures with these.
+THREAD_MAX_CANDIDATES = 8
+THREAD_SIMILARITY_FLOOR = 0.60
+THREAD_PICK_TIMEOUT_MS = 15_000

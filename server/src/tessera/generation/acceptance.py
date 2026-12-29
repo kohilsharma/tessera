@@ -7,10 +7,11 @@ so it refuses the reference database with no override.
 
 import json
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from threading import Lock
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import URL, Engine, create_engine, text
 
 from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
@@ -19,7 +20,7 @@ from tessera.generation.run import GenerationDeps, run_generation
 from tessera.lib.list_query import js_trim
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
+from tessera.synthesis import SynthesisIdentity, SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
 
 CASES_VERSION = 1
 REPORT_VERSION = 1
@@ -83,15 +84,19 @@ class CallCapReached(BaseException):  # noqa: N818
 
 
 @dataclass
-class _Counted:
+class CountedSynthesis:
+    """The provider behind a hard cap on calls, also when several threads share it."""
+
     inner: SynthesisProvider
     max_calls: int
     calls: int = 0
+    _lock: Lock = field(default_factory=Lock, repr=False)
 
     def complete(self, request: SynthesisRequest) -> str:
-        if self.calls >= self.max_calls:
-            raise CallCapReached()
-        self.calls += 1
+        with self._lock:
+            if self.calls >= self.max_calls:
+                raise CallCapReached()
+            self.calls += 1
         return self.inner.complete(request)
 
 
@@ -101,7 +106,7 @@ def _plain(claim: dict) -> dict:
 
 def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_calls: int, extra_body: dict | None = None) -> dict:
     """`extra_body` is what the provider added to each request body (SYNTHESIS_THINKING, SYNTHESIS_EXTRA_BODY), recorded to reproduce the run."""
-    counted = _Counted(deps.synth, max_calls)
+    counted = CountedSynthesis(deps.synth, max_calls)
     counted_deps = replace(deps, synth=counted)  # the identity, so the reuse key, is unchanged
     cases: list[dict] = []
     run_ids: list[str] = []
@@ -191,34 +196,46 @@ def render_report(report: dict, title: str = "Generation acceptance") -> str:
     return "\n".join(lines) + "\n"
 
 
-def _write(out: str, report: dict, markdown: str) -> None:
+def write_report(out: str, report: dict, markdown: str) -> None:
     directory = Path(out)
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (directory / "report.md").write_text(markdown, encoding="utf-8")
 
 
-# --- the command ---------------------------------------------------------------------------------------------------------
+# --- the command, and what `tessera thread-acceptance` shares with it ----------------------------------------------------------
+
+def clone_url(settings: Settings) -> URL:
+    url = to_sqlalchemy_url(settings.database_url)
+    refuse_reference_database(url)
+    if url.database == REFERENCE_DATABASE:  # a harness is for clones, and `run` writes GenerationRuns: no override, not even TESSERA_ALLOW_REFERENCE
+        raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': run the harness on a restored clone")
+    return url
+
+
+def named_synthesis(settings: Settings, max_calls: int) -> tuple[SynthesisProvider, SynthesisIdentity, dict]:
+    """The configured provider, who it is, and what it adds to each request body (the Mock sends no body).
+    Refuses a Mock that nobody named, and a negative cap."""
+    if max_calls < 0:
+        raise Refused("--max-calls must be 0 or more")
+    identity = synthesis_provider_identity(settings)
+    if identity.provider == "mock" and js_trim(settings.synthesis_provider).lower() != "mock":  # ADR-0033: never a silent fallback
+        raise Refused("the synthesis provider resolves to the Mock because no key is set; set SYNTHESIS_PROVIDER=mock to mean it")
+    synth = create_synthesis_provider(settings)
+    return synth, identity, getattr(synth, "extra_body", {})
+
 
 def run_command(args, settings: Settings | None = None) -> int:
     try:
         settings = settings or Settings()  # type: ignore[call-arg]
-        url = to_sqlalchemy_url(settings.database_url)
-        refuse_reference_database(url)
-        if url.database == REFERENCE_DATABASE:  # `run` writes GenerationRuns: no override, not even TESSERA_ALLOW_REFERENCE
-            raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': run the harness on a restored clone")
+        url = clone_url(settings)
         deps = None
         if args.acceptance_command == "run":
-            if args.max_calls < 0:
-                raise Refused("--max-calls must be 0 or more")
-            identity = synthesis_provider_identity(settings)
-            if identity.provider == "mock" and js_trim(settings.synthesis_provider).lower() != "mock":  # ADR-0033: never a silent fallback
-                raise Refused("the synthesis provider resolves to the Mock because no key is set; set SYNTHESIS_PROVIDER=mock to mean it")
+            synth, identity, extra_body = named_synthesis(settings, args.max_calls)
             # As the API builds them (routes/generation.py), so a candidate is measured on the path readers use.
-            deps = GenerationDeps(create_synthesis_provider(settings), identity.provider, identity.model,
+            deps = GenerationDeps(synth, identity.provider, identity.model,
                                   settings.synthesis_max_tokens, settings.synthesis_timeout_ms,
                                   settings.evidence_near_duplicate_similarity)
-            extra_body = getattr(deps.synth, "extra_body", {})  # what the provider sends; the Mock sends no body
             cases_doc = read_cases(args.cases)
         engine = create_engine(url)
         try:
@@ -230,13 +247,13 @@ def run_command(args, settings: Settings | None = None) -> int:
                 return 0
             if args.acceptance_command == "run":
                 report = run_acceptance(engine, deps, cases_doc, args.max_calls, extra_body)
-                _write(args.out, report, render_report(report))
+                write_report(args.out, report, render_report(report))
                 t = report["totals"]
                 print(f"{t['attempted']} runs, {t['completed']} completed, {report['providerCalls']} provider calls"
                       + (" (stopped at the cap)" if report["stopped"] else "") + f"; wrote {args.out}/report.md and report.json")
                 return 0
             report = stored_report(engine, args.provider, args.model)
-            _write(args.out, report, render_report(report, "Generation acceptance: stored runs"))
+            write_report(args.out, report, render_report(report, "Generation acceptance: stored runs"))
             print(f"{report['totals']['attempted']} stored runs for {args.provider} {args.model}; wrote {args.out}/report.md and report.json")
             return 0
         finally:
