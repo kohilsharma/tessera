@@ -1,8 +1,8 @@
 # 47. Threads: similarity proposes, a model picks, nobody approves each one
 
 Date: 2026-12-29
-Status: Accepted; the pick is built and measured, and missed its bar on 2026-12-29 (#274: 7 of 9 picks right, nine of ten needed;
-7 of 11 found, half needed). Readers see no Thread until the founder decides what comes next
+Status: Accepted; the pick is built and measured, and missed its bar twice on 2026-12-29 (#274: 7 of 9 picks
+right, then 24 of 27 with a stricter prompt and new Stories; nine of ten needed. Found: 7 of 11, then 24 of 27; half needed). Readers see no Thread until the founder decides what comes next
 Depends on: ADR-0026 (clustering and its one threshold), ADR-0033 and ADR-0045 (hosted synthesis models)
 Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut)
 

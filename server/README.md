@@ -351,8 +351,8 @@ uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out D
 ## Thread acceptance (S05-01, #274; ADR-0047)
 
 Measures whether the configured model finds the earlier Story a new one continues, through `earlier_stories` and
-`pick_earlier_story` (`clustering/threads.py`), against `tests/fixtures/thread_marks.json`: an affair or none for each of the 204
-real Stories of the development copy, marked by hand before the first run. Run it on a clone of that database, never on `tessera`
+`pick_earlier_story` (`clustering/threads.py`), against `tests/fixtures/thread_marks.json`: an affair or none for each of the 304
+real Stories the Preview held on 2026-12-29, marked by hand before the runs. Run it on a clone with those Stories, never on `tessera`
 (refused even with `TESSERA_ALLOW_REFERENCE=1`). The connection is read only. The Mock only with `SYNTHESIS_PROVIDER=mock`.
 
 ```
@@ -360,8 +360,8 @@ uv run tessera thread-acceptance --marks tests/fixtures/thread_marks.json --out 
 ```
 
 - `--max-calls 0` asks nothing and says how many calls the run needs. A run cut off by the cap, or with a failed call, gets no verdict.
-- `--part tuning` asks only about Stories first seen before 2026-12-15, for work on the prompt. `bar` asks about the others, and
-  only those count: nine of ten picks right, and half of the Stories that continue one get a right pick.
+- The list puts each Story in a part. `--part tuning` asks only about those open to prompt work. `bar` asks about the others, and
+  only those count (once its answers are read, a `bar` Story can only be a `tuning` one): nine of ten picks right, and half of the Stories that continue one get a right pick.
 - `DIR/report.md` lists right, wrong and missed picks with both titles, and apart from them the marked links that weren't among the
   candidates. A wrong pick for a Story that does continue something is both wrong and missed.
 - A list that doesn't fit the database (a Story without a mark, a mark without a Story) is refused.
