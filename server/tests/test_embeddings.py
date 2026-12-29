@@ -25,7 +25,8 @@ from tessera.settings import Settings
 TS_VECTORS = json.loads((Path(__file__).parent / "fixtures" / "ts_mock_vectors.json").read_text())
 
 
-def test_gemini_transport_failure_marks_the_paid_outcome_unknown():
+@pytest.mark.parametrize("provider", ["openai", "gemini"])
+def test_an_embedding_timeout_is_raised_once_and_leaves_the_outcome_known(provider):
     from tessera.jobs import _UNKNOWN_PROVIDER
 
     calls = []
@@ -37,9 +38,11 @@ def test_gemini_transport_failure_marks_the_paid_outcome_unknown():
     token = _UNKNOWN_PROVIDER.set(False)
     try:
         with httpx.Client(transport=httpx.MockTransport(timeout)) as client:
+            embedder = (GeminiEmbeddingProvider("fake", "model", client=client) if provider == "gemini"
+                        else OpenAIEmbeddingProvider("fake", "model", "https://provider.example/v1", client=client))
             with pytest.raises(httpx.ReadTimeout):
-                GeminiEmbeddingProvider("fake", "model", client=client).embed_batch(["reporting"])
-        assert _UNKNOWN_PROVIDER.get() and len(calls) == 1
+                embedder.embed_batch(["reporting"])
+        assert not _UNKNOWN_PROVIDER.get() and len(calls) == 1
     finally:
         _UNKNOWN_PROVIDER.reset(token)
 

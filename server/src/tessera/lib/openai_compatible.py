@@ -18,7 +18,9 @@ RETRYABLE = {408, 409, 429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 5
 
 
-def post_json_with_retry(client: httpx.Client, url: str, api_key: str, body: Any, label: str, deadline: float | None = None) -> Any:
+def post_json_with_retry(client: httpx.Client, url: str, api_key: str, body: Any, label: str, deadline: float | None = None,
+                         *, repeatable: bool = False) -> Any:
+    """`repeatable`: a lost answer costs nothing to ask for again, so it doesn't block the job's next run (`tessera.jobs`)."""
     last_error = ""
     for attempt in range(MAX_ATTEMPTS):
         remaining = None if deadline is None else deadline - time.monotonic()
@@ -33,8 +35,9 @@ def post_json_with_retry(client: httpx.Client, url: str, api_key: str, body: Any
         try:
             res = client.post(url, json=body, headers={"Authorization": f"Bearer {api_key}"}, follow_redirects=False, **extra)
         except httpx.TransportError as error:
-            from tessera.jobs import mark_provider_outcome_unknown
-            mark_provider_outcome_unknown(error)
+            if not repeatable:
+                from tessera.jobs import mark_provider_outcome_unknown
+                mark_provider_outcome_unknown(error)
             raise
         if res.is_success:
             return res.json()

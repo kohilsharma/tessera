@@ -109,7 +109,25 @@ def test_heartbeat_is_withheld_when_no_news_comes_in_or_a_job_is_stuck(h, redis_
     with caplog.at_level(logging.WARNING, logger="tessera.ingestion"):
         app.tasks["heartbeat.ping.v1"].apply(throw=True)
     assert [record.getMessage() for record in caplog.records] == [
-        "heartbeat withheld: no ingestion run succeeded in the last hour, or a job has been open for longer"]
+        "heartbeat withheld: no ingestion run succeeded in the last hour, a job has been open for longer, or clustering keeps failing"]
+
+
+@pytest.mark.parametrize(("last_success_minutes_ago", "pinged"), [(None, False), (185, False), (125, True)])
+def test_heartbeat_is_withheld_when_no_clustering_pass_succeeds_for_three_hours(h, redis_url, monkeypatch, last_success_minutes_ago, pinged):
+    """A failed pass no longer leaves an open receipt when the embedding host is slow, so the ping has to look at the passes themselves."""
+    import tessera.ingestion.tasks as ingestion_tasks
+
+    finished_run(h)
+    passes = [("failed", 65), ("failed", 5)] + ([("succeeded", last_success_minutes_ago)] if last_success_minutes_ago else [])
+    for status, minutes in passes:
+        h.sql('INSERT INTO clustering_runs (status, "startedAt", "completedAt") VALUES (:s, now() - make_interval(mins => :m + 1), now() - make_interval(mins => :m))',
+              s=status, m=minutes)
+    sent = []
+    monkeypatch.setattr(ingestion_tasks.httpx, "get", lambda url, **_kwargs: sent.append(url) or httpx.Response(200, request=httpx.Request("GET", url)))
+    app = make_celery_app(redis_url)
+    ingestion_tasks.register_tasks(app, SimpleNamespace(heartbeat_url="https://health.example/ping", engine=h._engine))
+    app.tasks["heartbeat.ping.v1"].apply(throw=True)
+    assert bool(sent) is pinged
 
 
 def test_heartbeat_task_gets_the_configured_url_once_without_logging_it(h, redis_url, r, monkeypatch, caplog):
@@ -332,8 +350,7 @@ def test_the_heartbeat_renews_the_running_key_while_work_runs(h, r, monkeypatch,
     assert "worker lease renewal failed" not in caplog.text
 
 
-@pytest.mark.parametrize("provider", ["openai", "gemini"])
-def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r, provider):
+def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r):
     import httpx
     from tessera.lib.openai_compatible import post_json_with_retry
 
@@ -343,15 +360,40 @@ def test_a_caught_provider_timeout_still_blocks_future_paid_work(h, r, provider)
     def work():
         with httpx.Client(transport=httpx.MockTransport(unknown)) as client:
             with pytest.raises(httpx.ReadTimeout):
-                if provider == "openai":
-                    post_json_with_retry(client, "https://provider.example/chat/completions", "fake", {}, "naming")
-                else:
-                    from tessera.embeddings import GeminiEmbeddingProvider
-                    GeminiEmbeddingProvider("fake", "model", client=client).embed_batch(["reporting"])
+                post_json_with_retry(client, "https://provider.example/chat/completions", "fake", {}, "naming")
 
     run_delivery(h._engine, r, "paid", "timeout", work)
     assert h.sql('SELECT status FROM job_deliveries WHERE "taskId" = \'timeout\'') == [("unknown",)]
     assert run_delivery(h._engine, r, "paid", "later", lambda: pytest.fail("blind paid repeat")) is None
+
+
+def test_a_clustering_pass_after_an_embedding_timeout_runs_and_embeds_what_is_missing(h, r):
+    """The Preview, 2026-12-28: one slow embedding answer left the receipt `unknown`, and no Story was made for 19 hours."""
+    import httpx
+    from tessera.clustering.run import ClusteringDeps, run_clustering
+    from tessera.embeddings import MockEmbeddingProvider, OpenAIEmbeddingProvider
+
+    publisher = h.sql("INSERT INTO publishers (name, domain) VALUES ('Slow Wire', 'slow.example') RETURNING id")[0][0]
+    h.sql('INSERT INTO articles ("publisherId", title, url, "analysisText", "analysisTextMode", "publishedAt") '
+          "VALUES (:p, 'Flood', 'https://slow.example/a', 'The river rose.', 'feed_excerpt', now())", p=publisher)
+
+    def slow(_request):
+        raise httpx.ReadTimeout("the embedding host never answered")
+
+    def one_pass(embedder):
+        return lambda: run_clustering(h._engine, ClusteringDeps(embedder=embedder, namer=None))
+
+    def missing():
+        return h.sql("SELECT count(*) FROM articles WHERE embedding IS NULL AND url = 'https://slow.example/a'")[0][0]
+
+    key = "tessera:clustering:run:clustering-run"
+    with httpx.Client(transport=httpx.MockTransport(slow)) as client:
+        run_delivery(h._engine, r, key, "slow", one_pass(OpenAIEmbeddingProvider("fake", "model", "https://provider.example/v1", client=client)))
+    assert h.sql('SELECT status FROM clustering_runs ORDER BY "startedAt" DESC LIMIT 1') == [("failed",)] and missing() == 1
+    assert h.sql("SELECT status FROM job_deliveries WHERE \"taskId\" = 'slow'") == [("completed",)]
+
+    run_delivery(h._engine, r, key, "next", one_pass(MockEmbeddingProvider()))
+    assert h.sql('SELECT status FROM clustering_runs ORDER BY "startedAt" DESC LIMIT 1') == [("succeeded",)] and missing() == 0
 
 
 def test_a_transport_failure_before_the_request_left_does_not_block_paid_work(h, r):

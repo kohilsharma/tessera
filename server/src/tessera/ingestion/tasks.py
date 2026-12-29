@@ -84,8 +84,11 @@ def register_tasks(app: Celery, context: WorkerContext) -> None:
             if not conn.execute(text("""
                 SELECT EXISTS (SELECT 1 FROM ingestion_runs WHERE status = 'succeeded' AND "completedAt" > now() - interval '1 hour')
                    AND NOT EXISTS (SELECT 1 FROM job_deliveries WHERE status IN ('queued', 'running', 'unknown') AND "startedAt" < now() - interval '1 hour')
+                   AND (NOT EXISTS (SELECT 1 FROM clustering_runs WHERE status = 'failed' AND "completedAt" > now() - interval '3 hours')
+                        OR EXISTS (SELECT 1 FROM clustering_runs WHERE status = 'succeeded' AND "completedAt" > now() - interval '3 hours'))
             """)).scalar_one():
-                log.warning("heartbeat withheld: no ingestion run succeeded in the last hour, or a job has been open for longer")
+                log.warning("heartbeat withheld: no ingestion run succeeded in the last hour, a job has been open for longer, "
+                            "or clustering keeps failing")
                 return
         # httpx's INFO request line contains the secret URL; quiet it for this call only, so fetch.py keeps its logs.
         httpx_log = logging.getLogger("httpx")
