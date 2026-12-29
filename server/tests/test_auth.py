@@ -19,7 +19,7 @@ from sqlalchemy.engine import URL
 from tessera.app import create_app
 from tessera.auth.clerk import InMemoryClerk
 from tessera.auth.deps import require_role
-from tessera.auth.testing import TEST_PARTY, make_key_pair, sign_session
+from tessera.auth.testing import SESSION_HEADER, TEST_PARTY, make_key_pair, sign_session
 from tessera.auth.verifier import InvalidSession, JwtKeyVerifier
 from tessera.lib.encoding import JSONResponse
 from tessera.lib.routing import ExpressRoute
@@ -94,8 +94,9 @@ def test_me_without_a_bearer_header_is_401(h):
     lambda: sign_session(PRIVATE, "user_a", ttl=-120),
     lambda: sign_session(PRIVATE, "user_a", azp="https://evil.example"),
     lambda: sign_session(make_key_pair()[0], "user_a"),
-    lambda: jwt.encode({"sub": "user_a", "azp": TEST_PARTY, "exp": int(time.time()) + 60}, "secret", algorithm="HS256"),
-    lambda: jwt.encode({"sub": "user_a", "azp": TEST_PARTY}, PRIVATE, algorithm="RS256"),
+    lambda: jwt.encode({"sub": "user_a", "azp": TEST_PARTY, "exp": int(time.time()) + 60}, "secret", algorithm="HS256", headers=SESSION_HEADER),
+    lambda: jwt.encode({"sub": "user_a", "azp": TEST_PARTY}, PRIVATE, algorithm="RS256", headers=SESSION_HEADER),
+    lambda: jwt.encode(jwt.decode(sign_session(PRIVATE, "user_a"), options={"verify_signature": False}), PRIVATE, algorithm="RS256"),
 ])
 def test_me_with_a_bad_token_is_401(h, make):
     h.add_user("user_a")
