@@ -268,7 +268,8 @@ and graph resolution hourly at :20. Start the three existing workers in separate
 refuses another owner; Beat and workers refuse remaining BullMQ repeatables in their Redis. A 30-second lease renews at most
 every five seconds. Beat exits on lease loss or Redis failure; restart it after inspecting the outage. Missed intervals are
 not replayed. GKG's cursor still heals its bounded gap on the next connector run. The heartbeat ping is withheld when no ingestion
-run succeeded in the last hour, or when a delivery receipt of any pipeline has been open for longer: look for one before suspecting Beat.
+run succeeded in the last hour, when a delivery receipt of any pipeline has been open for longer, or when clustering passes fail and none
+has succeeded for three hours: look there before suspecting Beat.
 
 Upgrade a clone to Alembic `head` before starting workers or accepting Admin triggers. Revision `0003` adds `job_deliveries`;
 it does not change domain rows. Domain run history remains in Postgres and renders with workers stopped. Publication records
@@ -277,8 +278,9 @@ repeating work. A session advisory lock serializes the subject even if Redis los
 seconds. Completed receipts are retained, so old deliveries cannot repeat after Redis loss.
 
 There are no automatic task or publish retries. A killed worker leaves an unresolved `running` receipt; an uncertain broker
-write or provider transport failure leaves `unknown`. Later triggers are accepted but cannot start that subject until an
-operator reconciles the receipt. Never clear it solely because its Redis key expired. The full per-pipeline retry contract,
+write or a transport failure of a synthesis call leaves `unknown`. Later triggers are accepted but cannot start that subject until an
+operator reconciles the receipt. Never clear it solely because its Redis key expired. An embedding call is the exception: a lost
+answer fails the pass, and the next one embeds what is still missing. The full per-pipeline retry contract,
 inspection commands and clone drain rehearsal are in `docs/verification/stage-01/jobs.md` (local verification record).
 
 The switch from Node is done (S01-27, 2026-11-17) and `scripts/bullmq-jobs.cjs` went with the reference. Beat and the workers

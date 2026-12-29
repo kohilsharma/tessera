@@ -82,7 +82,8 @@ _NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 def mark_provider_outcome_unknown(error: httpx.TransportError) -> None:
-    """Any other transport failure may have followed a request the provider executed, so the delivery blocks until reconciled."""
+    """Any other transport failure may have followed a request the provider executed, so the delivery blocks until reconciled.
+    Embedding calls don't come here: repeating one is harmless, and blocking on it stopped all clustering (2026-12-28)."""
     if not isinstance(error, _NEVER_SENT):
         _UNKNOWN_PROVIDER.set(True)
 

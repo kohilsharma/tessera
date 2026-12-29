@@ -107,27 +107,22 @@ class GeminiEmbeddingProvider:
     def embed_batch(self, texts: list[str], kind: EmbeddingKind = "passage") -> list[list[float]]:
         if not texts:
             return []
-        try:
-            res = self.client.post(
-                f"{self.api_base.removesuffix('/')}/{self.model}:batchEmbedContents",
-                follow_redirects=True,
-                headers={"x-goog-api-key": self.api_key},
-                json={
-                    "requests": [
-                        {
-                            "model": f"models/{self.model}",
-                            "content": {"parts": [{"text": text}]},
-                            "taskType": "RETRIEVAL_QUERY" if kind == "query" else "RETRIEVAL_DOCUMENT",
-                            "outputDimensionality": EMBEDDING_DIMENSIONS,
-                        }
-                        for text in texts
-                    ]
-                },
-            )
-        except httpx.TransportError as error:
-            from tessera.jobs import mark_provider_outcome_unknown
-            mark_provider_outcome_unknown(error)
-            raise
+        res = self.client.post(
+            f"{self.api_base.removesuffix('/')}/{self.model}:batchEmbedContents",
+            follow_redirects=True,
+            headers={"x-goog-api-key": self.api_key},
+            json={
+                "requests": [
+                    {
+                        "model": f"models/{self.model}",
+                        "content": {"parts": [{"text": text}]},
+                        "taskType": "RETRIEVAL_QUERY" if kind == "query" else "RETRIEVAL_DOCUMENT",
+                        "outputDimensionality": EMBEDDING_DIMENSIONS,
+                    }
+                    for text in texts
+                ]
+            },
+        )
         if not res.is_success:
             raise RuntimeError(f"Gemini embedding request failed: {res.status_code} {res.text}")
         rows = res.json().get("embeddings") or []
@@ -166,7 +161,8 @@ class OpenAIEmbeddingProvider:
         body: dict = {"model": self.model, "input": self._inputs(texts, kind)}
         if self.input_style == "input_type":
             body["input_type"] = kind
-        parsed = post_json_with_retry(self.client, f"{self.api_base.removesuffix('/')}/embeddings", self.api_key, body, "embeddings")
+        parsed = post_json_with_retry(self.client, f"{self.api_base.removesuffix('/')}/embeddings", self.api_key, body, "embeddings",
+                                      repeatable=True)  # a vector is stored once it arrives, and the next pass embeds what is missing
         rows = parsed.get("data") or []
         if len(rows) != len(texts):
             raise RuntimeError(f"embedding batch returned {len(rows)} vectors for {len(texts)} inputs")
