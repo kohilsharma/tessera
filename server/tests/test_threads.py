@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tessera.clustering.thread_acceptance import measure, render, run_command
+from tessera.clustering.thread_acceptance import measure, read_marks, render, run_command
 from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, earlier_stories, pick_earlier_story
 from tessera.db.guards import Refused
 from tessera.embeddings import to_vector_literal
@@ -162,6 +162,12 @@ def test_the_same_event_goes_before_a_follow_up_and_then_the_nearest():
     assert pick_earlier_story(Labels(both), ASKING, [BLAST, FLOOD, TRIAL]) == FLOOD
 
 
+def test_the_strongest_label_any_order_gave_ranks_a_link():
+    blast = {BLAST.title: "follow_up"}
+    calls = [{**blast, FLOOD.title: "same_event"}, {**blast, FLOOD.title: "reaction"}, {**blast, FLOOD.title: "reaction"}]
+    assert pick_earlier_story(Labels(*calls), ASKING, [BLAST, FLOOD, TRIAL]) == FLOOD
+
+
 def test_one_candidate_has_one_order_and_needs_one_call():
     model = Labels({BLAST.title: "reaction"})
     assert pick_earlier_story(model, ASKING, [BLAST]) == BLAST
@@ -267,10 +273,16 @@ def test_the_bar_needs_nine_of_ten_right_and_half_found(affairs):
     assert run(affairs, {})[0]["parts"]["bar"]["verdict"] == "not met"  # no pick is not a perfect score
 
 
+def test_practice_stories_never_get_a_verdict(affairs):
+    report, _ = run(affairs, {"blast again": "blast"}, part="tuning")
+    assert (report["parts"]["tuning"]["right"], report["parts"]["tuning"]["verdict"]) == (1, "practice")
+    assert "**met**" not in render({"provider": "p", "model": "m", "extraBody": {}, **report})
+
+
 def test_the_cap_is_on_calls_and_an_incomplete_run_gets_no_verdict(affairs):
     picks = {"blast toll": "blast", "blast trial": "blast"}
-    report, model = run(affairs, picks, max_calls=6)
-    assert len(model.asked) == 6 and report["calls"] == 6
+    report, model = run(affairs, picks, max_calls=4, part="bar")  # it needs five
+    assert len(model.asked) == 4 and report["calls"] == 4
     assert report["parts"]["bar"]["notAsked"] > 0 and report["parts"]["bar"]["verdict"] == "incomplete"
     # One order for "flood", two for the four others; "blast" has nothing earlier and "blast song" nothing near.
     report, model = run(affairs, {}, max_calls=0)
@@ -302,6 +314,21 @@ def test_a_changed_id_is_found_by_title_and_a_list_that_does_not_fit_is_refused(
     affairs.add("not on the list", on(20))
     with pytest.raises(Refused, match="not on the list"):
         run(affairs, {})
+
+
+def test_an_unmarked_story_does_not_borrow_the_mark_of_one_with_its_title(affairs):
+    affairs.add("blast toll", on(20))
+    with pytest.raises(Refused, match="1 Stories without a mark .*blast toll"):
+        run(affairs, {})
+
+
+@pytest.mark.parametrize("wrong", [{"part": "Bar"}, {"affair": ""}])
+def test_a_mark_with_an_unknown_part_or_an_empty_affair_is_refused(affairs, tmp_path, wrong):
+    affairs.marks["stories"][0].update(wrong)
+    path = tmp_path / "marks.json"
+    path.write_text(json.dumps(affairs.marks))
+    with pytest.raises(Refused, match="blast"):
+        read_marks(str(path))
 
 
 def test_the_command_writes_a_report_and_nothing_to_the_database(affairs, tmp_path, capsys):

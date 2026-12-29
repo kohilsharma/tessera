@@ -47,7 +47,7 @@ def curated_story_sql(alias: str) -> str:
 def earlier_stories(engine: Engine, story_id: uuid.UUID) -> list[EarlierStory]:
     """The nearest Stories first seen before this one, nearest first. A `mixed` centroid has no one model, so it matches nothing.
     Ordered by the score and not by `<=>`: the HNSW index would filter after its approximate search and lose candidates.
-    shortcut: reads every centroid, half a second at 100,000 Stories; from there use the index with `hnsw.iterative_scan = strict_order`."""
+    shortcut: reads every centroid, 0.07 s at 10,000 Stories and 0.9 at 100,000; from there use the index with `hnsw.iterative_scan = strict_order`."""
     with engine.connect() as conn:
         rows = conn.execute(
             text('SELECT * FROM (SELECT e."id", e."title", e."firstSeenAt", 1 - (e."embedding" <=> s."embedding") AS similarity '
@@ -99,7 +99,9 @@ def _links(model: SynthesisProvider, story: DatedStory, listing: tuple[EarlierSt
 
 def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> EarlierStory | None:
     """The same question once per listing, up to three calls: a link counts only if every order repeats it, because a doubtful one changes with
-    the order. Stops as soon as no link is left. Then the strongest label wins, then the nearest. A failed call raises what the provider raised."""
+    the order. Stops as soon as no link is left. Then the strongest label any order gave wins, then the nearest. A failed call raises what the
+    provider raised.
+    shortcut: uncached, a Story is asked about once. Cache on a content hash (AGENTS.md) when something asks again."""
     agreed = {c.id: len(LINKS) for c in candidates}
     for listing in listings(candidates):
         if not agreed:

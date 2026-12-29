@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     thr = commands.add_parser("thread-acceptance", help="measure on a clone whether the model finds the earlier Story a new one continues (ADR-0047)")
     thr.add_argument("--marks", required=True, help="the list marked by hand: tests/fixtures/thread_marks.json")
     thr.add_argument("--out", required=True, help="directory for report.md and report.json")
-    thr.add_argument("--max-calls", type=int, required=True, help="never make more picks than this; 0 asks nothing and says how many a run needs")
+    thr.add_argument("--max-calls", type=int, required=True, help="never send more provider calls than this; 0 asks nothing and says how many a run needs at most")
     thr.add_argument("--part", choices=[*PARTS, "all"], default="all", help="work on the prompt with `tuning` alone; the bar counts for `bar`")
     reembed = commands.add_parser("re-embed", help="move every stored Article vector to the configured embedding model, then recompute Story centroids (ADR-0040)")
     reembed.add_argument("--apply", action="store_true", help="write; without it, print the counts and stop")

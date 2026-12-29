@@ -7,8 +7,9 @@ so it refuses the reference database with no override.
 
 import json
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from threading import Lock
 
 from sqlalchemy import URL, Engine, create_engine, text
 
@@ -83,15 +84,19 @@ class CallCapReached(BaseException):  # noqa: N818
 
 
 @dataclass
-class _Counted:
+class CountedSynthesis:
+    """The provider behind a hard cap on calls, also when several threads share it."""
+
     inner: SynthesisProvider
     max_calls: int
     calls: int = 0
+    _lock: Lock = field(default_factory=Lock, repr=False)
 
     def complete(self, request: SynthesisRequest) -> str:
-        if self.calls >= self.max_calls:
-            raise CallCapReached()
-        self.calls += 1
+        with self._lock:
+            if self.calls >= self.max_calls:
+                raise CallCapReached()
+            self.calls += 1
         return self.inner.complete(request)
 
 
@@ -101,7 +106,7 @@ def _plain(claim: dict) -> dict:
 
 def run_acceptance(engine: Engine, deps: GenerationDeps, cases_doc: dict, max_calls: int, extra_body: dict | None = None) -> dict:
     """`extra_body` is what the provider added to each request body (SYNTHESIS_THINKING, SYNTHESIS_EXTRA_BODY), recorded to reproduce the run."""
-    counted = _Counted(deps.synth, max_calls)
+    counted = CountedSynthesis(deps.synth, max_calls)
     counted_deps = replace(deps, synth=counted)  # the identity, so the reuse key, is unchanged
     cases: list[dict] = []
     run_ids: list[str] = []

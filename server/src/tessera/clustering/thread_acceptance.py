@@ -6,16 +6,15 @@ holds the answers against affairs marked by hand. The connection is read only.
 
 import json
 import sys
-import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import Engine, create_engine, text
 
 from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, curated_story_sql, earlier_stories, listings, pick_earlier_story
 from tessera.db.guards import Refused
-from tessera.generation.acceptance import clone_url, named_synthesis, write_report
+from tessera.generation.acceptance import CallCapReached, CountedSynthesis, clone_url, named_synthesis, write_report
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisProvider, SynthesisRequest
+from tessera.synthesis import SynthesisProvider
 
 MARKS_VERSION = 2
 REPORT_VERSION = 2
@@ -29,16 +28,21 @@ def read_marks(path: str) -> dict:
         doc = json.load(handle)
     if not isinstance(doc, dict) or doc.get("version") != MARKS_VERSION or not isinstance(doc.get("stories"), list):
         raise Refused(f"{path}: not a version {MARKS_VERSION} list of marked Stories")
+    wrong = [row for row in doc["stories"] if row["part"] not in PARTS or row["affair"] == ""]
+    if wrong:
+        raise Refused(f"{path}: a mark needs a part of {list(PARTS)}, and an affair or null: {wrong[:3]}")
     return doc
 
 
 def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, dict]]:
-    """Every real Story on the database with its row on the list, oldest first. By id, else by title: a restored corpus may have new ids."""
+    """Every real Story on the database with its row on the list, oldest first. By id; by title only for a row whose id is gone, since a
+    restored corpus may have new ids."""
     with engine.connect() as conn:
         stories = [DatedStory(r.id, r.title, r.firstSeenAt) for r in conn.execute(text(
             f'SELECT s."id", s."title", s."firstSeenAt" FROM "stories" s WHERE NOT {curated_story_sql("s")} ORDER BY s."firstSeenAt", s."id"'))]
     by_id = {row["id"]: row for row in marks["stories"]}
-    by_title = {row["title"]: row for row in marks["stories"]}
+    here = {str(story.id) for story in stories}
+    by_title = {row["title"]: row for row in marks["stories"] if row["id"] not in here}
     found = [(story, by_id.get(str(story.id)) or by_title.get(story.title)) for story in stories]
     unmarked = [story.title for story, row in found if row is None]
     gone = {row["title"] for row in marks["stories"]} - {row["title"] for _, row in found if row}
@@ -47,28 +51,10 @@ def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, dict]
     return found
 
 
-class _CapReached(Exception):
-    pass
-
-
-class _Capped:
-    """The model behind a hard cap. It counts calls, not picks: a pick is one to three."""
-
-    def __init__(self, model: SynthesisProvider, limit: int) -> None:
-        self.model, self.limit, self.calls, self.lock = model, limit, 0, threading.Lock()
-
-    def complete(self, request: SynthesisRequest) -> str:
-        with self.lock:
-            if self.calls >= self.limit:
-                raise _CapReached
-            self.calls += 1
-        return self.model.complete(request)
-
-
 def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> dict:
     try:
         picked = pick_earlier_story(model, story, candidates)
-    except _CapReached:
+    except CallCapReached:
         return {"outcome": "notAsked", "picked": None, "error": None}
     except UnusablePick as problem:
         return {"outcome": "unusable", "picked": None, "error": str(problem)}
@@ -77,13 +63,15 @@ def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierSt
     return {"outcome": "picked" if picked else "none", "picked": picked and str(picked.id), "error": None}
 
 
-def _tally(rows: list[dict]) -> dict:
+def _tally(part: str, rows: list[dict]) -> dict:
     count = {outcome: sum(1 for r in rows if r["outcome"] == outcome) for outcome in ("picked", "unusable", "failed", "notAsked")}
     right = sum(1 for r in rows if r["right"])
     continuing = [r for r in rows if r["continues"]]
     out_of_reach = sum(1 for r in continuing if not r["reachable"])
     if count["failed"] or count["notAsked"]:
         verdict = "incomplete"
+    elif part != "bar":
+        verdict = "practice"
     else:  # nine of ten picks right, and at least half of the marked ones found
         verdict = "met" if count["picked"] and right * 10 >= count["picked"] * 9 and right * 2 >= len(continuing) else "not met"
     return {
@@ -114,7 +102,7 @@ def measure(engine: Engine, model: SynthesisProvider, marks: dict, max_calls: in
             asked.append((story, candidates))
     if not rows:
         raise Refused(f"no Story on the list is in part {part}")
-    capped = _Capped(model, max_calls)
+    capped = CountedSynthesis(model, max_calls)
     with ThreadPoolExecutor(WORKERS) as pool:
         answers = list(pool.map(lambda pair: _ask(capped, *pair), asked))
     by_id = {row["id"]: row for row in rows}
@@ -125,7 +113,7 @@ def measure(engine: Engine, model: SynthesisProvider, marks: dict, max_calls: in
     return {
         "version": REPORT_VERSION, "maxCalls": max_calls, "callsAtMost": sum(len(listings(candidates)) for _, candidates in asked), "calls": capped.calls,
         "titles": {str(s.id): f"{s.title} ({s.firstSeenAt:%Y-%m-%d})" for s, _ in marked},
-        "parts": {name: _tally(of_part) for name in PARTS if (of_part := [r for r in rows if r["part"] == name])}, "stories": rows,
+        "parts": {name: _tally(name, of_part) for name in PARTS if (of_part := [r for r in rows if r["part"] == name])}, "stories": rows,
     }
 
 
@@ -145,8 +133,8 @@ def render(report: dict) -> str:
             "", f"## {PARTS[name]}", "",
             f"- {t['stories']} Stories. The model connected {t['picks']}: {t['right']} right, {t['wrong']} wrong.",
             f"- {t['continuing']} are marked as continuing an earlier one: {t['found']} found, {t['missed']} missed, {t['outOfReach']} with none of its affair among the candidates.",
-            f"- Unusable answers {t['unusable']}, failed calls {t['failed']}, not asked {t['notAsked']}.",
-            f"- Nine of ten right and half found: **{t['verdict']}**. That rests on {t['picks']} picks and {t['continuing']} marked Stories, so one Story moves it a lot.",
+            f"- Unusable answers {t['unusable']}, failed calls {t['failed']}, cut off by the cap {t['notAsked']}.",
+            "- Practice Stories: no verdict." if t["verdict"] == "practice" else f"- Nine of ten right and half found: **{t['verdict']}**. That rests on {t['picks']} picks and {t['continuing']} marked Stories, so one Story moves it a lot.",
         ]
         for title, links in (
             ("Right", [link(r, r["picked"]) for r in picked if r["right"]]),

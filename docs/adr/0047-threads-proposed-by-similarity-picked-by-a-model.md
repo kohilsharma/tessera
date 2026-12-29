@@ -59,8 +59,8 @@ outlet and link. No sentence is generated there: that would be a claim, and clai
   marked Stories and 75 single Articles, in every combination of six list orders. One order: 90% right, 78% found.
   One order and a check: 92 to 94%, 71%. Three orders that agree: 95%, 74%. Both: 95 to 96%, 67 to 68%. The orders
   do as well as the check and need no second prompt and no Article text. These gaps are small for the sample.
-- **An approximate index for the proposals.** Not needed yet: comparing with every Story took 0.05 seconds at
-  10,000 Stories and 0.5 at 100,000. After that the HNSW index works, with pgvector's iterative scan on: it then
+- **An approximate index for the proposals.** Not needed yet: comparing with every Story took 0.07 seconds at
+  10,000 Stories and 0.9 at 100,000. After that the HNSW index works, with pgvector's iterative scan on: it then
   found all 256 proposals for 60 of 6,618 real Article vectors, and 244 with it off.
 
 ## Consequences
