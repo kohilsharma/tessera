@@ -214,7 +214,8 @@ def clone_url(settings: Settings) -> URL:
 
 
 def named_synthesis(settings: Settings, max_calls: int) -> tuple[SynthesisProvider, SynthesisIdentity, dict]:
-    """The configured provider, who it is, and what it adds to each request body (the Mock sends no body)."""
+    """The configured provider, who it is, and what it adds to each request body (the Mock sends no body).
+    Refuses a Mock that nobody named, and a negative cap."""
     if max_calls < 0:
         raise Refused("--max-calls must be 0 or more")
     identity = synthesis_provider_identity(settings)

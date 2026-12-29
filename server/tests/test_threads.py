@@ -261,6 +261,16 @@ def test_right_wrong_missed_and_out_of_reach_are_counted_apart_for_each_part(aff
     json.dumps(report)
 
 
+def test_every_marked_link_that_was_not_offered_is_listed_also_when_others_were(affairs):
+    verdict = affairs.add("blast verdict", on(20))  # near every blast but the song
+    affairs.marks["stories"].append({"id": str(verdict), "title": "blast verdict", "affair": "the blast", "part": "bar"})
+    report, _ = run(affairs, {})
+    page = render({"provider": "p", "model": "m", "extraBody": {}, **report})
+    not_offered = page.split("### Marked links not among the candidates")[1].split("###")[0]
+    assert "blast verdict (2026-12-20) -> blast song (2026-12-19)" in not_offered and "-> blast trial" in not_offered
+    assert "blast verdict (2026-12-20) -> blast trial" not in not_offered
+
+
 def test_a_wrong_pick_for_a_story_that_continues_something_is_wrong_and_missed(affairs):
     bar = run(affairs, {"blast toll": "flood"})[0]["parts"]["bar"]
     assert (bar["picks"], bar["wrong"], bar["found"], bar["missed"]) == (1, 1, 0, 2)

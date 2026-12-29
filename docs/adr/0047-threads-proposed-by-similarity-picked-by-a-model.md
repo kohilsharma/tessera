@@ -61,13 +61,14 @@ outlet and link. No sentence is generated there: that would be a claim, and clai
   do as well as the check and need no second prompt and no Article text. These gaps are small for the sample.
 - **An approximate index for the proposals.** Not needed yet: comparing with every Story took 0.07 seconds at
   10,000 Stories and 0.9 at 100,000. After that the HNSW index works, with pgvector's iterative scan on: it then
-  found all 256 proposals for 60 of 6,618 real Article vectors, and 244 with it off.
+  found all 257 proposals for 60 of 7,479 real Article vectors, and 255 with it off.
 
 ## Consequences
 
 - One to three more short model calls per new Story, on the same provider that names Stories: about $0.0003 for a
   Story with proposals, at the peak price. The number doesn't grow with the corpus.
-- A changed model or prompt has to pass `tessera thread-acceptance` again, on Stories it was not tuned on.
+- A changed model, embedding model or prompt has to pass `tessera thread-acceptance` again, on Stories it was not tuned
+  on. The 0.60 floor belongs to the embedding model.
 - Wrong links will happen. They cost a reader's trust, so the strict rule prefers a missing link to a wrong one.
 - A Story merge has to carry the Thread and the follows to the surviving Story, and an unmerge has to put them
   back.

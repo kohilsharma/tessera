@@ -101,7 +101,7 @@ def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: 
     """The same question once per listing, up to three calls: a link counts only if every order repeats it, because a doubtful one changes with
     the order. Stops as soon as no link is left. Then the strongest label any order gave wins, then the nearest. A failed call raises what the
     provider raised.
-    shortcut: uncached, a Story is asked about once. Cache on a content hash (AGENTS.md) when something asks again."""
+    shortcut: uncached, so a retry after a failed call pays for the good ones again. Cache on a content hash (AGENTS.md) if retries add up."""
     agreed = {c.id: len(LINKS) for c in candidates}
     for listing in listings(candidates):
         if not agreed:

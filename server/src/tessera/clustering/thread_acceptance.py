@@ -140,7 +140,7 @@ def render(report: dict) -> str:
             ("Right", [link(r, r["picked"]) for r in picked if r["right"]]),
             ("Wrong", [link(r, r["picked"]) for r in picked if not r["right"]]),
             ("Missed (the newest marked candidate is shown)", [link(r, r["reachable"][-1]) for r in rows if r["reachable"] and not r["right"]]),
-            ("Not among the candidates (no model can find these)", [link(r, r["continues"][-1]) for r in rows if r["continues"] and not r["reachable"]]),
+            ("Marked links not among the candidates (no model can find these)", [link(r, i) for r in rows for i in r["continues"] if i not in r["reachable"]]),
             ("Unusable or failed", [f"- {report['titles'][r['id']]}: {r['error']}" for r in rows if r["error"]]),
         ):
             lines += ["", f"### {title}", "", *(links or ["None."])]
