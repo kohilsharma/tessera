@@ -6,21 +6,22 @@ holds the answers against affairs marked by hand. The connection is read only.
 
 import json
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import Engine, create_engine, text
 
-from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, curated_story_sql, earlier_stories, pick_earlier_story
+from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, curated_story_sql, earlier_stories, listings, pick_earlier_story
 from tessera.db.guards import Refused
 from tessera.generation.acceptance import clone_url, named_synthesis, write_report
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisProvider
+from tessera.synthesis import SynthesisProvider, SynthesisRequest
 
 MARKS_VERSION = 2
-REPORT_VERSION = 1
+REPORT_VERSION = 2
 # The list says which part each Story is in. Once a `bar` run's answers have been read, its Stories are `tuning` ones.
 PARTS = {"bar": "Counted for the bar: Stories no prompt was tried on", "tuning": "Open to work on the prompt"}
-WORKERS = 4
+WORKERS = 8
 
 
 def read_marks(path: str) -> dict:
@@ -46,9 +47,29 @@ def _marked_stories(engine: Engine, marks: dict) -> list[tuple[DatedStory, dict]
     return found
 
 
+class _CapReached(Exception):
+    pass
+
+
+class _Capped:
+    """The model behind a hard cap. It counts calls, not picks: a pick is one to three."""
+
+    def __init__(self, model: SynthesisProvider, limit: int) -> None:
+        self.model, self.limit, self.calls, self.lock = model, limit, 0, threading.Lock()
+
+    def complete(self, request: SynthesisRequest) -> str:
+        with self.lock:
+            if self.calls >= self.limit:
+                raise _CapReached
+            self.calls += 1
+        return self.model.complete(request)
+
+
 def _ask(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> dict:
     try:
         picked = pick_earlier_story(model, story, candidates)
+    except _CapReached:
+        return {"outcome": "notAsked", "picked": None, "error": None}
     except UnusablePick as problem:
         return {"outcome": "unusable", "picked": None, "error": str(problem)}
     except Exception as problem:  # noqa: BLE001  one failed call is a row in the report, not the end of the run
@@ -91,20 +112,20 @@ def measure(engine: Engine, model: SynthesisProvider, marks: dict, max_calls: in
         })
         if candidates:
             asked.append((story, candidates))
-    # A pick is one call, so cutting the list is the cap.
+    if not rows:
+        raise Refused(f"no Story on the list is in part {part}")
+    capped = _Capped(model, max_calls)
     with ThreadPoolExecutor(WORKERS) as pool:
-        answers = list(pool.map(lambda pair: _ask(model, *pair), asked[:max_calls]))
+        answers = list(pool.map(lambda pair: _ask(capped, *pair), asked))
     by_id = {row["id"]: row for row in rows}
     for (story, _), answer in zip(asked, answers):
         by_id[str(story.id)].update(answer)
-    for story, _ in asked[max_calls:]:
-        by_id[str(story.id)]["outcome"] = "notAsked"
     for row in rows:
         row["right"] = row["picked"] is not None and row["affair"] is not None and affair_of[row["picked"]] == row["affair"]
     return {
-        "version": REPORT_VERSION, "maxCalls": max_calls, "callsNeeded": len(asked), "calls": len(answers),
+        "version": REPORT_VERSION, "maxCalls": max_calls, "callsAtMost": sum(len(listings(candidates)) for _, candidates in asked), "calls": capped.calls,
         "titles": {str(s.id): f"{s.title} ({s.firstSeenAt:%Y-%m-%d})" for s, _ in marked},
-        "parts": {name: _tally([r for r in rows if r["part"] == name]) for name in PARTS if part in ("all", name)}, "stories": rows,
+        "parts": {name: _tally(of_part) for name in PARTS if (of_part := [r for r in rows if r["part"] == name])}, "stories": rows,
     }
 
 
@@ -115,7 +136,7 @@ def render(report: dict) -> str:
     lines = [
         "# Thread acceptance", "",
         f"Provider `{report['provider']}`, model `{report['model']}`, extra body `{json.dumps(report['extraBody'], sort_keys=True)}`.", "",
-        f"Calls: {report['calls']} of the {report['callsNeeded']} needed, under a cap of {report['maxCalls']}. A Story with no candidate needs none.",
+        f"Calls: {report['calls']}, under a cap of {report['maxCalls']}. These Stories need {report['callsAtMost']} at most: one to three each, none without a candidate.",
     ]
     for name, t in report["parts"].items():
         rows = [r for r in report["stories"] if r["part"] == name]
@@ -152,7 +173,7 @@ def run_command(args, settings: Settings | None = None) -> int:
         write_report(args.out, report, render(report))
         for name, t in report["parts"].items():
             print(f"{name}: {t['picks']} picks, {t['right']} right; {t['found']} of {t['continuing']} found; {t['verdict']}")
-        print(f"{report['calls']} of {report['callsNeeded']} calls; wrote {args.out}/report.md and report.json")
+        print(f"{report['calls']} calls, {report['callsAtMost']} at most without the cap; wrote {args.out}/report.md and report.json")
         return 0
     except (Refused, ValueError, OSError) as problem:
         print(f"refused: {problem}" if isinstance(problem, Refused) else f"failed: {problem}", file=sys.stderr)

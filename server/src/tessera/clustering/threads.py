@@ -1,4 +1,4 @@
-"""Which earlier Story does a Story continue (ADR-0047)? Similarity proposes, a model picks one of the proposals or none.
+"""Which earlier Story does a Story continue (ADR-0047)? Similarity proposes, a model labels the proposals, code picks one or none.
 
 `tessera thread-acceptance` measures this very path against a list marked by hand. Nothing here writes to the database.
 """
@@ -13,6 +13,17 @@ from sqlalchemy.engine import Engine
 from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_SIMILARITY_FLOOR
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
+
+# How a new Story may relate to an earlier one, as the prompt words it. The first three make a link, the strongest first.
+KINDS = {
+    "same_event": "both report one and the same event",
+    "follow_up": "the new story is what happened next in the earlier story's own event or dispute: a result, an inquiry, a court step, a new toll, "
+                 "a successor, the next step in the same matter",
+    "reaction": "in the new story somebody responds to the earlier story's event",
+    "same_topic": "the same country, person, company, war or kind of event, but a separate event",
+    "unrelated": "none of these",
+}
+LINKS = ("same_event", "follow_up", "reaction")
 
 SYSTEM = "You connect news stories that belong to one affair, for a news analysis system. Answer with a JSON object only."
 
@@ -35,7 +46,8 @@ def curated_story_sql(alias: str) -> str:
 
 def earlier_stories(engine: Engine, story_id: uuid.UUID) -> list[EarlierStory]:
     """The nearest Stories first seen before this one, nearest first. A `mixed` centroid has no one model, so it matches nothing.
-    Ordered by the score and not by `<=>`: the HNSW index would filter after its approximate search and lose candidates."""
+    Ordered by the score and not by `<=>`: the HNSW index would filter after its approximate search and lose candidates.
+    shortcut: reads every centroid, half a second at 100,000 Stories; from there use the index with `hnsw.iterative_scan = strict_order`."""
     with engine.connect() as conn:
         rows = conn.execute(
             text('SELECT * FROM (SELECT e."id", e."title", e."firstSeenAt", 1 - (e."embedding" <=> s."embedding") AS similarity '
@@ -49,41 +61,49 @@ def earlier_stories(engine: Engine, story_id: uuid.UUID) -> list[EarlierStory]:
 
 
 class UnusablePick(ValueError):
-    """The model answered, but not with a candidate or a clear none. Never read as none: a caller may ask again."""
+    """The model answered, but didn't label exactly the listed candidates. Never read as none: a caller may ask again."""
 
 
-def _prompt(story: DatedStory, candidates: list[EarlierStory]) -> str:
+def listings(candidates: list[EarlierStory]) -> list[tuple[EarlierStory, ...]]:
+    """The orders the candidates are shown in: nearest, farthest and oldest first. Orders that come out the same are asked once."""
+    return list(dict.fromkeys((tuple(candidates), tuple(reversed(candidates)), tuple(sorted(candidates, key=lambda c: c.firstSeenAt)))))
+
+
+def _prompt(story: DatedStory, listing: tuple[EarlierStory, ...]) -> str:
     return "\n".join([
         "A new story:",
         f"{story.firstSeenAt:%Y-%m-%d}: {story.title}",
         "",
         "Earlier stories:",
-        *[f"{n}. {c.firstSeenAt:%Y-%m-%d}: {c.title}" for n, c in enumerate(candidates, 1)],
+        *[f"{n}. {c.firstSeenAt:%Y-%m-%d}: {c.title}" for n, c in enumerate(listing, 1)],
         "",
-        "Which earlier story does the new one continue? It continues one only when both are about the same affair: the same event, or "
-        "something that follows from that very event, such as a reaction to it, an inquiry, a court step, a result or a successor. "
-        "Two stories about the same event count as one affair.",
-        "The same country, person, company or topic is not enough. A war, a trade dispute or a company is a topic: two separate events in it "
-        "are two affairs. When in doubt, answer null.",
-        "If several belong to the affair, choose the closest one.",
-        'Answer with {"event": the event behind the new story, in at most ten words, "continues": the number of the earlier story, or null}.',
+        "For each earlier story, say how the new one relates to it. Use exactly one of:",
+        *[f"{kind}: {meaning}" for kind, meaning in KINDS.items()],
+        "",
+        "A war, a trade dispute, a company or a politician is a topic: two separate events in it are same_topic. When in doubt, use same_topic.",
+        'Answer with {"event": the event behind the new story, in at most ten words, "relations": {"1": kind, "2": kind, ...}}.',
     ])
 
 
-def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> EarlierStory | None:
-    """At most one call. None is the model's answer (or there was nothing to ask about); a failed call raises what the provider raised."""
-    if not candidates:
-        return None
+def _links(model: SynthesisProvider, story: DatedStory, listing: tuple[EarlierStory, ...]) -> dict[uuid.UUID, int]:
+    """One call: the candidates it links, each with the strength of its label (0 is the strongest)."""
     raw = model.complete(SynthesisRequest(
-        task="thread_pick", system=SYSTEM, prompt=_prompt(story, candidates), json=True, max_tokens=200, temperature=0, timeout_ms=THREAD_PICK_TIMEOUT_MS,
+        task="thread_pick", system=SYSTEM, prompt=_prompt(story, listing), json=True, max_tokens=300, temperature=0, timeout_ms=THREAD_PICK_TIMEOUT_MS,
     ))
-    parsed = parse_model_object(raw)
-    if parsed is None or "continues" not in parsed:
-        raise UnusablePick(f"not an answer: {raw[:200]!r}")
-    number = parsed["continues"]
-    if number is None:
-        return None
-    # Every number parses as a float; `in range` refuses fractions, infinity and a place outside the list.
-    if not isinstance(number, float) or number not in range(1, len(candidates) + 1):
-        raise UnusablePick(f"not one of the {len(candidates)} candidates: {number!r}")
-    return candidates[int(number) - 1]
+    relations = (parse_model_object(raw) or {}).get("relations")
+    numbers = [str(n) for n in range(1, len(listing) + 1)]
+    if not isinstance(relations, dict) or set(relations) != set(numbers) or not all(isinstance(k, str) and k in KINDS for k in relations.values()):
+        raise UnusablePick(f"not one label for each of the {len(listing)} candidates: {raw[:200]!r}")
+    return {c.id: LINKS.index(relations[n]) for n, c in zip(numbers, listing) if relations[n] in LINKS}
+
+
+def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: list[EarlierStory]) -> EarlierStory | None:
+    """The same question once per listing, up to three calls: a link counts only if every order repeats it, because a doubtful one changes with
+    the order. Stops as soon as no link is left. Then the strongest label wins, then the nearest. A failed call raises what the provider raised."""
+    agreed = {c.id: len(LINKS) for c in candidates}
+    for listing in listings(candidates):
+        if not agreed:
+            break
+        links = _links(model, story, listing)
+        agreed = {i: min(strength, links[i]) for i, strength in agreed.items() if i in links}
+    return min((c for c in candidates if c.id in agreed), key=lambda c: agreed[c.id], default=None)

@@ -29,7 +29,8 @@ class MockSynthesisProvider:
             headline = match.group(1) if match else "unnamed cluster"
             return dumps({"title": utf16_prefix(f"[mock] {headline}", STORY_NAME_MAX_LENGTH), "category": "world"})
         if task == "thread_pick":
-            return dumps({"continues": None})  # a connection the Mock made up would look like a finding
+            # A connection the Mock made up would look like a finding.
+            return dumps({"relations": {m.group(1): "unrelated" for m in _NUMBERED.finditer(prompt)}})
         if task == "flashcard_questions":
             numbers = [int(m.group(1)) for m in _NUMBERED.finditer(prompt)]
             return dumps({"questions": [{"number": n, "question": f"[mock] what does claim {n} state?"} for n in numbers]})

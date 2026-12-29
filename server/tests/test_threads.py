@@ -5,6 +5,7 @@ Vectors are the fixture, as in `test_clustering.py`: a centroid `acos(s)` off th
 import argparse
 import json
 import math
+import re
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
@@ -101,14 +102,32 @@ def test_the_curated_corpus_is_closed_in_both_directions(s):
 ASKING = DatedStory(uuid.uuid4(), "Death toll in the blast rises", on(22))
 BLAST = EarlierStory(uuid.uuid4(), "Blast at a factory", on(12), 0.8)
 FLOOD = EarlierStory(uuid.uuid4(), "Flood in the valley", on(14), 0.7)
+TRIAL = EarlierStory(uuid.uuid4(), "Trial of a mayor", on(3), 0.65)
 
 
-def answer(value) -> str:
-    return json.dumps({"continues": value})
+def listed(request) -> list[str]:
+    """The candidate titles as this call lists them."""
+    return re.findall(r"^\d+\. \S+: (.+)$", request.prompt, re.M)
 
 
-def test_the_model_picks_one_candidate_from_titles_and_dates_only():
-    model = Scripted(answer(2))
+class Labels:
+    """Labels candidates by title, whatever their number; a title it wasn't given is unrelated. One dict per call, the last one repeats."""
+
+    def __init__(self, *calls: dict[str, str]) -> None:
+        self.calls, self.requests = calls, []
+
+    def complete(self, request) -> str:
+        self.requests.append(request)
+        kinds = self.calls[min(len(self.requests), len(self.calls)) - 1]
+        return answer(*[kinds.get(title, "unrelated") for title in listed(request)])
+
+
+def answer(*kinds) -> str:
+    return json.dumps({"event": "a blast", "relations": {str(n): kind for n, kind in enumerate(kinds, 1)}})
+
+
+def test_the_model_labels_candidates_from_titles_and_dates_only():
+    model = Labels({"Blast at a factory": "follow_up"})
     assert pick_earlier_story(model, ASKING, [FLOOD, BLAST]) == BLAST
     request = model.requests[0]
     assert (request.task, request.json) == ("thread_pick", True)
@@ -118,55 +137,79 @@ def test_the_model_picks_one_candidate_from_titles_and_dates_only():
         assert hidden not in request.prompt
 
 
-def test_none_is_an_answer():
-    assert pick_earlier_story(Scripted(answer(None)), ASKING, [BLAST, FLOOD]) is None
+def test_the_list_is_shown_nearest_farthest_and_oldest_first():
+    model = Labels({"Blast at a factory": "same_event"})
+    assert pick_earlier_story(model, ASKING, [BLAST, FLOOD, TRIAL]) == BLAST
+    assert [listed(r) for r in model.requests] == [
+        [BLAST.title, FLOOD.title, TRIAL.title], [TRIAL.title, FLOOD.title, BLAST.title], [TRIAL.title, BLAST.title, FLOOD.title]]
+
+
+@pytest.mark.parametrize("changed", [1, 2])
+def test_a_link_that_one_order_does_not_repeat_is_no_link(changed):
+    calls = [{BLAST.title: "follow_up"}] * 3
+    calls[changed] = {BLAST.title: "same_topic", FLOOD.title: "follow_up"}
+    assert pick_earlier_story(Labels(*calls), ASKING, [BLAST, FLOOD, TRIAL]) is None
+
+
+def test_no_link_in_the_first_order_ends_it_after_one_call():
+    model = Labels({BLAST.title: "same_topic"})
+    assert pick_earlier_story(model, ASKING, [BLAST, FLOOD, TRIAL]) is None
+    assert len(model.requests) == 1
+
+
+def test_the_same_event_goes_before_a_follow_up_and_then_the_nearest():
+    both = {BLAST.title: "follow_up", FLOOD.title: "same_event", TRIAL.title: "same_event"}
+    assert pick_earlier_story(Labels(both), ASKING, [BLAST, FLOOD, TRIAL]) == FLOOD
+
+
+def test_one_candidate_has_one_order_and_needs_one_call():
+    model = Labels({BLAST.title: "reaction"})
+    assert pick_earlier_story(model, ASKING, [BLAST]) == BLAST
+    assert len(model.requests) == 1
 
 
 def test_no_candidates_means_none_without_a_call():
-    model = Scripted()
+    model = Labels({})
     assert pick_earlier_story(model, ASKING, []) is None
     assert model.requests == []
 
 
-@pytest.mark.parametrize("value", [0, 3, -1, 1.5])
-def test_an_answer_outside_the_list_is_refused(value):
-    with pytest.raises(UnusablePick):
-        pick_earlier_story(Scripted(answer(value)), ASKING, [BLAST, FLOOD])
-
-
-@pytest.mark.parametrize("raw", ["no idea", "{}", '{"continues": "Blast at a factory"}', '{"continues": true}', '{"continues": [1]}', '{"continues": 1e999}'])
-def test_unusable_output_is_not_read_as_none(raw):
+@pytest.mark.parametrize("raw", [
+    "no idea", "{}", '{"relations": null}', '{"relations": ["follow_up", "unrelated"]}',
+    answer("follow_up"), answer("follow_up", "unrelated", "follow_up"), answer("follow_up", "maybe"), answer("follow_up", None), answer("follow_up", ["unrelated"]),
+    '{"relations": {"0": "follow_up", "1": "unrelated"}}', '{"relations": {"1": "unrelated", "2": "unrelated", "Blast at a factory": "follow_up"}}',
+])
+def test_an_answer_that_does_not_label_exactly_the_listed_candidates_is_refused(raw):
     with pytest.raises(UnusablePick):
         pick_earlier_story(Scripted(raw), ASKING, [BLAST, FLOOD])
 
 
-def test_a_failed_call_is_the_callers_to_handle():
+def test_a_failed_call_is_the_callers_to_handle_even_after_a_good_one():
     with pytest.raises(RuntimeError, match="host down"):
-        pick_earlier_story(Scripted(RuntimeError("host down")), ASKING, [BLAST])
+        pick_earlier_story(Scripted(answer("follow_up", "unrelated"), RuntimeError("host down")), ASKING, [BLAST, FLOOD])
 
 
 def test_the_mock_never_makes_a_connection():
-    assert pick_earlier_story(MockSynthesisProvider(), ASKING, [BLAST]) is None
+    assert pick_earlier_story(MockSynthesisProvider(), ASKING, [BLAST, FLOOD]) is None
 
 
 # --- the measurement -----------------------------------------------------------------------------------------------------------
 
 class ByTitle:
-    """Answers with the listed candidate, whatever its number, so calls may arrive in any order. An unlisted Story gets none."""
+    """Links each asking Story to the candidate it is given, in every order, so calls may arrive in any order. An unlisted Story gets none."""
 
     def __init__(self, picks: dict[str, str | Exception]) -> None:
         self.picks, self.asked = picks, []
 
     def complete(self, request) -> str:
-        lines = request.prompt.splitlines()
-        title = lines[1].split(": ", 1)[1]
+        title = request.prompt.splitlines()[1].split(": ", 1)[1]
         self.asked.append(title)
         wanted = self.picks.get(title)
         if isinstance(wanted, Exception):
             raise wanted
-        if wanted is None or wanted.startswith("{"):
-            return wanted or answer(None)
-        return answer(next(int(line.split(".")[0]) for line in lines if line.endswith(f": {wanted}")))
+        if wanted and wanted.startswith("{"):
+            return wanted
+        return answer(*["follow_up" if shown == wanted else "same_topic" for shown in listed(request)])
 
 
 def marks(*rows) -> dict:
@@ -224,24 +267,32 @@ def test_the_bar_needs_nine_of_ten_right_and_half_found(affairs):
     assert run(affairs, {})[0]["parts"]["bar"]["verdict"] == "not met"  # no pick is not a perfect score
 
 
-def test_the_cap_is_never_passed_and_an_incomplete_run_gets_no_verdict(affairs):
-    report, model = run(affairs, {"blast toll": "blast", "blast trial": "blast"}, max_calls=2)
-    assert len(model.asked) == 2 and report["calls"] == 2
+def test_the_cap_is_on_calls_and_an_incomplete_run_gets_no_verdict(affairs):
+    picks = {"blast toll": "blast", "blast trial": "blast"}
+    report, model = run(affairs, picks, max_calls=6)
+    assert len(model.asked) == 6 and report["calls"] == 6
     assert report["parts"]["bar"]["notAsked"] > 0 and report["parts"]["bar"]["verdict"] == "incomplete"
+    # One order for "flood", two for the four others; "blast" has nothing earlier and "blast song" nothing near.
     report, model = run(affairs, {}, max_calls=0)
-    assert model.asked == [] and report["callsNeeded"] == 5  # not "blast" (nothing earlier) and not "blast song" (nothing near)
+    assert model.asked == [] and report["callsAtMost"] == 9
+    # Five Stories, and a second order only for the two with a link.
+    assert run(affairs, picks, max_calls=7)[0]["parts"]["bar"]["verdict"] == "met"
 
 
 def test_a_failed_call_leaves_no_verdict_and_an_unusable_answer_counts_as_no_link(affairs):
     failed = run(affairs, {"blast toll": RuntimeError("host down")})[0]["parts"]["bar"]
     assert failed["failed"] == 1 and failed["verdict"] == "incomplete"
-    unusable = run(affairs, {"blast toll": '{"continues": 99}'})[0]["parts"]["bar"]
+    unusable = run(affairs, {"blast toll": '{"relations": {"99": "follow_up"}}'})[0]["parts"]["bar"]
     assert unusable["unusable"] == 1 and unusable["picks"] == 0 and unusable["verdict"] == "not met"
 
 
 def test_one_part_can_be_asked_alone_so_the_prompt_is_never_tried_on_the_test(affairs):
     report, model = run(affairs, {}, part="tuning")
     assert set(model.asked) == {"flood", "blast again"} and set(report["parts"]) == {"tuning"}
+    for row in affairs.marks["stories"]:
+        row["part"] = "tuning"
+    with pytest.raises(Refused, match="no Story"):
+        run(affairs, {}, part="bar")
 
 
 def test_a_changed_id_is_found_by_title_and_a_list_that_does_not_fit_is_refused(affairs):
@@ -277,5 +328,5 @@ def test_the_reference_is_refused_even_with_the_override(tmp_path, monkeypatch, 
 def test_the_committed_list_marks_every_story_once_and_every_affair_joins_two():
     rows = json.loads(MARKS.read_text())["stories"]
     assert len(rows) == len({r["id"] for r in rows}) == len({r["title"] for r in rows}) == 304
-    assert Counter(r["part"] for r in rows) == {"tuning": 204, "bar": 100}
+    assert Counter(r["part"] for r in rows) == {"tuning": 304}  # every answer has been read: the next test needs new Stories
     assert min(Counter(r["affair"] for r in rows if r["affair"]).values()) >= 2
