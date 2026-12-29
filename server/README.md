@@ -347,3 +347,21 @@ uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out D
   case reads `stopped_mid_case`, and a later case that would need a call reads `not_run`; both leave a frozen EvidenceSet and no
   run. Cases past the cap are still tried, so one that reuses a run still reads `reused`.
 - `stored` reports the same totals from runs already on the clone for one provider origin and model, with no provider call.
+
+## Thread acceptance (S05-01, #274; ADR-0047)
+
+Measures whether the configured model finds the earlier Story a new one continues, through `earlier_stories` and
+`pick_earlier_story` (`clustering/threads.py`), against `tests/fixtures/thread_marks.json`: an affair or none for each of the 204
+real Stories of the development copy, marked by hand before the first run. Run it on a clone of that database, never on `tessera`
+(refused even with `TESSERA_ALLOW_REFERENCE=1`). The connection is read only. The Mock only with `SYNTHESIS_PROVIDER=mock`.
+
+```
+uv run tessera thread-acceptance --marks tests/fixtures/thread_marks.json --out DIR --max-calls N [--part tuning|bar|all]
+```
+
+- `--max-calls 0` asks nothing and says how many calls the run needs. A run cut off by the cap, or with a failed call, gets no verdict.
+- `--part tuning` asks only about Stories first seen before 2026-12-15, for work on the prompt. `bar` asks about the others, and
+  only those count: nine of ten picks right, and half of the Stories that continue one get a right pick.
+- `DIR/report.md` lists right, wrong and missed picks with both titles, and apart from them the marked links that weren't among the
+  candidates. A wrong pick for a Story that does continue something is both wrong and missed.
+- A list that doesn't fit the database (a Story without a mark, a mark without a Story) is refused.

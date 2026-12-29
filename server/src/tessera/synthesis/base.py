@@ -7,7 +7,7 @@ EvidenceSet, the validate-and-repair loop, citation validation) is enforced abov
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-Task = Literal["synthesis", "story_name", "flashcard_questions", "flashcard_cards", "market_read"]
+Task = Literal["synthesis", "story_name", "thread_pick", "flashcard_questions", "flashcard_cards", "market_read"]
 
 
 @dataclass(frozen=True)

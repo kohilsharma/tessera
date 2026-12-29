@@ -11,6 +11,7 @@ from tessera.app import build_identity
 from tessera.auth.accounts import import_users, reconcile_identities
 from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
+from tessera.clustering.thread_acceptance import PARTS, run_command as run_thread_acceptance
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
 from tessera.error_tracking import track_worker_errors
@@ -211,6 +212,11 @@ def main(argv: list[str] | None = None) -> int:
     acc_stored.add_argument("--provider", required=True, help="the provider origin recorded on the runs")
     acc_stored.add_argument("--model", required=True)
     acc_stored.add_argument("--out", required=True, help="directory for report.md and report.json")
+    thr = commands.add_parser("thread-acceptance", help="measure on a clone whether the model finds the earlier Story a new one continues (ADR-0047)")
+    thr.add_argument("--marks", required=True, help="the list marked by hand: tests/fixtures/thread_marks.json")
+    thr.add_argument("--out", required=True, help="directory for report.md and report.json")
+    thr.add_argument("--max-calls", type=int, required=True, help="never make more picks than this; 0 asks nothing and says how many a run needs")
+    thr.add_argument("--part", choices=[*PARTS, "all"], default="all", help="work on the prompt with `tuning` alone; the bar counts for `bar`")
     reembed = commands.add_parser("re-embed", help="move every stored Article vector to the configured embedding model, then recompute Story centroids (ADR-0040)")
     reembed.add_argument("--apply", action="store_true", help="write; without it, print the counts and stop")
     reembed.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="Articles per provider request and per commit")
@@ -243,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_re_embed(args)
     if args.command == "generation-acceptance":
         return run_generation_acceptance(args)
+    if args.command == "thread-acceptance":
+        return run_thread_acceptance(args)
     if args.command == "embedding-calibrate":
         return run_embedding_calibrate(args)
     if args.command == "embedding-bench":
