@@ -197,8 +197,8 @@ cd server && uv run tessera clustering-worker   # needs DATABASE_URL and REDIS_U
 One Redis key, `tessera:clustering:run:clustering-run`, is the constant dedupe job id (7 day backstop while queued, 1 hour once a worker has the
 job; the same lock in `tessera/jobs.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
 tick task `clustering.tick.v1` publishes through the same lock, so scheduled and manual work share one guard.
-A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmerge does not restore a Story's span or clocks, on
-either stack.
+A merge and an unmerge are synchronous Admin writes, not worker jobs. An unmerge restores both Stories' spans and the
+restored one's `createdAt`, which the Node reference didn't (D91); `lastUpdatedAt` stays new.
 
 
 ## Re-embedding (PV-05, #198; ADR-0040)
@@ -355,13 +355,13 @@ model that names Stories. `stories."threadId"` is the Thread (Alembic `0006`), a
 leaves that NULL, logs a warning and is tried again by the passes of the next 48 hours; it never fails a pass. The naming call also fills
 `"shortHeadline"` and `"grave"`. A NULL `grave` means that no model answered yet, and has to be read as Grave.
 
-`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good.
+`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good: `"threadRemovedAt"` keeps it from being asked about or offered again.
 
 Stories from before that get all three from one command, oldest first. **It costs money:**
 
 ```
 uv run tessera fill-threads --max-calls 0      # asks nothing; how many Stories and how many calls at most
-uv run tessera fill-threads --max-calls N      # stops at N calls; run it again to go on
+uv run tessera fill-threads --max-calls N      # stops at N calls, 3 or more; run it again to go on
 ```
 
 It needs `DATABASE_URL` and the `SYNTHESIS_*` settings, writes to the database it is given, and refuses `tessera` without

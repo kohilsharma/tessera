@@ -19,20 +19,23 @@ from tessera.synthesis.capped import CallCapReached, CountedSynthesis, named_syn
 
 # So many failures in a row mean the provider is down, and each one can take its whole timeout.
 GIVE_UP_AFTER = 5
+# What a pick can need (`listings`). It is stored whole or not at all, so a smaller cap could spend on one Story again and again.
+CALLS_PER_PICK = 3
 
 
 def unfinished(engine: Engine) -> list[Row]:
     with engine.connect() as conn:
         return list(conn.execute(text(
-            'SELECT * FROM (SELECT s."id", s."title", s."firstSeenAt", '
-            f's."grave" IS NULL AND NOT {curated_story_sql("s")} AS unlabelled, COALESCE({askable_story_sql("s")}, false) AS unasked, '
-            f'ARRAY(SELECT a."title" FROM "articles" a WHERE a."storyId" = s."id" AND {accepted_membership_sql("a")} ORDER BY a."publishedAt", a."id") AS headlines '
-            'FROM "stories" s) story WHERE (unlabelled AND cardinality(headlines) > 0) OR unasked ORDER BY "firstSeenAt", "id"')))
+            'SELECT * FROM (SELECT s."id", s."title", s."firstSeenAt", m.headlines, '
+            f's."grave" IS NULL AND cardinality(m.headlines) > 0 AND NOT {curated_story_sql("s")} AS unlabelled, COALESCE({askable_story_sql("s")}, false) AS unasked '
+            'FROM "stories" s CROSS JOIN LATERAL (SELECT ARRAY(SELECT a."title" FROM "articles" a '
+            f'WHERE a."storyId" = s."id" AND {accepted_membership_sql("a")} ORDER BY a."publishedAt", a."id") AS headlines) m) story '
+            'WHERE unlabelled OR unasked ORDER BY "firstSeenAt", "id"')))
 
 
 def calls_at_most(engine: Engine, stories: list[Row]) -> int:
     offered = [earlier_stories(engine, s.id) for s in stories if s.unasked]
-    return sum(1 for s in stories if s.unlabelled and s.headlines) + sum(len(listings(candidates)) for candidates in offered if candidates)
+    return sum(1 for s in stories if s.unlabelled) + sum(len(listings(candidates)) for candidates in offered if candidates)
 
 
 def fill(engine: Engine, model: CountedSynthesis, stories: list[Row]) -> tuple[int, Exception | None]:
@@ -45,7 +48,7 @@ def fill(engine: Engine, model: CountedSynthesis, stories: list[Row]) -> tuple[i
             write_label(conn, story.id, parse_label(answer, story.headlines))
 
     for story in stories:
-        steps = [lambda: label(story)] if story.unlabelled and story.headlines else []
+        steps = [lambda: label(story)] if story.unlabelled else []
         if story.unasked:
             steps.append(lambda: ask_and_join(engine, model, DatedStory(story.id, story.title, story.firstSeenAt)))
         for step in steps:
@@ -66,6 +69,8 @@ def run_command(args, settings: Settings | None = None) -> int:
         settings = settings or Settings()  # type: ignore[call-arg]
         url = to_sqlalchemy_url(settings.database_url)
         refuse_reference_database(url)
+        if 0 < args.max_calls < CALLS_PER_PICK:
+            raise Refused(f"--max-calls must be 0 or at least {CALLS_PER_PICK}: one Story can need that many")
         provider, identity, _ = named_synthesis(settings, args.max_calls)
     except (Refused, ValueError) as refusal:
         print(f"refused: {refusal}", file=sys.stderr)

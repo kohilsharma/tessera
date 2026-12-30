@@ -2,8 +2,9 @@
 
 A Thread is the Stories that share a `threadId`; it has no row of its own, so one that loses its Stories is gone by itself. A `threadId` no
 other Story has is not a Thread to anybody: it stays so that an unmerge can bring the others back. `threadAskedAt` is when the Story was
-answered about or an Admin removed it, and NULL while it may still be asked. `grave` is NULL until a model answered, and reads as Grave.
-All nullable, so the previous release still runs on this schema (ADR-0044).
+answered about, `threadRemovedAt` when an Admin took it out for good. `grave` is NULL until a model answered, and reads as Grave.
+All nullable, so the previous release still runs on this schema (ADR-0044). IF NOT EXISTS because going back to v0.1.9 means stamping the
+database 0005 with these columns in it (infra/preview/README.md), and the next release runs this again.
 """
 
 from alembic import op
@@ -15,10 +16,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute('ALTER TABLE "stories" ADD COLUMN "threadId" uuid, ADD COLUMN "threadAskedAt" timestamptz, '
-               'ADD COLUMN "shortHeadline" varchar, ADD COLUMN "grave" boolean')
-    op.execute('CREATE INDEX "IDX_stories_threadId" ON "stories" ("threadId") WHERE "threadId" IS NOT NULL')
-    op.execute('ALTER TABLE "story_merge_records" ADD COLUMN "survivorThread" jsonb')
+    op.execute('ALTER TABLE "stories" ADD COLUMN IF NOT EXISTS "threadId" uuid, ADD COLUMN IF NOT EXISTS "threadAskedAt" timestamptz, '
+               'ADD COLUMN IF NOT EXISTS "threadRemovedAt" timestamptz, ADD COLUMN IF NOT EXISTS "shortHeadline" varchar, ADD COLUMN IF NOT EXISTS "grave" boolean')
+    op.execute('CREATE INDEX IF NOT EXISTS "IDX_stories_threadId" ON "stories" ("threadId") WHERE "threadId" IS NOT NULL')
+    op.execute('ALTER TABLE "story_merge_records" ADD COLUMN IF NOT EXISTS "survivorThread" jsonb')
 
 
 def downgrade() -> None:

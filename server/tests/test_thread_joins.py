@@ -90,10 +90,10 @@ def test_the_naming_call_also_gives_the_short_headline_and_whether_the_story_is_
 
 
 @pytest.mark.parametrize("short", [
-    "US court stops the tariffs", "U.S. court stops the tariffs", "Court stops 1,200 tariffs", "Court stops 1200 tariffs", "Trump loses in court",
+    "NATO court stops the tariffs", "Twenty loses in court", "US court stops the tariffs", "U.S. court stops the tariffs", "Court stops 1,200 tariffs", "Court stops 1200 tariffs", "Trump loses in court",
 ])
 def test_a_short_headline_may_use_what_any_accepted_headline_says(w, short):
-    w.event("Court in U.S. stops Trump’s tariffs", 2, "The US loses 1,200 tariffs")
+    w.event("Court in U.S. stops Trump’s tariffs", 2, "The US loses 1,200 tariffs", "Nato loses 20 tariffs")
     w.run(Model(shortHeadline=short))
     assert w.label("Court in U.S. stops Trump’s tariffs")[0] == short
 
@@ -101,8 +101,8 @@ def test_a_short_headline_may_use_what_any_accepted_headline_says(w, short):
 @pytest.mark.parametrize("short", [
     "Court stops Biden tariffs",  # a foreign name
     "Judges stop the tariffs",  # the first word counts too
-    "Court stops 15 tariffs", "Court stops three tariffs",  # a foreign number, in either spelling
-    "Court told US to stop",  # "us" in a headline isn't the country
+    "Court stops 15 tariffs", "Court stops three tariffs", "Court stops fifty tariffs", "Court stops ninety-nine tariffs",  # a foreign number, in either spelling
+    "Court told US to stop", "WHO told us to stop",  # "us" and "Who" in a headline aren't the country and the organization
     "Court stops tariffs in Trump-Xi row",
     "Court stops",  # too few words
     "Court stops it all in a go",  # too many
@@ -110,7 +110,7 @@ def test_a_short_headline_may_use_what_any_accepted_headline_says(w, short):
     "", None, 7, ["Court stops tariffs"],
 ])
 def test_a_short_headline_with_a_foreign_name_or_number_or_a_wrong_length_is_empty(w, short):
-    w.event("Court stops Trump tariffs", 2, "Judge told us to stop it")
+    w.event("Court stops Trump tariffs", 2, "Judge told us to stop it", "Who told the judge?")
     w.run(Model(shortHeadline=short))
     assert w.label("Court stops Trump tariffs") == (None, False)  # the good title and the Grave answer stay
 
@@ -252,14 +252,14 @@ def test_the_curated_corpus_is_closed_to_threads_in_both_directions(w):
 
 # --- the reader's view -----------------------------------------------------------------------------------------------------
 
-SEVEN = datetime(2026, 12, 1, 9, tzinfo=UTC)
+DAY_ONE = datetime(2026, 12, 1, 9, tzinfo=UTC)
 
 
-def seven(w, *stories: tuple[int, int, int]) -> list[str]:
+def thread_with(w, *stories: tuple[int, int, int]) -> list[str]:
     """One Thread of Stories given as (day of December, hour, Publishers); returns the id of each."""
     ids = []
     for n, (day, hour, publishers) in enumerate(stories, 1):
-        story = w.story(f"Story {n}", SEVEN.replace(day=day, hour=hour))
+        story = w.story(f"Story {n}", DAY_ONE.replace(day=day, hour=hour))
         for p in range(publishers):
             w.article(w.publisher(f"s{n}p{p}.example"), f"Story {n} report {p}", story=story)
         ids.append(str(story))
@@ -275,7 +275,7 @@ def thread_of(admin, story, sub="user_s"):
 
 
 def test_a_thread_of_seven_shows_the_first_the_newest_and_the_three_between_with_the_most_publishers(admin, w):
-    ids = seven(w, (1, 9, 1), (2, 9, 2), (3, 9, 5), (4, 9, 3), (5, 9, 2), (6, 9, 4), (7, 9, 1))
+    ids = thread_with(w, (1, 9, 1), (2, 9, 2), (3, 9, 5), (4, 9, 3), (5, 9, 2), (6, 9, 4), (7, 9, 1))
     thread = thread_of(admin, ids[3])
     assert (thread["total"], [s["title"][-1] for s in thread["stories"]]) == (7, list("1234567"))
     assert [s["title"][-1] for s in thread["steps"]] == list("13467")
@@ -284,20 +284,20 @@ def test_a_thread_of_seven_shows_the_first_the_newest_and_the_three_between_with
 
 
 def test_of_two_stories_of_one_day_the_one_with_more_publishers_is_the_step(admin, w):
-    ids = seven(w, (1, 9, 1), (2, 1, 2), (2, 23, 3), (3, 0, 1))
+    ids = thread_with(w, (1, 9, 1), (2, 1, 2), (2, 23, 3), (3, 0, 1))
     thread = thread_of(admin, ids[0])
     assert (thread["total"], [s["title"][-1] for s in thread["steps"]]) == (4, list("134"))
 
 
 def test_a_thread_counts_only_publishers_of_accepted_reporting(admin, w):
-    ids = seven(w, (1, 9, 1), (2, 9, 2))
+    ids = thread_with(w, (1, 9, 1), (2, 9, 2))
     w.article(w.publisher("pending.example"), "held for review", story=ids[0], status="pending_review")
     w.article(w.sql("SELECT id FROM publishers WHERE domain = 's2p0.example'")[0][0], "a second report of the same Publisher", story=ids[1])
     assert [s["publisherCount"] for s in thread_of(admin, ids[0])["stories"]] == [1, 2]
 
 
 def test_a_story_without_a_thread_or_alone_in_one_has_null(admin, w):
-    alone, without = w.story("Alone", SEVEN), w.story("Without", SEVEN)
+    alone, without = w.story("Alone", DAY_ONE), w.story("Without", DAY_ONE)
     w.sql('UPDATE stories SET "threadId" = gen_random_uuid() WHERE id = :i', i=alone)
     assert thread_of(admin, alone) is None and thread_of(admin, without) is None
 
@@ -319,31 +319,45 @@ def test_a_story_an_admin_removed_stays_out_and_is_never_asked_about_again(admin
     assert model.asked == [] and w.threads() == []
 
 
-def test_a_later_story_may_still_continue_a_removed_one_in_a_thread_of_their_own(admin, w):
+def test_a_removed_story_is_not_offered_to_later_ones(admin, w):
     w.event(NOVEMBER, 30)
     w.event(DECEMBER, 20)
     w.run(Model({DECEMBER: NOVEMBER}))
     call(admin, "DELETE", f"/stories/{w.id(DECEMBER)}/thread")
     w.event(JANUARY, 2)
-    w.run(Model({JANUARY: DECEMBER}))
-    assert w.threads() == [[DECEMBER, JANUARY]]
+    model = Model({JANUARY: DECEMBER})
+    w.run(model)
+    assert model.asked == [JANUARY] and w.threads() == []
+
+
+def test_a_removed_story_does_not_come_back_through_one_that_is_still_to_be_asked(admin, w):
+    """DECEMBER's own call failed, and it came into NOVEMBER's Thread by a merge. NOVEMBER is then removed."""
+    w.event(NOVEMBER, 30)
+    w.event(DECEMBER, 20)
+    w.event(JANUARY, 2)
+    w.run(Model({DECEMBER: RuntimeError("host down"), JANUARY: NOVEMBER}))
+    merge(admin, w.id(DECEMBER), w.id(JANUARY))
+    assert w.threads() == [[NOVEMBER, DECEMBER]]
+    call(admin, "DELETE", f"/stories/{w.id(NOVEMBER)}/thread")
+    w.run(Model({DECEMBER: NOVEMBER}))
+    assert w.threads() == []
 
 
 def test_only_an_admin_can_remove_a_story_from_a_thread(admin, w):
-    ids = seven(w, (1, 9, 1), (2, 9, 1))
+    ids = thread_with(w, (1, 9, 1), (2, 9, 1))
     assert [call(admin, "DELETE", f"/stories/{ids[0]}/thread", sub=sub).status_code for sub in (None, "user_s", "user_i")] == [401, 403, 403]
     assert thread_of(admin, ids[0])["total"] == 2
 
 
 def test_removing_what_is_in_no_thread_is_404(admin, w):
-    story = w.story("Without", SEVEN)
+    story = w.story("Without", DAY_ONE)
     for path in (f"/stories/{story}/thread", "/stories/not-an-id/thread", "/stories/00000000-0000-4000-8000-000000000000/thread"):
         assert call(admin, "DELETE", path).status_code == 404
 
 
 # --- merge and unmerge -----------------------------------------------------------------------------------------------------
 
-THREADS = 'SELECT title, "threadId", "threadAskedAt", "shortHeadline", grave FROM stories ORDER BY title'
+THREADS = 'SELECT title, "firstSeenAt", "lastSeenAt", "createdAt", "threadId", "threadAskedAt", "shortHeadline", grave FROM stories ORDER BY title'
 
 
 def unmerge(admin, w):
@@ -358,7 +372,7 @@ def affairs(admin, w):
     for n, title in enumerate(("A1 begins", "B1 begins", "A2 goes on", "B2 goes on", "C is alone", "D is alone")):
         w.event(title, 40 - n * 5)
     w.run(Model(links))
-    w.sql("UPDATE stories SET \"shortHeadline\" = 'Short ' || title, grave = title LIKE '%1%' OR title LIKE 'C%'")
+    w.sql("UPDATE stories SET \"shortHeadline\" = 'Short ' || title, grave = title LIKE '%1%' OR title LIKE 'C%', \"createdAt\" = date_trunc('second', now() - interval '9 days')")
     assert w.threads() == [["A1 begins", "A2 goes on"], ["B1 begins", "B2 goes on"]]
     return w
 
@@ -368,6 +382,7 @@ def affairs(admin, w):
     ("C is alone", "B2 goes on", [["A1 begins", "A2 goes on"], ["B1 begins", "C is alone"]]),  # it had none, so it takes the merged Story's
     ("B2 goes on", "C is alone", [["A1 begins", "A2 goes on"], ["B1 begins", "B2 goes on"]]),
     ("A1 begins", "A2 goes on", [["B1 begins", "B2 goes on"]]),  # both were the whole Thread
+    ("B2 goes on", "A1 begins", [["B1 begins", "B2 goes on"]]),  # B2 becomes the older of the two for as long as it lasts
     ("C is alone", "D is alone", [["A1 begins", "A2 goes on"], ["B1 begins", "B2 goes on"]]),
 ])
 def test_a_merge_keeps_threads_right_and_an_unmerge_puts_everything_back(admin, affairs, survivor, merged, threads):
@@ -375,7 +390,7 @@ def test_a_merge_keeps_threads_right_and_an_unmerge_puts_everything_back(admin, 
     before = w.sql(THREADS)
     label = w.label(survivor)
     assert merge(admin, w.id(survivor), w.id(merged)).status_code == 200
-    assert w.threads() == threads and w.label(survivor) == label
+    assert [sorted(t) for t in w.threads()] == threads and w.label(survivor) == label
     unmerge(admin, w)
     assert w.sql(THREADS) == before
 
@@ -401,6 +416,35 @@ def test_an_unmerge_follows_what_happened_to_the_thread_since(admin, affairs):
     assert w.threads() == [["A1 begins", "A2 goes on"]]
 
 
+def test_a_survivor_that_takes_a_thread_is_asked_for_itself_only_after_the_unmerge(admin, w):
+    w.event("Another affair", 40)
+    w.event(NOVEMBER, 30)
+    w.event(DECEMBER, 20)
+    w.event(JANUARY, 2)
+    w.run(Model({DECEMBER: NOVEMBER, JANUARY: RuntimeError("host down")}))
+    merge(admin, w.id(JANUARY), w.id(DECEMBER))
+    model = Model({JANUARY: "Another affair"})
+    w.run(model)
+    assert model.asked == [] and w.threads() == [[NOVEMBER, JANUARY]]
+    unmerge(admin, w)
+    assert w.threads() == [[NOVEMBER, DECEMBER]]
+    w.run(model)
+    assert w.threads() == [["Another affair", JANUARY], [NOVEMBER, DECEMBER]]
+
+
+def test_an_unmerge_does_not_give_an_old_story_another_48_hours(admin, w):
+    w.event(NOVEMBER, 30)
+    w.event(DECEMBER, 20)
+    w.event("A comet passes", 5)
+    w.run(Model({DECEMBER: RuntimeError("host down")}))
+    w.sql("UPDATE stories SET \"createdAt\" = now() - interval '9 days'")
+    merge(admin, w.id("A comet passes"), w.id(DECEMBER))
+    unmerge(admin, w)
+    model = Model({DECEMBER: NOVEMBER})
+    w.run(model)
+    assert model.asked == []
+
+
 def test_an_unmerged_story_returns_to_a_thread_that_joined_another_meanwhile(admin, w):
     w.event(NOVEMBER, 30)
     w.event(DECEMBER, 20)
@@ -419,7 +463,7 @@ def test_an_unmerged_story_returns_to_a_thread_that_joined_another_meanwhile(adm
 def test_a_merge_recorded_before_threads_existed_can_still_be_taken_back(admin, affairs):
     w = affairs
     merge(admin, w.id("C is alone"), w.id("D is alone"))
-    w.sql("UPDATE story_merge_records SET \"mergedStory\" = \"mergedStory\" - 'threadId' - 'threadAskedAt' - 'shortHeadline' - 'grave', \"survivorThread\" = NULL")
+    w.sql("UPDATE story_merge_records SET \"mergedStory\" = \"mergedStory\" - 'threadId' - 'threadAskedAt' - 'threadRemovedAt' - 'shortHeadline' - 'grave' - 'createdAt', \"survivorThread\" = NULL")
     unmerge(admin, w)
     assert w.label("D is alone") == (None, None)
 
@@ -448,17 +492,33 @@ def fill_with(w, monkeypatch, model, max_calls) -> int:
 
 def test_the_fill_stops_at_its_cap_and_goes_on_from_there(old, monkeypatch, capsys):
     w, calls = old, []
-    for cap in (2, 3, 50):
+    for cap in (3, 3):
         model = Model(LINKS, shortHeadline="Nvidia's chief again")
         assert fill_with(w, monkeypatch, model, cap) == 0
         calls.append(model.tasks)
     # Oldest first: NOVEMBER has no earlier Story to be asked about, DECEMBER has one, JANUARY two, shown in two orders.
-    assert calls == [["story_name", "story_name"], ["thread_pick", "story_name", "thread_pick"], ["thread_pick", "thread_pick"]]
+    assert calls == [["story_name", "story_name", "thread_pick"], ["story_name", "thread_pick", "thread_pick"]]
     assert w.threads() == [[f"{NOVEMBER}!", f"{DECEMBER}!", f"{JANUARY}!"]]
     assert w.sql('SELECT DISTINCT grave FROM stories') == [(False,)]
     assert "3 calls" in capsys.readouterr().out
     model = Model(LINKS)
     assert fill_with(w, monkeypatch, model, 50) == 0 and model.tasks == []
+
+
+def test_a_cap_that_cuts_a_pick_short_leaves_the_story_for_the_next_run(old, monkeypatch):
+    w = old
+    assert fill_with(w, monkeypatch, Model(LINKS), 5) == 0  # JANUARY's second order is the sixth call
+    assert w.threads() == [[f"{NOVEMBER}!", f"{DECEMBER}!"]]
+    model = Model(LINKS)
+    assert fill_with(w, monkeypatch, model, 5) == 0 and model.tasks == ["thread_pick", "thread_pick"]
+    assert w.threads() == [[f"{NOVEMBER}!", f"{DECEMBER}!", f"{JANUARY}!"]]
+
+
+def test_a_cap_too_small_for_one_story_is_refused_since_it_could_never_finish(old, monkeypatch, capsys):
+    for cap in (1, 2, -1):
+        model = Model(LINKS)
+        assert fill_with(old, monkeypatch, model, cap) == 1 and model.tasks == []
+    assert capsys.readouterr().err.count("refused: ") == 3
 
 
 def test_a_cap_of_zero_asks_nothing_and_says_how_many_calls_a_run_needs_at_most(old, monkeypatch, capsys):
@@ -471,7 +531,7 @@ def test_the_fill_never_renames_a_story_and_skips_the_curated_corpus_and_removed
     w = old
     curated = w.story("Curated affair", hours_ago(1))
     w.article(w.publisher("curated.example"), "Curated affair", mode="manual_fixture", story=curated)
-    w.sql('UPDATE stories SET "threadAskedAt" = now() WHERE title = :t', t=f"{DECEMBER}!")  # as a removal leaves it
+    w.sql('UPDATE stories SET "threadRemovedAt" = now() WHERE title = :t', t=f"{DECEMBER}!")
     before = w.sql("SELECT id, title, slug, category FROM stories ORDER BY id")
     model = Model({**LINKS, f"{JANUARY}!": None})
     assert fill_with(w, monkeypatch, model, 50) == 0
@@ -502,7 +562,7 @@ def test_the_fill_goes_past_a_failed_call_but_stops_when_nothing_answers(old, mo
 def test_the_fill_refuses_the_reference_database_and_a_mock_nobody_named(old, monkeypatch, capsys):
     settings = Settings(database_url="postgresql://x@localhost/tessera", redis_url="redis://unused", _env_file=None, synthesis_provider="mock")
     monkeypatch.delenv("TESSERA_ALLOW_REFERENCE", raising=False)
-    assert fill(argparse.Namespace(max_calls=1), settings) == 1
+    assert fill(argparse.Namespace(max_calls=3), settings) == 1
     unnamed = Settings(database_url=old.engine.url.render_as_string(hide_password=False), redis_url="redis://unused", _env_file=None)
-    assert fill(argparse.Namespace(max_calls=1), unnamed) == 1
+    assert fill(argparse.Namespace(max_calls=3), unnamed) == 1
     assert capsys.readouterr().err.count("refused: ") == 2

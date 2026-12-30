@@ -6,7 +6,8 @@ question per Story the pick missed it twice on 2026-12-29 (#274: 7 of 9 picks ri
 11, then 24 of 27; half needed). It now asks in three orders (below). The founder decided the same day that its test on new Stories
 holds up neither #275 nor a release: it is on the list in #287, to be done before anybody is invited
 Depends on: ADR-0026 (clustering and its one threshold), ADR-0033 and ADR-0045 (hosted synthesis models)
-Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut)
+Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut), ADR-0026 (the naming call
+also returns a short headline and whether the Story is Grave)
 
 ## Context
 
@@ -45,7 +46,8 @@ without: until the test in #287, about one link in ten may be wrong, and an Admi
 with one Story is gone for every reader without anything to clean up, and an unmerge brings it back.
 
 **Asked once.** A Story keeps when it was answered about. A failed call is tried again by later passes for 48 hours. A Story an Admin removed
-counts as asked for good; a later Story can still continue it, in a Thread of their own.
+is neither asked about again nor offered to another Story, so the wrong link can't come back the other way round. That also gives up a right
+one, should a later Story really continue it.
 
 **No daily approval.** The landing page's Edition is chosen by rules from Threads and Stories that are not
 Grave. An Admin can take a choice off the page, which then shows the one before it, and can remove a Story from
@@ -55,6 +57,8 @@ its Thread for good.
 one that holds a name or number missing from the Story's own headlines. Under it stands a real headline with its
 outlet and link. No sentence is generated there: that would be a claim, and claims need a frozen EvidenceSet
 (ADR-0027).
+The Story page in its old look shows the label with a date and a Publisher count, without that headline. It comes with the new look, in the
+second release of epic #273.
 
 ## Considered options
 

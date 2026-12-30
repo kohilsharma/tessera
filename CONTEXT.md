@@ -87,7 +87,7 @@ The canonical words for code, docs and conversation. Definitions describe the cu
   the event occurred, distinct from publication time. (ADR-0041)
 - **Thread**: two or more Stories in date order that continue the same affair, put together by the
   clustering pass. A Story is in at most one Thread, and a page shows at most five *steps*. An Admin can
-  take a Story out for good. It says what came before, never that one Story caused another. A single Story's own reporting is its Timeline,
+  take a Story out for good; no other Story continues it after that. It says what came before, never that one Story caused another. A single Story's own reporting is its Timeline,
   not a Thread. (ADR-0047) _Avoid_: calling one Story a thread.
 - **Short headline**: a Story's label of three to six words, from the call that names it. Refused, and so
   empty, if it holds a name or number that isn't in the Story's accepted headlines. (ADR-0047)

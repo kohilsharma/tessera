@@ -47,7 +47,9 @@ GRAVE_WORDS = re.compile(
 
 # A run of letters and digits, with the dots, apostrophes and thousands commas inside it: `U.S`, `Trump's`, `1,200`, `3.5`.
 _TOKEN = re.compile(r"[^\W_]+(?:[.'][^\W_]+|(?<=\d),(?=\d)[^\W_]+)*")
-_NUMBER_WORDS = {word: str(n) for n, word in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+_NUMBER_WORDS = {word: str(n) for n, word in enumerate((
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen").split(), 1)}
+_NUMBER_WORDS |= {word: str(n * 10) for n, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
 _AMOUNTS = {"dozen", "dozens", "hundred", "hundreds", "thousand", "thousands", "million", "millions", "billion", "billions", "trillion", "trillions"}
 
 
@@ -113,14 +115,17 @@ def _tokens(text: str) -> list[str]:
 
 
 def _is_supported(short: str, headlines: list[str]) -> bool:
-    """Whether each capitalised word and number of `short` stands in one of the headlines, in any case. Only `US`, `WHO` and the like need a
-    capital there too: "told us" doesn't name a country."""
-    theirs = [token for headline in headlines for token in _tokens(headline)]
+    """Whether each capitalised word and number of `short` stands in one of the headlines, in any case. But `US` and `WHO` have to stand there
+    in capitals: neither "told us" nor "Who won?" names them. From four letters on a capital is enough, as British papers write Nato."""
+    theirs = {token for headline in headlines for token in _tokens(headline)}
     spelled, capitalised = {t.casefold() for t in theirs}, {t.casefold() for t in theirs if t != t.lower()}
-    return all(
-        token.casefold() in (capitalised if len(token) > 1 and token.isupper() else spelled)
-        for token in _tokens(short) if token != token.lower() or any(c.isdigit() for c in token) or token in _AMOUNTS
-    )
+
+    def stands(token: str) -> bool:
+        if len(token) == 1 or not token.isupper():
+            return token.casefold() in spelled
+        return token in theirs or (len(token) > 3 and token.casefold() in capitalised)
+
+    return all(stands(t) for t in _tokens(short) if t != t.lower() or any(c.isdigit() for c in t) or t in _AMOUNTS)
 
 
 def parse_label(answer: str, headlines: list[str]) -> StoryLabel:

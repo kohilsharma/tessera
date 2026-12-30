@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_RETRY_HOURS, THREAD_SIMILARITY_FLOOR
+from tessera.clustering.merge import retag_merged_stories
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
 
@@ -49,14 +50,14 @@ def curated_story_sql(alias: str) -> str:
 
 
 def earlier_stories(engine: Engine, story_id: uuid.UUID) -> list[EarlierStory]:
-    """The nearest Stories first seen before this one, nearest first. A `mixed` centroid has no one model, so it matches nothing.
+    """The nearest Stories first seen before this one, nearest first, without those an Admin took out of a Thread. A `mixed` centroid has no one model, so it matches nothing.
     Ordered by the score and not by `<=>`: the HNSW index would filter after its approximate search and lose candidates.
     shortcut: reads every centroid, 0.07 s at 10,000 Stories and 0.9 at 100,000; from there use the index with `hnsw.iterative_scan = strict_order`."""
     with engine.connect() as conn:
         rows = conn.execute(
             text('SELECT * FROM (SELECT e."id", e."title", e."firstSeenAt", 1 - (e."embedding" <=> s."embedding") AS similarity '
                  'FROM "stories" s JOIN "stories" e ON e."firstSeenAt" < s."firstSeenAt" AND e."embeddingModel" = s."embeddingModel" '
-                 'WHERE s."id" = :id AND s."embeddingModel" <> \'mixed\' AND e."embedding" IS NOT NULL AND s."embedding" IS NOT NULL '
+                 'WHERE s."id" = :id AND s."embeddingModel" <> \'mixed\' AND e."embedding" IS NOT NULL AND s."embedding" IS NOT NULL AND e."threadRemovedAt" IS NULL '
                  f'AND NOT {curated_story_sql("s")} AND NOT {curated_story_sql("e")}) near '
                  'WHERE similarity >= :floor ORDER BY similarity DESC, "firstSeenAt" DESC, "id" LIMIT :limit'),
             {"id": story_id, "floor": THREAD_SIMILARITY_FLOOR, "limit": THREAD_MAX_CANDIDATES},
@@ -117,7 +118,7 @@ def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: 
 
 def askable_story_sql(alias: str) -> str:
     """Not answered about yet, and its centroid can be compared; without one it waits, since "no candidates" would count as an answer."""
-    return (f'{alias}."threadAskedAt" IS NULL AND {alias}."embedding" IS NOT NULL AND {alias}."embeddingModel" <> \'mixed\' '
+    return (f'{alias}."threadAskedAt" IS NULL AND {alias}."threadRemovedAt" IS NULL AND {alias}."embedding" IS NOT NULL AND {alias}."embeddingModel" <> \'mixed\' '
             f'AND NOT {curated_story_sql(alias)}')
 
 
@@ -128,10 +129,10 @@ def ask_and_join(engine: Engine, model: SynthesisProvider, story: DatedStory) ->
     with engine.begin() as conn:
         # Both Stories and everything already in a Thread with either, in one id order as a merge locks its two.
         rows = {r.id: r for r in conn.execute(
-            text('SELECT "id", "threadId", "threadAskedAt" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[])) '
+            text('SELECT "id", "threadId", "threadAskedAt", "threadRemovedAt" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[])) '
                  'OR "threadId" IN (SELECT "threadId" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[]))) ORDER BY "id" FOR UPDATE'), {"ids": ids})}
-        if any(i not in rows for i in ids) or rows[story.id].threadAskedAt is not None:
-            return  # merged away, or removed by an Admin, while the model was answering
+        if any(i not in rows or rows[i].threadRemovedAt for i in ids) or rows[story.id].threadAskedAt is not None:
+            return  # one of them was merged away or removed by an Admin while the model was answering
         conn.execute(text('UPDATE "stories" SET "threadAskedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id'), {"id": story.id})
         if picked is None:
             return
@@ -139,10 +140,8 @@ def ask_and_join(engine: Engine, model: SynthesisProvider, story: DatedStory) ->
         thread = theirs or own or uuid.uuid4()
         # The asking Story can have a Thread already: its own call failed at first, and a later Story continued it. Those come along.
         conn.execute(text('UPDATE "stories" SET "threadId" = :thread WHERE "id" = ANY(CAST(:ids AS uuid[]))'), {"thread": thread, "ids": list(rows)})
-        if own and own != thread:  # and so does one that was merged away from it, should it come back
-            conn.execute(
-                text('UPDATE "story_merge_records" SET "mergedStory" = jsonb_set("mergedStory", \'{threadId}\', to_jsonb(CAST(:thread AS text))) '
-                     'WHERE "mergedStory"->>\'threadId\' = :own'), {"thread": str(thread), "own": str(own)})
+        if own and own != thread:
+            retag_merged_stories(conn, own, thread)
 
 
 def join_threads(engine: Engine, model: SynthesisProvider) -> None:
@@ -159,9 +158,9 @@ def join_threads(engine: Engine, model: SynthesisProvider) -> None:
 
 
 def remove_from_thread(engine: Engine, story_id: uuid.UUID) -> bool:
-    """An Admin's correction, for good: the Story leaves its Thread and counts as asked about, so no later pass puts it back. False if it is in none."""
+    """An Admin's correction, for good: from here on no pass asks about the Story or offers it to another one. False if it is in no Thread."""
     with engine.begin() as conn:
         return conn.execute(
-            text('UPDATE "stories" SET "threadId" = NULL, "threadAskedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id AND "threadId" IS NOT NULL'),
+            text('UPDATE "stories" SET "threadId" = NULL, "threadRemovedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id AND "threadId" IS NOT NULL'),
             {"id": story_id},
         ).rowcount == 1

@@ -110,7 +110,7 @@ def merge(request: Request, body: Any = Body(None), _admin: User = Depends(admin
 
 # A wrong Thread link (ADR-0047): nobody approves links, so an Admin has to be able to take one back, for good.
 @router.delete("/stories/{story_id}/thread")
-def leave_thread(story_id: str, request: Request, _admin: User = Depends(admin_only)) -> Response:
+def remove_story_from_thread(story_id: str, request: Request, _admin: User = Depends(admin_only)) -> Response:
     if not is_uuid(story_id) or not remove_from_thread(request.app.state.engine, uuid.UUID(story_id)):
         raise ApiError(404, "This Story is not in a Thread")
     return Response(status_code=204)

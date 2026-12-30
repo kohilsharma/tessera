@@ -16,6 +16,11 @@ refuse_reference_database(url)
 def run_migrations(connection: Connection) -> None:
     refuse_if_typeorm_ahead(connection)
     context.configure(connection=connection, target_metadata=None)
+    current, head = context.get_context().get_current_revision(), context.script.get_current_head()
+    if current is not None and current > head:  # the revisions are numbers, counted up
+        # A rollback: this release's `alembic upgrade head` meets the newer one's schema, on which it can run (ADR-0044).
+        print(f"the database is at {current}, newer than this release's {head}: left as it is")
+        return
     with context.begin_transaction():
         context.run_migrations()
 

@@ -45,7 +45,7 @@ STORY_NAMING_TIMEOUT_MS = 15_000
 # Shared with the Mock so its deterministic answer always passes naming validation (UTF-16 code units, as the reference counts).
 STORY_NAME_MAX_LENGTH = 120
 
-# A Thread's step and the landing page are laid out for this much (ADR-0046); a longer short headline is refused.
+# A Thread's step and the landing page are laid out for this much (#275); a longer short headline is refused.
 SHORT_HEADLINE_MAX_LENGTH = 40
 SHORT_HEADLINE_WORDS = range(3, 7)
 
