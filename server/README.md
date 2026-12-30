@@ -348,6 +348,26 @@ uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out D
   run. Cases past the cap are still tried, so one that reuses a run still reads `reused`.
 - `stored` reports the same totals from runs already on the clone for one provider origin and model, with no provider call.
 
+## Threads (S05-02, #275; ADR-0047)
+
+A clustering pass ends with `join_threads` (`clustering/threads.py`): each new Story is asked about once, with one to three calls to the
+model that names Stories. `stories."threadId"` is the Thread (Alembic `0006`), and `"threadAskedAt"` when it was answered. A failed call
+leaves that NULL, logs a warning and is tried again by the passes of the next 48 hours; it never fails a pass. The naming call also fills
+`"shortHeadline"` and `"grave"`. A NULL `grave` means that no model answered yet, and has to be read as Grave.
+
+`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good.
+
+Stories from before that get all three from one command, oldest first. **It costs money:**
+
+```
+uv run tessera fill-threads --max-calls 0      # asks nothing; how many Stories and how many calls at most
+uv run tessera fill-threads --max-calls N      # stops at N calls; run it again to go on
+```
+
+It needs `DATABASE_URL` and the `SYNTHESIS_*` settings, writes to the database it is given, and refuses `tessera` without
+`TESSERA_ALLOW_REFERENCE=1`. Each Story is stored as it is answered. It goes past a failed call, and stops with exit code 1 after five
+in a row. The Stories S05-01 exported (304, with headlines for 214) need 613 calls at most. No Story is renamed.
+
 ## Thread acceptance (S05-01, #274; ADR-0047)
 
 Measures whether the configured model finds the earlier Story a new one continues, through `earlier_stories` and

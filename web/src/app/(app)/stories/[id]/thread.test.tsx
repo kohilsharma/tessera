@@ -91,7 +91,7 @@ describe("Story detail: its Thread", () => {
     render({ total: 7, stories: seven, steps: pick(1, 3, 4, 6, 7) }, "admin", remove);
     await userEvent.click(await screen.findByRole("button", { name: "Remove from this Thread" }));
     expect(remove).not.toHaveBeenCalled();
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove for good" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove for good" }));
     await waitFor(() => expect(screen.queryByText(/in this affair/)).toBeNull());
     const sent = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "DELETE");
     expect(sent?.[0]).toBe("/api/v1/stories/s3/thread");
@@ -106,7 +106,7 @@ describe("Story detail: its Thread", () => {
   it("says so in the dialog when the removal failed", async () => {
     render({ total: 7, stories: seven, steps: pick(1, 3, 4, 6, 7) }, "admin", () => jsonResponse({ error: "This Story is not in a Thread" }, 404));
     await userEvent.click(await screen.findByRole("button", { name: "Remove from this Thread" }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove for good" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove for good" }));
     expect(await within(screen.getByRole("alertdialog")).findByRole("alert")).toHaveTextContent("This Story is not in a Thread");
   });
 });

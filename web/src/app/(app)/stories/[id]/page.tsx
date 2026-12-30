@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -33,7 +33,6 @@ import {
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
 import { InvestorMarketPanel } from "@/components/marketPanel";
-import { ConfirmDialog } from "@/components/confirmDialog";
 import { ArticleEntry, DateStamp, Entry } from "@/components/indexArchetype";
 import { SearchablePicker, SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
@@ -98,6 +97,9 @@ function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<Sto
   );
 }
 
+// Only an Admin opens it, so no reader downloads it: this is the heaviest page (epic #273, "Budgets").
+const ConfirmDialog = lazy(() => import("@/components/confirmDialog").then((module) => ({ default: module.ConfirmDialog })));
+
 // The Thread this Story is in (S05-02, ADR-0047): the Stories before it and those after it, never that one led to another. It shows the
 // Thread's steps, and all of it when asked or when the steps leave nothing but this Story (several that began on one day are one step).
 function ThreadSections({ storyId, thread, isAdmin }: { storyId: string; thread: StoryThread; isAdmin: boolean }) {
@@ -138,17 +140,21 @@ function ThreadSections({ storyId, thread, isAdmin }: { storyId: string; thread:
         <div className="record-actions">
           {leftOut > 0 && <button type="button" onClick={() => setShowAll(true)}>Show all {thread.total} Stories</button>}
           {isAdmin && <button type="button" onClick={() => setConfirming(true)}>Remove from this Thread</button>}
-          <ConfirmDialog
-            open={confirming}
-            title="Remove this Story from its Thread?"
-            confirmLabel="Remove for good"
-            pending={remove.isPending}
-            error={remove.isError ? remove.error.message : null}
-            onConfirm={() => remove.mutate()}
-            onCancel={() => setConfirming(false)}
-          >
-            It stays out: no later clustering run puts it back. Its reporting and its analysis stay as they are.
-          </ConfirmDialog>
+          {confirming && (
+            <Suspense fallback={null}>
+              <ConfirmDialog
+                open
+                title="Remove this Story from its Thread?"
+                confirmLabel="Remove for good"
+                pending={remove.isPending}
+                error={remove.isError ? remove.error.message : null}
+                onConfirm={() => remove.mutate()}
+                onCancel={() => setConfirming(false)}
+              >
+                It stays out: no later clustering run puts it back. Its reporting and its analysis stay as they are.
+              </ConfirmDialog>
+            </Suspense>
+          )}
         </div>
       )}
     </RecordSection>
