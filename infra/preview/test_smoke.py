@@ -77,6 +77,10 @@ try:
         env["SMOKE_CURRENT"] = "0004"
         result = run("--compose", "one.yaml", env=env)
         assert result.returncode != 0 and "revision differs" in result.stderr, result
+        # A rollback: what migrations/env.py prints on a newer database (test_baseline.py holds it to this sentence).
+        for head, passes in (("0006", True), ("0005", False)):
+            env["SMOKE_CURRENT"] = f"the database is at 0007, newer than this release's {head}: left as it is"
+            assert (run("--compose", "one.yaml", env=env).returncode == 0) is passes
     print("PASS: smoke CLI success, first failures, redirects, arguments and revision mismatch")
 finally:
     server.shutdown()

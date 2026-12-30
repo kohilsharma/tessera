@@ -4,6 +4,7 @@ Newly eligible Articles are embedded, every Story's centroid is recomputed from 
 is scored against the nearest live Story. At or above the similarity threshold it joins; in the band beneath it, it is held as a
 proposal for an Admin; below both it stays Unclustered. What matches no Story may seed a new one, but only with a second Article
 from a different Publisher (no singleton Stories). The Curated Corpus is closed to the pass in both directions (ADR-0029).
+Last, each new Story may join the Thread of an earlier one (`threads.py`, ADR-0047), which changes nothing the pass did before.
 
 Centroids are never computed here: they are pgvector's `avg` over accepted members (`accepted_centroid_sql`), the same expression
 the reference runs, so stored centroids are equal rather than merely close. The pairwise scores the reference computes in
@@ -28,6 +29,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from tessera.clustering.config import DEFAULT_STORY_CATEGORY, review_threshold
 from tessera.clustering.naming import name_new_story, story_slug
+from tessera.clustering.threads import join_threads
 from tessera.embeddings import EmbeddingProvider, embedding_model_id, embedding_text, to_vector_literal
 from tessera.generation.comparable import invalidate_comparable_stories_cache
 from tessera.generation.evidence import truncate_ms
@@ -424,6 +426,11 @@ def run_clustering(engine: Engine, deps: ClusteringDeps) -> dict[str, Any]:
         seed_stories(engine, unassigned, deps, tally, run_id)
         if assigned + tally["seeded"] > 0:
             recompute_story_centroids(engine)
+        try:
+            join_threads(engine, deps.namer)
+        except Exception:  # noqa: BLE001  a pass that clustered has succeeded, with or without Threads (ADR-0047)
+            log.exception("joining Stories into Threads failed")
+            sentry_sdk.capture_exception()
     except Exception as exc:  # noqa: BLE001  a failed pass is a row, not a crash (ADR-0026)
         log.exception("clustering pass failed")
         sentry_sdk.capture_exception()  # the run records the failure and returns, so Celery's hook never sees it

@@ -12,9 +12,10 @@ from sqlalchemy import Engine, create_engine, text
 
 from tessera.clustering.threads import DatedStory, EarlierStory, UnusablePick, curated_story_sql, earlier_stories, listings, pick_earlier_story
 from tessera.db.guards import Refused
-from tessera.generation.acceptance import CallCapReached, CountedSynthesis, clone_url, named_synthesis, write_report
+from tessera.generation.acceptance import clone_url, write_report
 from tessera.settings import Settings
 from tessera.synthesis import SynthesisProvider
+from tessera.synthesis.capped import CallCapReached, CountedSynthesis, named_synthesis
 
 MARKS_VERSION = 2
 REPORT_VERSION = 2

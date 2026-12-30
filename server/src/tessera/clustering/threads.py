@@ -1,8 +1,10 @@
 """Which earlier Story does a Story continue (ADR-0047)? Similarity proposes, a model labels the proposals, code picks one or none.
 
-`tessera thread-acceptance` measures this very path against a list marked by hand. Nothing here writes to the database.
+`tessera thread-acceptance` measures `earlier_stories` and `pick_earlier_story` against a list marked by hand; those two only read.
+`join_threads` runs them for each new Story at the end of a clustering pass and stores the answer: Stories with one `threadId` are a Thread.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,9 +12,12 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_SIMILARITY_FLOOR
+from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_RETRY_HOURS, THREAD_SIMILARITY_FLOOR
+from tessera.clustering.merge import forget_thread_of_merged, in_thread_sql, retag_merges
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
+
+log = logging.getLogger("tessera.clustering")
 
 # How a new Story may relate to an earlier one, as the prompt words it. The first three make a link, the strongest first.
 KINDS = {
@@ -45,14 +50,14 @@ def curated_story_sql(alias: str) -> str:
 
 
 def earlier_stories(engine: Engine, story_id: uuid.UUID) -> list[EarlierStory]:
-    """The nearest Stories first seen before this one, nearest first. A `mixed` centroid has no one model, so it matches nothing.
+    """The nearest Stories first seen before this one, nearest first, without those an Admin took out of a Thread. A `mixed` centroid has no one model, so it matches nothing.
     Ordered by the score and not by `<=>`: the HNSW index would filter after its approximate search and lose candidates.
     shortcut: reads every centroid, 0.07 s at 10,000 Stories and 0.9 at 100,000; from there use the index with `hnsw.iterative_scan = strict_order`."""
     with engine.connect() as conn:
         rows = conn.execute(
             text('SELECT * FROM (SELECT e."id", e."title", e."firstSeenAt", 1 - (e."embedding" <=> s."embedding") AS similarity '
                  'FROM "stories" s JOIN "stories" e ON e."firstSeenAt" < s."firstSeenAt" AND e."embeddingModel" = s."embeddingModel" '
-                 'WHERE s."id" = :id AND s."embeddingModel" <> \'mixed\' AND e."embedding" IS NOT NULL AND s."embedding" IS NOT NULL '
+                 'WHERE s."id" = :id AND s."embeddingModel" <> \'mixed\' AND e."embedding" IS NOT NULL AND s."embedding" IS NOT NULL AND e."threadRemovedAt" IS NULL '
                  f'AND NOT {curated_story_sql("s")} AND NOT {curated_story_sql("e")}) near '
                  'WHERE similarity >= :floor ORDER BY similarity DESC, "firstSeenAt" DESC, "id" LIMIT :limit'),
             {"id": story_id, "floor": THREAD_SIMILARITY_FLOOR, "limit": THREAD_MAX_CANDIDATES},
@@ -89,6 +94,7 @@ def _links(model: SynthesisProvider, story: DatedStory, listing: tuple[EarlierSt
     """One call: the candidates it links, each with the strength of its label (0 is the strongest)."""
     raw = model.complete(SynthesisRequest(
         task="thread_pick", system=SYSTEM, prompt=_prompt(story, listing), json=True, max_tokens=300, temperature=0, timeout_ms=THREAD_PICK_TIMEOUT_MS,
+        repeatable=True,  # later passes ask again
     ))
     relations = (parse_model_object(raw) or {}).get("relations")
     numbers = [str(n) for n in range(1, len(listing) + 1)]
@@ -109,3 +115,56 @@ def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: 
         links = _links(model, story, listing)
         agreed = {i: min(strength, links[i]) for i, strength in agreed.items() if i in links}
     return min((c for c in candidates if c.id in agreed), key=lambda c: agreed[c.id], default=None)
+
+
+def askable_story_sql(alias: str) -> str:
+    """Not answered about yet, and its centroid can be compared; without one it waits, since "no candidates" would count as an answer."""
+    return (f'{alias}."threadAskedAt" IS NULL AND {alias}."threadRemovedAt" IS NULL AND {alias}."embedding" IS NOT NULL AND {alias}."embeddingModel" <> \'mixed\' '
+            f'AND NOT {curated_story_sql(alias)}')
+
+
+def ask_and_join(engine: Engine, model: SynthesisProvider, story: DatedStory) -> None:
+    """Asks about one Story and stores the answer. A failed or unusable call raises, and the Story stays unasked."""
+    picked = pick_earlier_story(model, story, earlier_stories(engine, story.id))
+    ids = [story.id, *([picked.id] if picked else [])]
+    with engine.begin() as conn:
+        # Both Stories and everything already in a Thread with either, in one id order as a merge locks its two.
+        rows = {r.id: r for r in conn.execute(
+            text('SELECT "id", "threadId", "threadAskedAt", "threadRemovedAt" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[])) '
+                 'OR "threadId" IN (SELECT "threadId" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[]))) ORDER BY "id" FOR UPDATE'), {"ids": ids})}
+        if any(i not in rows or rows[i].threadRemovedAt for i in ids) or rows[story.id].threadAskedAt is not None:
+            return  # one of them was merged away or removed by an Admin while the model was answering
+        conn.execute(text('UPDATE "stories" SET "threadAskedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id'), {"id": story.id})
+        if picked is None:
+            return
+        own, theirs = rows[story.id].threadId, rows[picked.id].threadId
+        thread = theirs or own or uuid.uuid4()
+        # The asking Story can have a Thread already: its own call failed at first, and a later Story continued it. Those come along.
+        conn.execute(text('UPDATE "stories" SET "threadId" = :thread WHERE "id" = ANY(CAST(:ids AS uuid[]))'), {"thread": thread, "ids": list(rows)})
+        if own and own != thread:
+            retag_merges(conn, own, thread)
+
+
+def join_threads(engine: Engine, model: SynthesisProvider) -> None:
+    """Asks about each new Story once, oldest first so that a Thread grows in order. One that fails waits for the next pass."""
+    with engine.connect() as conn:
+        waiting = conn.execute(
+            text(f'SELECT s."id", s."title", s."firstSeenAt" FROM "stories" s WHERE {askable_story_sql("s")} '
+                 'AND s."createdAt" > now() - make_interval(hours => :hours) ORDER BY s."firstSeenAt", s."id"'), {"hours": THREAD_RETRY_HOURS}).all()
+    for row in waiting:
+        try:
+            ask_and_join(engine, model, DatedStory(row.id, row.title, row.firstSeenAt))
+        except Exception as exc:  # noqa: BLE001  includes the timeout and a provider that isn't configured
+            log.warning("[clustering] story %s has no answer about a Thread yet: %s", row.id, exc)
+
+
+def remove_from_thread(engine: Engine, story_id: uuid.UUID) -> bool:
+    """An Admin's correction, for good: from here on no pass asks about the Story or offers it to another one, and no merge puts it in a Thread.
+    False if it is in no Thread."""
+    with engine.begin() as conn:
+        thread_id = conn.execute(text(f'SELECT s."threadId" FROM "stories" s WHERE s."id" = :id AND {in_thread_sql("s")} FOR UPDATE'), {"id": story_id}).scalar_one_or_none()
+        if thread_id is None:
+            return False
+        conn.execute(text('UPDATE "stories" SET "threadId" = NULL, "threadRemovedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id'), {"id": story_id})
+        forget_thread_of_merged(conn, story_id, thread_id)
+    return True

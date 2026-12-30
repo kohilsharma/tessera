@@ -87,6 +87,8 @@ class Story(Base):
     lastUpdatedAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
     clusteringRunId: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("clustering_runs.id"), nullable=True)
     createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    threadId: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)  # Stories that share one are a Thread (0006)
+    shortHeadline: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Article(Base):

@@ -7,8 +7,7 @@ The canonical words for code, docs and conversation. Definitions describe the cu
 
 - **Story**: a persistent, unowned cluster of Articles about one evolving event. Formed only from
   Articles carrying text (`feed_excerpt` or above), and only when two distinct Publishers agree; no
-  Story of one. Named once at creation by one model call over member headlines (the one
-  non-deterministic step in clustering); never renamed; an unusable answer leaves the medoid
+  Story of one. Named once at creation by one model call over member headlines; never renamed; an unusable answer leaves the medoid
   Article's title. (ADR-0026)
 - **Article**: one piece of reporting a connector discovered, carrying the text actually available
   (see *Analysis Text Mode*). An **Unclustered Article** has no accepted Story: a state, not an
@@ -85,12 +84,16 @@ The canonical words for code, docs and conversation. Definitions describe the cu
   No model writes it. _Avoid_: "generated timeline". (ADR-0020, ADR-0028)
 - **Story Milestone** *(product target)*: an evidence-backed development in a Story, dated by when
   the event occurred, distinct from publication time. (ADR-0041)
-- **Thread** *(product target)*: two or more Stories in date order that continue the same affair, put
-  together automatically. A Story is in at most one Thread, and a page shows at most five steps. It says
+- **Thread**: two or more Stories in date order that continue the same affair, put together by the
+  clustering pass. A Story is in at most one Thread, and a page shows at most five *steps*. An Admin can
+  take a Story out for good: no other Story continues it after that, and no merge puts it back. It says
   what came before, never that one Story caused another. A single Story's own reporting is its Timeline,
   not a Thread. (ADR-0047) _Avoid_: calling one Story a thread.
-- **Grave Story** *(product target)*: a Story about deaths, attacks, war or disasters. It never appears on
-  the landing page or beside the kitten. A Story nobody could judge counts as Grave. (ADR-0046)
+- **Short headline**: a Story's label of three to six words, from the call that names it. Refused, and so
+  empty, if it holds a name or number that isn't in the Story's accepted headlines. (ADR-0047)
+- **Grave Story**: a Story about deaths, attacks, war or disasters, marked by the naming call or by a fixed
+  word list. A Story nobody could judge counts as Grave. It never appears on the landing page *(product
+  target)* or beside the kitten. (ADR-0046)
 - **Follow** *(product target)*: a Student's or Investor's choice to see on their desk what is new in a
   Story, or in a later Story of its Thread, since they last opened it. Shown inside Tessera only; nothing
   is sent. (ADR-0020, ADR-0047) _Avoid_: "subscribe", "alert".

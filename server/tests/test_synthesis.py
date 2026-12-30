@@ -170,7 +170,7 @@ def test_an_answer_with_no_content_is_an_error(body):
 
 def test_the_request_deadline_comes_from_its_timeout(monkeypatch):
     seen = []
-    monkeypatch.setattr("tessera.synthesis.openai.post_json_with_retry", lambda *a: seen.append(a[-1]) or {"choices": [{"message": {"content": "x"}}]})
+    monkeypatch.setattr("tessera.synthesis.openai.post_json_with_retry", lambda *a, **_: seen.append(a[-1]) or {"choices": [{"message": {"content": "x"}}]})
     monkeypatch.setattr("tessera.synthesis.openai.time.monotonic", lambda: 50.0)
     provider(Server(ok())).complete(SynthesisRequest(prompt="p", timeout_ms=2500))
     provider(Server(ok())).complete(SynthesisRequest(prompt="p"))

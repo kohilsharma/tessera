@@ -1,11 +1,13 @@
 # 47. Threads: similarity proposes, a model picks, nobody approves each one
 
 Date: 2026-12-29
-Status: Accepted; the pick is built, and its bar is still open. With one question per Story it missed twice on
-2026-12-29 (#274: 7 of 9 picks right, then 24 of 27; nine of ten needed. Found: 7 of 11, then 24 of 27; half
-needed). It now asks in three orders (below), which waits for a test on new Stories. Readers see no Thread before that
+Status: Accepted and built: each clustering pass joins new Stories (#275), and readers see their Threads. The bar is still open. With one
+question per Story the pick missed it twice on 2026-12-29 (#274: 7 of 9 picks right, then 24 of 27; nine of ten needed. Found: 7 of
+11, then 24 of 27; half needed). It now asks in three orders (below). The founder decided the same day that its test on new Stories
+holds up neither #275 nor a release: it is on the list in #287, to be done before anybody is invited
 Depends on: ADR-0026 (clustering and its one threshold), ADR-0033 and ADR-0045 (hosted synthesis models)
-Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut)
+Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut), ADR-0026 (the naming call
+also returns a short headline and whether the Story is Grave; naming is no longer the one step of a pass that isn't deterministic)
 
 ## Context
 
@@ -36,8 +38,17 @@ of five labels: same event, follow-up, reaction, same topic, unrelated. The firs
 again with the list farthest first and oldest first, and only a link that each order repeats counts. The strongest
 label wins, then the nearest Story. Most Stories need one call, because the first answer leaves no link.
 
-**Measured before it is shown.** A list marked by hand comes first, with links that should be found and pairs
-that should not. The picker goes live only when it passes a bar set before the run.
+**Measured, but shown before it passes.** A list marked by hand comes first, with links that should be found and pairs
+that should not, and a bar set before the run. At first the picker was to go live only after passing it. Since 2026-12-29 it goes live
+without: until the test in #287, about one link in ten may be wrong, and an Admin's removal is what corrects it.
+
+**Stored as one id.** Stories that share a `threadId` are a Thread; it has no row of its own. So a Thread that a merge or a removal leaves
+with one Story is gone for every reader without anything to clean up, and an unmerge brings it back.
+
+**Asked once.** A Story keeps when it was answered about. A failed call is tried again by later passes for 48 hours. A Story an Admin removed
+is neither asked about again nor offered to another Story, so the wrong link can't come back the other way round. That also gives up a right
+one, should a later Story really continue it. A merge doesn't put it back either: a removed Story takes no Thread from one merged into it, and
+the merged Story gets its own back when it is unmerged.
 
 **No daily approval.** The landing page's Edition is chosen by rules from Threads and Stories that are not
 Grave. An Admin can take a choice off the page, which then shows the one before it, and can remove a Story from
@@ -47,6 +58,8 @@ its Thread for good.
 one that holds a name or number missing from the Story's own headlines. Under it stands a real headline with its
 outlet and link. No sentence is generated there: that would be a claim, and claims need a frozen EvidenceSet
 (ADR-0027).
+The Story page in its old look shows the label with a date and a Publisher count, without that headline. It comes with the new look, in the
+second release of epic #273.
 
 ## Considered options
 

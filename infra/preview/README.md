@@ -113,6 +113,18 @@ second update fails, rerun the workflow for the intended release. Rollback also
 restores the baked Clerk key, and migrations must remain compatible with the
 previous release.
 
+**Going back to v0.1.9 or older needs one command first**, on the instance, while the
+newer release still runs. Those releases stop at a database revision they don't know
+(`Can't locate revision identified by '0006'`), and then the API never starts:
+
+```bash
+sudo /opt/tessera/bin/tc run --rm --no-deps -T migrate alembic stamp 0005
+```
+
+It changes no data, and the next release migrates forward again. Every release after
+v0.1.9 leaves a newer database as it is, and its smoke check accepts that, so going back
+to one of those needs nothing.
+
 ## Instance configuration
 
 Copy `compose.env.example` to `/etc/tessera/compose.env` and `app.env.example` to

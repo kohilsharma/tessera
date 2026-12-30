@@ -1,4 +1,4 @@
-"""`/api/v1/clustering/*`: port of `backend/src/routes/clustering.ts`.
+"""`/api/v1/clustering/*`: port of `backend/src/routes/clustering.ts`, and `DELETE /api/v1/stories/:id/thread` (S05-02).
 
 ADR-0004: operating the pipeline is an Admin capability: a Student or Investor gets 403 on every route here, and an anonymous
 caller 401. The trigger enqueues and the worker executes, exactly as ingestion's does (#42), so there is one execution path.
@@ -9,13 +9,14 @@ merges are its `mergeHistory`, so neither has a route here.
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Request
+from fastapi import APIRouter, Body, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tessera.auth.deps import require_role
 from tessera.clustering.merge import merge_stories, unmerge_story
 from tessera.clustering.review import ASSIGNMENT_DECISIONS, decide_pending_assignment
+from tessera.clustering.threads import remove_from_thread
 from tessera.db.models import Article, Publisher, Story, User
 from tessera.db.session import get_session
 from tessera.lib.encoding import JSONResponse
@@ -105,6 +106,14 @@ def merge(request: Request, body: Any = Body(None), _admin: User = Depends(admin
     if result["reason"] == "not_found":
         raise ApiError(404, "Story not found")
     raise ApiError(422, MERGE_REFUSALS[result["reason"]])
+
+
+# A wrong Thread link (ADR-0047): nobody approves links, so an Admin has to be able to take one back, for good.
+@router.delete("/stories/{story_id}/thread")
+def remove_story_from_thread(story_id: str, request: Request, _admin: User = Depends(admin_only)) -> Response:
+    if not is_uuid(story_id) or not remove_from_thread(request.app.state.engine, uuid.UUID(story_id)):
+        raise ApiError(404, "This Story is not in a Thread")
+    return Response(status_code=204)
 
 
 # The decision. PATCH on the assignment rather than two command routes: accept and reject are one field's two values on one thing,

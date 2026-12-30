@@ -726,10 +726,7 @@ def test_unmerge_restores_what_the_merge_changed_and_repoints_what_cites_the_sto
     assert (res.status_code, res.json()) == (200, {"status": "unmerged", "survivorStoryId": str(survivor), "restoredStoryId": str(merged), "restoredArticles": 3})
     assert table_state(w, list(before)) == before  # every Article, decision, score, citation and refusal exactly as it was
     story_after = {r[0]: r for r in w.sql('SELECT id, slug, title, summary, category, "firstSeenAt", "lastSeenAt", "clusteringRunId", embedding::text FROM stories')}
-    # What the reference's unmerge leaves behind (discrepancy D91): the survivor's span stays widened to the merged members' (and the
-    # clocks `createdAt`/`lastUpdatedAt` are fresh, and not selected here). Everything else is back to the byte.
-    assert story_after[survivor][6] == w.row("articles", moved[1], "publishedAt")[0] and story_before[survivor][6] != story_after[survivor][6]
-    story_after[survivor] = story_before[survivor]
+    # Also the survivor's span, which the reference left widened (D91): a Thread is ordered by it (S05-02).
     assert story_after == story_before
     assert w.sql("SELECT count(*) FROM story_merge_records")[0][0] == 0
     assert call(admin, "POST", f"/clustering/merges/{merge_id}/unmerge").status_code == 404

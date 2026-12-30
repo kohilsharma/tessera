@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -16,6 +16,7 @@ import {
   getStoryAnalysis,
   makeFlashcards,
   mergeStories,
+  removeFromThread,
   requestStoryAnalysis,
   requestStoryMarketRead,
   saveAnalysisToBrief,
@@ -27,11 +28,12 @@ import {
   type StoryAnalysis,
   type StorySummary,
   type StoryDetail as StoryDetailData,
+  type StoryThread,
 } from "@/api/client";
 import { AnalysisRegister } from "@/components/analysisRegister";
 import { PERIOD_LABELS, TimelineRegister } from "@/components/timelineRegister";
 import { InvestorMarketPanel } from "@/components/marketPanel";
-import { ArticleEntry } from "@/components/indexArchetype";
+import { ArticleEntry, DateStamp, Entry } from "@/components/indexArchetype";
 import { SearchablePicker, SearchTermFilter } from "@/components/listControls";
 import { Rail } from "@/components/rail";
 import { RecordMasthead, RecordSection } from "@/components/recordArchetype";
@@ -93,6 +95,70 @@ function AdminStoryPanel({ story, storyId, onRefresh }: { story: NonNullable<Sto
       {unmerge.isError && <ErrorState>Could not unmerge this Story: {(unmerge.error as Error).message}</ErrorState>}
     </RolePanel>
   );
+}
+
+// Only an Admin opens it, so no reader downloads it: this is the heaviest page (epic #273, "Budgets").
+const ConfirmDialog = lazy(() => import("@/components/confirmDialog").then((module) => ({ default: module.ConfirmDialog })));
+
+// The Thread this Story is in (S05-02, ADR-0047): the Stories before it and those after it, never that one led to another. It shows the
+// Thread's steps, and all of it when asked or when the steps leave nothing but this Story (several that began on one day are one step).
+function ThreadSections({ storyId, thread, isAdmin }: { storyId: string; thread: StoryThread; isAdmin: boolean }) {
+  const [showAll, setShowAll] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => removeFromThread(storyId),
+    // Every Story of the Thread lists the others, so none of their cached records is right any more.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["story"] }),
+  });
+  const here = thread.stories.findIndex((story) => story.id === storyId);
+  const steps = new Set(thread.steps.map((story) => story.id));
+  const everything = showAll || thread.steps.every((story) => story.id === storyId);
+  const parts = [
+    { heading: "Earlier in this affair", stories: thread.stories.slice(0, here) },
+    { heading: "Later in this affair", stories: thread.stories.slice(here + 1) },
+  ]
+    .map((part) => ({ ...part, shown: everything ? part.stories : part.stories.filter((story) => steps.has(story.id)) }))
+    .filter((part) => part.shown.length > 0);
+  const leftOut = thread.total - 1 - parts.reduce((sum, part) => sum + part.shown.length, 0);
+  return parts.map((part, index) => (
+    <RecordSection key={part.heading} heading={part.heading}>
+      <EntryList total={part.stories.length}>
+        {part.shown.map((story) => (
+          <Entry
+            key={story.id}
+            to={`/stories/${story.id}`}
+            title={story.shortHeadline ?? story.title}
+            meta={[
+              { term: "First seen", value: <DateStamp iso={story.firstSeenAt} /> },
+              { term: "Coverage", value: `${story.publisherCount} publisher${story.publisherCount === 1 ? "" : "s"}` },
+            ]}
+          />
+        ))}
+      </EntryList>
+      {index === parts.length - 1 && (leftOut > 0 || isAdmin) && (
+        <div className="record-actions">
+          {leftOut > 0 && <button type="button" onClick={() => setShowAll(true)}>Show all {thread.total} Stories</button>}
+          {isAdmin && <button type="button" onClick={() => setConfirming(true)}>Remove from this Thread</button>}
+          {confirming && (
+            <Suspense fallback={null}>
+              <ConfirmDialog
+                open
+                title="Remove this Story from its Thread?"
+                confirmLabel="Remove for good"
+                pending={remove.isPending}
+                error={remove.isError ? remove.error.message : null}
+                onConfirm={() => remove.mutate()}
+                onCancel={() => setConfirming(false)}
+              >
+                It stays out: no later clustering run puts it back. Its reporting and its analysis stay as they are.
+              </ConfirmDialog>
+            </Suspense>
+          )}
+        </div>
+      )}
+    </RecordSection>
+  ));
 }
 
 // Why a failed run has nothing to show, in words a reader can act on. The detail behind a code (a provider's own error text)
@@ -320,6 +386,8 @@ export default function StoryDetailPage() {
       >
         {me.data?.role === "student" && <RecordSection heading="Your desk"><StudentStoryPanel story={story} analysis={produced} /></RecordSection>}
         {me.data?.role === "admin" && story.adminPanel && <RecordSection heading="Operator panel"><AdminStoryPanel story={story.adminPanel} storyId={story.id} onRefresh={() => query.refetch()} /></RecordSection>}
+
+        {story.thread && <ThreadSections key={story.id} storyId={story.id} thread={story.thread} isAdmin={isAdmin} />}
 
         {/* The record's coverage register, in its own section above the timeline
             (item 8): the reporting is what everything else on this page cites, so

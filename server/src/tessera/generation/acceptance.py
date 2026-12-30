@@ -7,9 +7,8 @@ so it refuses the reference database with no override.
 
 import json
 import sys
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
-from threading import Lock
 
 from sqlalchemy import URL, Engine, create_engine, text
 
@@ -17,10 +16,9 @@ from tessera.db.engine import to_sqlalchemy_url
 from tessera.db.guards import REFERENCE_DATABASE, Refused, refuse_reference_database
 from tessera.generation.config import GENERATION_LENSES
 from tessera.generation.run import GenerationDeps, run_generation
-from tessera.lib.list_query import js_trim
 from tessera.lib.story_membership import accepted_membership_sql
 from tessera.settings import Settings
-from tessera.synthesis import SynthesisIdentity, SynthesisProvider, SynthesisRequest, create_synthesis_provider, synthesis_provider_identity
+from tessera.synthesis.capped import CallCapReached, CountedSynthesis, named_synthesis
 
 CASES_VERSION = 1
 REPORT_VERSION = 1
@@ -78,27 +76,6 @@ RUN_ROW_SQL = ('SELECT id, status, "failureCode", round(extract(epoch FROM "comp
 
 
 # --- the run -------------------------------------------------------------------------------------------------------------
-
-class CallCapReached(BaseException):  # noqa: N818
-    """A BaseException on purpose: `generate_once` records any Exception as a provider_error run, and the cap is not the provider's failure."""
-
-
-@dataclass
-class CountedSynthesis:
-    """The provider behind a hard cap on calls, also when several threads share it."""
-
-    inner: SynthesisProvider
-    max_calls: int
-    calls: int = 0
-    _lock: Lock = field(default_factory=Lock, repr=False)
-
-    def complete(self, request: SynthesisRequest) -> str:
-        with self._lock:
-            if self.calls >= self.max_calls:
-                raise CallCapReached()
-            self.calls += 1
-        return self.inner.complete(request)
-
 
 def _plain(claim: dict) -> dict:
     return {"claimType": claim["claimType"], "text": claim["text"], "citations": list(claim["citations"])}
@@ -211,18 +188,6 @@ def clone_url(settings: Settings) -> URL:
     if url.database == REFERENCE_DATABASE:  # a harness is for clones, and `run` writes GenerationRuns: no override, not even TESSERA_ALLOW_REFERENCE
         raise Refused(f"refusing to touch the database named '{REFERENCE_DATABASE}': run the harness on a restored clone")
     return url
-
-
-def named_synthesis(settings: Settings, max_calls: int) -> tuple[SynthesisProvider, SynthesisIdentity, dict]:
-    """The configured provider, who it is, and what it adds to each request body (the Mock sends no body).
-    Refuses a Mock that nobody named, and a negative cap."""
-    if max_calls < 0:
-        raise Refused("--max-calls must be 0 or more")
-    identity = synthesis_provider_identity(settings)
-    if identity.provider == "mock" and js_trim(settings.synthesis_provider).lower() != "mock":  # ADR-0033: never a silent fallback
-        raise Refused("the synthesis provider resolves to the Mock because no key is set; set SYNTHESIS_PROVIDER=mock to mean it")
-    synth = create_synthesis_provider(settings)
-    return synth, identity, getattr(synth, "extra_body", {})
 
 
 def run_command(args, settings: Settings | None = None) -> int:

@@ -46,6 +46,9 @@ printf 'PASS: auth/me refuses a missing token\n'
 if (( ${#compose[@]} )); then
   current=$(docker compose "${compose[@]}" run --rm --no-deps -T migrate alembic current 2>/dev/null) || fail 'alembic current failed'
   heads=$(docker compose "${compose[@]}" run --rm --no-deps -T migrate alembic heads 2>/dev/null) || fail 'alembic heads failed'
-  [[ -n "$current" && "$current" == "$heads" ]] || fail 'database revision differs from Alembic heads'
-  printf 'PASS: database revision equals Alembic heads\n'
+  # After a rollback the database stays at the newer release's revision, and migrations/env.py says this instead (ADR-0044).
+  newer="the database is at *, newer than this release's ${heads%% *}: left as it is"
+  # shellcheck disable=SC2053  # $newer is a pattern
+  [[ -n "$current" && ( "$current" == "$heads" || "$current" == $newer ) ]] || fail 'database revision differs from Alembic heads'
+  printf 'PASS: database revision equals Alembic heads, or is a newer release'"'"'s\n'
 fi

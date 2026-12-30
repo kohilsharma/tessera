@@ -302,9 +302,14 @@ export type MarketRead = {
   citationDetails: { evidenceId: string; articleId: string; title: string; publisherName: string; publishedAt: string }[];
 };
 
+// CONTEXT.md "Thread": Stories that continue one affair, in date order. `steps` are the at most five a page shows (lib/story_read.py).
+export type ThreadStory = { id: string; title: string; shortHeadline: string | null; firstSeenAt: string; publisherCount: number };
+export type StoryThread = { total: number; stories: ThreadStory[]; steps: ThreadStory[] };
+
 // The slots S01-10 (analysis), S01-11 (timeline) and the role panels fill add their fields to this.
 export type StoryDetail = StorySummary & {
   articles: ArticleSummary[];
+  thread: StoryThread | null;
   // Admin only (S01-21): the Operator panel's provenance and merge history. Absent for every other role.
   adminPanel?: {
     clusteringRun: {
@@ -1309,4 +1314,9 @@ export type StoryUnmerge = { status: "unmerged"; survivorStoryId: string; restor
 
 export function unmergeStory(mergeId: string): Promise<StoryUnmerge> {
   return sendJson("POST", `/api/v1/clustering/merges/${mergeId}/unmerge`, {}, "Could not unmerge this Story");
+}
+
+// Admin only, and for good: no later clustering pass puts the Story back (ADR-0047).
+export function removeFromThread(storyId: string): Promise<void> {
+  return sendJson("DELETE", `/api/v1/stories/${storyId}/thread`, undefined, "Could not remove this Story from its Thread");
 }

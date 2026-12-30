@@ -212,7 +212,7 @@ def test_a_run_records_the_extra_body_it_sent_so_it_can_be_reproduced(seed, tmp_
         stub.extra_body = getattr(create_synthesis_provider(settings), "extra_body", {})
         return stub
 
-    monkeypatch.setattr("tessera.generation.acceptance.create_synthesis_provider", offline)
+    monkeypatch.setattr("tessera.synthesis.capped.create_synthesis_provider", offline)
     out = tmp_path / "report"
     assert run_command(args(acceptance_command="run", cases=str(cases), out=str(out), max_calls=20), settings_for(seed.url, **real)) == 0
     sent = {"thinking": {"type": "disabled"}, "chat_template_kwargs": {"enable_thinking": False}}

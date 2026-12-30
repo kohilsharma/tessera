@@ -197,8 +197,8 @@ cd server && uv run tessera clustering-worker   # needs DATABASE_URL and REDIS_U
 One Redis key, `tessera:clustering:run:clustering-run`, is the constant dedupe job id (7 day backstop while queued, 1 hour once a worker has the
 job; the same lock in `tessera/jobs.py` the ingestion queue uses), so a second trigger while a run is queued or running adds nothing. The
 tick task `clustering.tick.v1` publishes through the same lock, so scheduled and manual work share one guard.
-A merge and an unmerge are synchronous Admin writes, not worker jobs. D91: unmerge does not restore a Story's span or clocks, on
-either stack.
+A merge and an unmerge are synchronous Admin writes, not worker jobs. An unmerge restores both Stories' spans and the
+restored one's `createdAt`, which the Node reference didn't (D91); `lastUpdatedAt` stays new.
 
 
 ## Re-embedding (PV-05, #198; ADR-0040)
@@ -279,8 +279,9 @@ seconds. Completed receipts are retained, so old deliveries cannot repeat after 
 
 There are no automatic task or publish retries. A killed worker leaves an unresolved `running` receipt; an uncertain broker
 write or a transport failure of a synthesis call leaves `unknown`. Later triggers are accepted but cannot start that subject until an
-operator reconciles the receipt. Never clear it solely because its Redis key expired. An embedding call is the exception: a lost
-answer fails the pass, and the next one embeds what is still missing. The full per-pipeline retry contract,
+operator reconciles the receipt. Never clear it solely because its Redis key expired. The calls of a clustering pass are the exception
+(`repeatable`). A lost embedding answer fails the pass, and the next one embeds what is still missing. A lost Thread pick is asked again
+by the next pass, and a lost name leaves the medoid title. The full per-pipeline retry contract,
 inspection commands and clone drain rehearsal are in `docs/verification/stage-01/jobs.md` (local verification record).
 
 The switch from Node is done (S01-27, 2026-11-17) and `scripts/bullmq-jobs.cjs` went with the reference. Beat and the workers
@@ -347,6 +348,27 @@ uv run tessera generation-acceptance stored --provider ORIGIN --model ID --out D
   case reads `stopped_mid_case`, and a later case that would need a call reads `not_run`; both leave a frozen EvidenceSet and no
   run. Cases past the cap are still tried, so one that reuses a run still reads `reused`.
 - `stored` reports the same totals from runs already on the clone for one provider origin and model, with no provider call.
+
+## Threads (S05-02, #275; ADR-0047)
+
+A clustering pass ends with `join_threads` (`clustering/threads.py`): each new Story is asked about once, with one to three calls to the
+model that names Stories. `stories."threadId"` is the Thread (Alembic `0006`), and `"threadAskedAt"` when it was answered. A failed call
+leaves that NULL, logs a warning and is tried again by the passes of the next 48 hours; it never fails a pass. The naming call also fills
+`"shortHeadline"` and `"grave"`. A NULL `grave` means that no model answered yet, and has to be read as Grave.
+
+`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good: `"threadRemovedAt"` keeps it from being asked about or offered again,
+and from taking the Thread of a Story merged into it.
+
+Stories from before that get all three from one command, oldest first. **It costs money:**
+
+```
+uv run tessera fill-threads --max-calls 0      # asks nothing; how many Stories and how many calls at most
+uv run tessera fill-threads --max-calls N      # stops at N calls, 3 or more; run it again to go on
+```
+
+It needs `DATABASE_URL` and the `SYNTHESIS_*` settings, writes to the database it is given, and refuses `tessera` without
+`TESSERA_ALLOW_REFERENCE=1`. Each Story is stored as it is answered. It goes past a failed call, and stops with exit code 1 after five
+in a row. The Stories S05-01 exported (304, with headlines for 214) need 613 calls at most. No Story is renamed.
 
 ## Thread acceptance (S05-01, #274; ADR-0047)
 
