@@ -1,8 +1,10 @@
 """Which earlier Story does a Story continue (ADR-0047)? Similarity proposes, a model labels the proposals, code picks one or none.
 
-`tessera thread-acceptance` measures this very path against a list marked by hand. Nothing here writes to the database.
+`tessera thread-acceptance` measures `earlier_stories` and `pick_earlier_story` against a list marked by hand; those two only read.
+`join_threads` runs them for each new Story at the end of a clustering pass and stores the answer: Stories with one `threadId` are a Thread.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,9 +12,11 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_SIMILARITY_FLOOR
+from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_RETRY_HOURS, THREAD_SIMILARITY_FLOOR
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
+
+log = logging.getLogger("tessera.clustering")
 
 # How a new Story may relate to an earlier one, as the prompt words it. The first three make a link, the strongest first.
 KINDS = {
@@ -109,3 +113,55 @@ def pick_earlier_story(model: SynthesisProvider, story: DatedStory, candidates: 
         links = _links(model, story, listing)
         agreed = {i: min(strength, links[i]) for i, strength in agreed.items() if i in links}
     return min((c for c in candidates if c.id in agreed), key=lambda c: agreed[c.id], default=None)
+
+
+def askable_story_sql(alias: str) -> str:
+    """Not answered about yet, and its centroid can be compared; without one it waits, since "no candidates" would count as an answer."""
+    return (f'{alias}."threadAskedAt" IS NULL AND {alias}."embedding" IS NOT NULL AND {alias}."embeddingModel" <> \'mixed\' '
+            f'AND NOT {curated_story_sql(alias)}')
+
+
+def ask_and_join(engine: Engine, model: SynthesisProvider, story: DatedStory) -> None:
+    """Asks about one Story and stores the answer. A failed or unusable call raises, and the Story stays unasked."""
+    picked = pick_earlier_story(model, story, earlier_stories(engine, story.id))
+    ids = [story.id, *([picked.id] if picked else [])]
+    with engine.begin() as conn:
+        # Both Stories and everything already in a Thread with either, in one id order as a merge locks its two.
+        rows = {r.id: r for r in conn.execute(
+            text('SELECT "id", "threadId", "threadAskedAt" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[])) '
+                 'OR "threadId" IN (SELECT "threadId" FROM "stories" WHERE "id" = ANY(CAST(:ids AS uuid[]))) ORDER BY "id" FOR UPDATE'), {"ids": ids})}
+        if any(i not in rows for i in ids) or rows[story.id].threadAskedAt is not None:
+            return  # merged away, or removed by an Admin, while the model was answering
+        conn.execute(text('UPDATE "stories" SET "threadAskedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id'), {"id": story.id})
+        if picked is None:
+            return
+        own, theirs = rows[story.id].threadId, rows[picked.id].threadId
+        thread = theirs or own or uuid.uuid4()
+        # The asking Story can have a Thread already: its own call failed at first, and a later Story continued it. Those come along.
+        conn.execute(text('UPDATE "stories" SET "threadId" = :thread WHERE "id" = ANY(CAST(:ids AS uuid[]))'), {"thread": thread, "ids": list(rows)})
+        if own and own != thread:  # and so does one that was merged away from it, should it come back
+            conn.execute(
+                text('UPDATE "story_merge_records" SET "mergedStory" = jsonb_set("mergedStory", \'{threadId}\', to_jsonb(CAST(:thread AS text))) '
+                     'WHERE "mergedStory"->>\'threadId\' = :own'), {"thread": str(thread), "own": str(own)})
+
+
+def join_threads(engine: Engine, model: SynthesisProvider) -> None:
+    """Asks about each new Story once, oldest first so that a Thread grows in order. One that fails waits for the next pass."""
+    with engine.connect() as conn:
+        waiting = conn.execute(
+            text(f'SELECT s."id", s."title", s."firstSeenAt" FROM "stories" s WHERE {askable_story_sql("s")} '
+                 'AND s."createdAt" > now() - make_interval(hours => :hours) ORDER BY s."firstSeenAt", s."id"'), {"hours": THREAD_RETRY_HOURS}).all()
+    for row in waiting:
+        try:
+            ask_and_join(engine, model, DatedStory(row.id, row.title, row.firstSeenAt))
+        except Exception as exc:  # noqa: BLE001  includes the timeout and a provider that isn't configured
+            log.warning("[clustering] story %s has no answer about a Thread yet: %s", row.id, exc)
+
+
+def remove_from_thread(engine: Engine, story_id: uuid.UUID) -> bool:
+    """An Admin's correction, for good: the Story leaves its Thread and counts as asked about, so no later pass puts it back. False if it is in none."""
+    with engine.begin() as conn:
+        return conn.execute(
+            text('UPDATE "stories" SET "threadId" = NULL, "threadAskedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id AND "threadId" IS NOT NULL'),
+            {"id": story_id},
+        ).rowcount == 1

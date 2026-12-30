@@ -141,7 +141,12 @@ def _mock_request(raw: dict) -> SynthesisRequest:
 @pytest.mark.parametrize("name", TS["mock"])
 def test_mock_matches_the_reference(name):
     case = TS["mock"][name]
-    assert MockSynthesisProvider().complete(_mock_request(case["request"])) == case["answer"]
+    answer = MockSynthesisProvider().complete(_mock_request(case["request"]))
+    if name.startswith("story_name"):  # since S05-02 a name comes with a short headline and a Grave answer, which the reference never had
+        named = json.loads(answer)
+        assert (named.pop("grave"), type(named.pop("shortHeadline"))) == (False, str)
+        answer = dumps(named)
+    assert answer == case["answer"]
 
 
 @pytest.mark.parametrize("index", range(len(TS["mockOnPrompts"])))

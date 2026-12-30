@@ -22,7 +22,7 @@ from tessera.lib.public_views import to_public_article, to_public_story
 from tessera.lib.publisher_leaning import LEANINGS_BY_BAND
 from tessera.lib.routing import ExpressRoute
 from tessera.lib.story_membership import accepted_membership
-from tessera.lib.story_read import STORY_CATEGORIES, spectra, story_or_404
+from tessera.lib.story_read import STORY_CATEGORIES, load_thread, spectra, story_or_404
 from tessera.market.story_market import load_story_market
 from tessera.timeline import build_timeline, to_timeline_events
 
@@ -100,7 +100,7 @@ def read_story(story_id: str, request: Request, user: User = Depends(current_use
         .order_by(Article.publishedAt, Article.id)  # the reference leaves ties on publishedAt unordered
     ).all()
     count, spectrum = spectra(session, [story.id])[story.id]
-    body = {**to_public_story(story, count, spectrum), "articles": [to_public_article(a, p) for a, p in members]}
+    body = {**to_public_story(story, count, spectrum), "thread": load_thread(session, story), "articles": [to_public_article(a, p) for a, p in members]}
 
     if user.role == "investor":
         state = request.app.state

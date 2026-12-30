@@ -7,7 +7,7 @@ JavaScript differences kept: `/m` anchors and `.` know four line terminators (Py
 
 import re
 
-from tessera.clustering.config import STORY_NAME_MAX_LENGTH
+from tessera.clustering.config import SHORT_HEADLINE_WORDS, STORY_NAME_MAX_LENGTH
 from tessera.lib.encoding import dumps, utf16_prefix
 from tessera.synthesis.base import SynthesisRequest
 
@@ -27,7 +27,10 @@ class MockSynthesisProvider:
         if task == "story_name":
             match = _BULLET.search(prompt)
             headline = match.group(1) if match else "unnamed cluster"
-            return dumps({"title": utf16_prefix(f"[mock] {headline}", STORY_NAME_MAX_LENGTH), "category": "world"})
+            title = f"[mock] {headline}"
+            # Not Grave, or no test Story could be shown where Grave ones are kept out.
+            return dumps({"title": utf16_prefix(title, STORY_NAME_MAX_LENGTH), "category": "world",
+                          "shortHeadline": " ".join(title.split()[:SHORT_HEADLINE_WORDS[-1]]), "grave": False})
         if task == "thread_pick":
             # A connection the Mock made up would look like a finding.
             return dumps({"relations": {m.group(1): "unrelated" for m in _NUMBERED.finditer(prompt)}})

@@ -12,6 +12,7 @@ from tessera.auth.accounts import import_users, reconcile_identities
 from tessera.auth.clerk import ClerkError, Throttle
 from tessera.auth.provision import provision_admin
 from tessera.clustering.thread_acceptance import PARTS, run_command as run_thread_acceptance
+from tessera.clustering.thread_fill import run_command as run_fill_threads
 from tessera.db.engine import database_url, to_sqlalchemy_url
 from tessera.db.guards import Refused, refuse_reference_database
 from tessera.error_tracking import track_worker_errors
@@ -217,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     thr.add_argument("--out", required=True, help="directory for report.md and report.json")
     thr.add_argument("--max-calls", type=int, required=True, help="never send more provider calls than this; 0 asks nothing and says how many a run needs at most")
     thr.add_argument("--part", choices=[*PARTS, "all"], default="all", help="work on the prompt with `tuning` alone; the bar counts for `bar`")
+    fil = commands.add_parser("fill-threads", help="give existing Stories their short headline, Grave mark and Thread, oldest first; run again to go on (costs money)")
+    fil.add_argument("--max-calls", type=int, required=True, help="never send more provider calls than this; 0 asks nothing and says how many a run needs at most")
     reembed = commands.add_parser("re-embed", help="move every stored Article vector to the configured embedding model, then recompute Story centroids (ADR-0040)")
     reembed.add_argument("--apply", action="store_true", help="write; without it, print the counts and stop")
     reembed.add_argument("--batch", type=int, default=DEFAULT_BATCH, help="Articles per provider request and per commit")
@@ -251,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_generation_acceptance(args)
     if args.command == "thread-acceptance":
         return run_thread_acceptance(args)
+    if args.command == "fill-threads":
+        return run_fill_threads(args)
     if args.command == "embedding-calibrate":
         return run_embedding_calibrate(args)
     if args.command == "embedding-bench":
