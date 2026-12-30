@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from tessera.clustering.config import THREAD_MAX_CANDIDATES, THREAD_PICK_TIMEOUT_MS, THREAD_RETRY_HOURS, THREAD_SIMILARITY_FLOOR
-from tessera.clustering.merge import retag_merged_stories
+from tessera.clustering.merge import forget_thread_of_merged, in_thread_sql, retag_merges
 from tessera.lib.model_json import parse_model_object
 from tessera.synthesis import SynthesisProvider, SynthesisRequest
 
@@ -94,6 +94,7 @@ def _links(model: SynthesisProvider, story: DatedStory, listing: tuple[EarlierSt
     """One call: the candidates it links, each with the strength of its label (0 is the strongest)."""
     raw = model.complete(SynthesisRequest(
         task="thread_pick", system=SYSTEM, prompt=_prompt(story, listing), json=True, max_tokens=300, temperature=0, timeout_ms=THREAD_PICK_TIMEOUT_MS,
+        repeatable=True,  # later passes ask again
     ))
     relations = (parse_model_object(raw) or {}).get("relations")
     numbers = [str(n) for n in range(1, len(listing) + 1)]
@@ -141,7 +142,7 @@ def ask_and_join(engine: Engine, model: SynthesisProvider, story: DatedStory) ->
         # The asking Story can have a Thread already: its own call failed at first, and a later Story continued it. Those come along.
         conn.execute(text('UPDATE "stories" SET "threadId" = :thread WHERE "id" = ANY(CAST(:ids AS uuid[]))'), {"thread": thread, "ids": list(rows)})
         if own and own != thread:
-            retag_merged_stories(conn, own, thread)
+            retag_merges(conn, own, thread)
 
 
 def join_threads(engine: Engine, model: SynthesisProvider) -> None:
@@ -158,9 +159,12 @@ def join_threads(engine: Engine, model: SynthesisProvider) -> None:
 
 
 def remove_from_thread(engine: Engine, story_id: uuid.UUID) -> bool:
-    """An Admin's correction, for good: from here on no pass asks about the Story or offers it to another one. False if it is in no Thread."""
+    """An Admin's correction, for good: from here on no pass asks about the Story or offers it to another one, and no merge puts it in a Thread.
+    False if it is in no Thread."""
     with engine.begin() as conn:
-        return conn.execute(
-            text('UPDATE "stories" SET "threadId" = NULL, "threadRemovedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id AND "threadId" IS NOT NULL'),
-            {"id": story_id},
-        ).rowcount == 1
+        thread_id = conn.execute(text(f'SELECT s."threadId" FROM "stories" s WHERE s."id" = :id AND {in_thread_sql("s")} FOR UPDATE'), {"id": story_id}).scalar_one_or_none()
+        if thread_id is None:
+            return False
+        conn.execute(text('UPDATE "stories" SET "threadId" = NULL, "threadRemovedAt" = date_trunc(\'milliseconds\', now()) WHERE "id" = :id'), {"id": story_id})
+        forget_thread_of_merged(conn, story_id, thread_id)
+    return True

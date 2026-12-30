@@ -7,7 +7,7 @@ question per Story the pick missed it twice on 2026-12-29 (#274: 7 of 9 picks ri
 holds up neither #275 nor a release: it is on the list in #287, to be done before anybody is invited
 Depends on: ADR-0026 (clustering and its one threshold), ADR-0033 and ADR-0045 (hosted synthesis models)
 Amends: ADR-0020 (following a Story inside Tessera; notifications stay cut), ADR-0026 (the naming call
-also returns a short headline and whether the Story is Grave)
+also returns a short headline and whether the Story is Grave; naming is no longer the one step of a pass that isn't deterministic)
 
 ## Context
 
@@ -47,7 +47,8 @@ with one Story is gone for every reader without anything to clean up, and an unm
 
 **Asked once.** A Story keeps when it was answered about. A failed call is tried again by later passes for 48 hours. A Story an Admin removed
 is neither asked about again nor offered to another Story, so the wrong link can't come back the other way round. That also gives up a right
-one, should a later Story really continue it.
+one, should a later Story really continue it. A merge doesn't put it back either: a removed Story takes no Thread from one merged into it, and
+the merged Story gets its own back when it is unmerged.
 
 **No daily approval.** The landing page's Edition is chosen by rules from Threads and Stories that are not
 Grave. An Admin can take a choice off the page, which then shows the one before it, and can remove a Story from

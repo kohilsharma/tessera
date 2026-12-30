@@ -279,8 +279,9 @@ seconds. Completed receipts are retained, so old deliveries cannot repeat after 
 
 There are no automatic task or publish retries. A killed worker leaves an unresolved `running` receipt; an uncertain broker
 write or a transport failure of a synthesis call leaves `unknown`. Later triggers are accepted but cannot start that subject until an
-operator reconciles the receipt. Never clear it solely because its Redis key expired. An embedding call is the exception: a lost
-answer fails the pass, and the next one embeds what is still missing. The full per-pipeline retry contract,
+operator reconciles the receipt. Never clear it solely because its Redis key expired. The calls of a clustering pass are the exception
+(`repeatable`). A lost embedding answer fails the pass, and the next one embeds what is still missing. A lost Thread pick is asked again
+by the next pass, and a lost name leaves the medoid title. The full per-pipeline retry contract,
 inspection commands and clone drain rehearsal are in `docs/verification/stage-01/jobs.md` (local verification record).
 
 The switch from Node is done (S01-27, 2026-11-17) and `scripts/bullmq-jobs.cjs` went with the reference. Beat and the workers
@@ -355,7 +356,8 @@ model that names Stories. `stories."threadId"` is the Thread (Alembic `0006`), a
 leaves that NULL, logs a warning and is tried again by the passes of the next 48 hours; it never fails a pass. The naming call also fills
 `"shortHeadline"` and `"grave"`. A NULL `grave` means that no model answered yet, and has to be read as Grave.
 
-`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good: `"threadRemovedAt"` keeps it from being asked about or offered again.
+`DELETE /api/v1/stories/:id/thread` (Admin) takes a Story out for good: `"threadRemovedAt"` keeps it from being asked about or offered again,
+and from taking the Thread of a Story merged into it.
 
 Stories from before that get all three from one command, oldest first. **It costs money:**
 

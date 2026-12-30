@@ -26,6 +26,11 @@ def _accepted_span(aggregate: str) -> str:
     return f'(SELECT {aggregate}(a."publishedAt") FROM "articles" a WHERE a."storyId" = s."id" AND {accepted_membership_sql("a")})'
 
 
+def in_thread_sql(alias: str) -> str:
+    """A Thread takes two: a `threadId` that no other Story has is in none (ADR-0047)."""
+    return f'EXISTS (SELECT 1 FROM "stories" o WHERE o."threadId" = {alias}."threadId" AND o."id" <> {alias}."id")'
+
+
 def _accepted_span_set_sql() -> str:
     return f'"firstSeenAt" = COALESCE({_accepted_span("min")}, s."firstSeenAt"), "lastSeenAt" = COALESCE({_accepted_span("max")}, s."lastSeenAt")'
 
@@ -77,17 +82,14 @@ def _merge(conn: Connection, survivor_id: uuid.UUID, merged_id: uuid.UUID) -> di
         table: [r.id for r in conn.execute(text(f'SELECT "id" FROM "{table}" WHERE "storyId" = :id'), {"id": merged_id})]
         for table in ("evidence_sets", "generation_runs", "intelligence_briefs")
     }
-    # The survivor's Thread stays, and it takes the merged Story's if it is in none (ADR-0047). Then it isn't asked about for itself, or the
-    # unmerge couldn't tell the two answers apart. `survivorThread` is written if it holds the merged Story's Thread from here on: `took` it
-    # just now, with what it had before, or was in it already.
+    # The survivor's Thread stays, and it takes the merged Story's if it is in none (ADR-0047), unless an Admin took it out of one for good.
+    # Then it isn't asked about for itself, or the unmerge couldn't tell the two answers apart. `survivorThread` is what it had before.
     survivor = conn.execute(
-        text('SELECT s."threadId", s."threadAskedAt", EXISTS (SELECT 1 FROM "stories" o WHERE o."threadId" = s."threadId" AND o."id" <> s."id") AS "inThread" FROM "stories" s WHERE s."id" = :id'),
-        {"id": survivor_id},
+        text(f'SELECT s."threadId", s."threadAskedAt", s."threadRemovedAt", {in_thread_sql("s")} AS "inThread" FROM "stories" s WHERE s."id" = :id'), {"id": survivor_id}
     ).one()
-    shared = merged_row["threadId"] is not None and survivor.threadId == merged_row["threadId"]
-    took = merged_row["threadId"] is not None and not survivor.inThread
-    survivor_thread = {"took": took, "threadId": survivor.threadId, "threadAskedAt": survivor.threadAskedAt} if shared or took else None
-    if took:
+    survivor_thread = None
+    if merged_row["threadId"] is not None and not survivor.inThread and survivor.threadRemovedAt is None:
+        survivor_thread = {"threadId": survivor.threadId, "threadAskedAt": survivor.threadAskedAt}
         conn.execute(
             text('UPDATE "stories" SET "threadId" = :thread, "threadAskedAt" = COALESCE("threadAskedAt", date_trunc(\'milliseconds\', now())) WHERE "id" = :id'),
             {"thread": merged_row["threadId"], "id": survivor_id})
@@ -148,8 +150,10 @@ def unmerge_story(engine: Engine, cache: Cache | None, merge_id: uuid.UUID) -> d
 
 
 def _unmerge(conn: Connection, merge_id: uuid.UUID) -> dict[str, Any]:
+    # The Story before the record, as a merge, a removal and a pass that joins two Threads lock them.
+    conn.execute(text('SELECT "id" FROM "stories" WHERE "id" = (SELECT "survivorStoryId" FROM "story_merge_records" WHERE "id" = :id) FOR UPDATE'), {"id": merge_id})
     record = conn.execute(
-        text('SELECT "id", "survivorStoryId", "mergedStoryId", "mergedStory", "survivorThread", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds", "briefIds" '
+        text('SELECT "id", "survivorStoryId", "mergedStoryId", "mergedStory", "survivorThread", "articles", "rejectedAssignments", "evidenceSetIds", "generationRunIds", "briefIds", "createdAt" '
              'FROM "story_merge_records" WHERE "id" = :id FOR UPDATE'),
         {"id": merge_id},
     ).first()
@@ -165,24 +169,16 @@ def _unmerge(conn: Connection, merge_id: uuid.UUID) -> dict[str, Any]:
         ).all()
     if len(current) != len(articles):
         return {"status": "refused", "reason": "already_changed"}
-    survivor = conn.execute(text('SELECT "threadId" FROM "stories" WHERE "id" = :id FOR UPDATE'), {"id": survivor_id}).first()
-    if survivor is None:
-        return {"status": "refused", "reason": "not_found"}
-
-    # A survivor that held the merged Story's Thread hands back the one it is in now: an Admin may have removed it since, or the Thread may
-    # have joined another. `.get`: a record written before revision 0006 knows neither `createdAt` nor the last five columns.
-    held = record.survivorThread
-    thread = survivor.threadId if held else story.get("threadId")
-    if held and held["took"]:
-        conn.execute(text('UPDATE "stories" SET "threadId" = :thread, "threadAskedAt" = CAST(:asked AS timestamptz) WHERE "id" = :id'),
-                     {"thread": held["threadId"], "asked": held["threadAskedAt"], "id": survivor_id})
+    if record.survivorThread is not None:
+        _hand_back_thread(conn, record)
+    # `.get`: a record written before revision 0006 knows neither `createdAt` nor the last five columns.
     conn.execute(
         text('INSERT INTO "stories" ("id", "slug", "title", "summary", "category", "firstSeenAt", "lastSeenAt", "clusteringRunId", "createdAt", '
              '"threadId", "threadAskedAt", "threadRemovedAt", "shortHeadline", "grave") '
              'VALUES (:id, :slug, :title, :summary, :category, :first, :last, :run, COALESCE(CAST(:created AS timestamptz), now()), :thread, :asked, :removed, :short, :grave)'),
         {"id": story["id"], "slug": story["slug"], "title": story["title"], "summary": story["summary"], "category": story["category"],
          "first": story["firstSeenAt"], "last": story["lastSeenAt"], "run": story["clusteringRunId"], "created": story.get("createdAt"),
-         "thread": thread, "asked": story.get("threadAskedAt"), "removed": story.get("threadRemovedAt"), "short": story.get("shortHeadline"), "grave": story.get("grave")},
+         "thread": story.get("threadId"), "asked": story.get("threadAskedAt"), "removed": story.get("threadRemovedAt"), "short": story.get("shortHeadline"), "grave": story.get("grave")},
     )
     for article in articles:
         conn.execute(
@@ -206,8 +202,37 @@ def _unmerge(conn: Connection, merge_id: uuid.UUID) -> dict[str, Any]:
     return {"status": "unmerged", "survivorStoryId": survivor_id, "restoredStoryId": merged_id, "restoredArticles": len(articles)}
 
 
-def retag_merged_stories(conn: Connection, old: uuid.UUID, new: uuid.UUID) -> None:
-    """The Thread `old` has become part of `new`: a Story merged away from it comes back to that one."""
+def _hand_back_thread(conn: Connection, record: Any) -> None:
+    """The survivor took its Thread from this merged Story. It gets back what it had before, unless another Story merged into it since has a
+    Thread too: then it is in that one, as if this merge had never been, and what it had before waits for that Story's unmerge."""
+    survivor = conn.execute(text('SELECT "threadId", "threadRemovedAt" FROM "stories" WHERE "id" = :id'), {"id": record.survivorStoryId}).one()
+    if survivor.threadRemovedAt is not None:
+        return
+    # First the one it took a Thread from: that is where the present one came from.
+    heir = conn.execute(
+        text('SELECT "id", "mergedStory"->>\'threadId\' AS "threadId", "survivorThread" IS NOT NULL AS took FROM "story_merge_records" '
+             'WHERE "survivorStoryId" = :survivor AND "createdAt" > :at AND "mergedStory"->>\'threadId\' IS NOT NULL ORDER BY took DESC, "createdAt" LIMIT 1'),
+        {"survivor": record.survivorStoryId, "at": record.createdAt},
+    ).first()
+    if heir is None:
+        conn.execute(text('UPDATE "stories" SET "threadId" = :thread, "threadAskedAt" = CAST(:asked AS timestamptz) WHERE "id" = :id'),
+                     {"thread": record.survivorThread["threadId"], "asked": record.survivorThread["threadAskedAt"], "id": record.survivorStoryId})
+        return
+    conn.execute(text('UPDATE "story_merge_records" SET "survivorThread" = CAST(:before AS jsonb) WHERE "id" = :id'), {"before": dumps(record.survivorThread), "id": heir.id})
+    if not heir.took:
+        conn.execute(text('UPDATE "stories" SET "threadId" = :thread WHERE "id" = :id'), {"thread": heir.threadId, "id": record.survivorStoryId})
+
+
+def retag_merges(conn: Connection, old: uuid.UUID, new: uuid.UUID) -> None:
+    """The Thread `old` has become part of `new`: whatever an unmerge would put back into it comes back to that one."""
+    for column in ("mergedStory", "survivorThread"):
+        conn.execute(
+            text(f'UPDATE "story_merge_records" SET "{column}" = jsonb_set("{column}", \'{{threadId}}\', to_jsonb(CAST(:new AS text))) '
+                 f'WHERE "{column}"->>\'threadId\' = :old'), {"new": str(new), "old": str(old)})
+
+
+def forget_thread_of_merged(conn: Connection, survivor_id: uuid.UUID, thread_id: uuid.UUID) -> None:
+    """An Admin took the survivor out of the Thread, and with it what was merged into it: an unmerge doesn't put that half in again."""
     conn.execute(
-        text('UPDATE "story_merge_records" SET "mergedStory" = jsonb_set("mergedStory", \'{threadId}\', to_jsonb(CAST(:new AS text))) '
-             'WHERE "mergedStory"->>\'threadId\' = :old'), {"new": str(new), "old": str(old)})
+        text('UPDATE "story_merge_records" SET "mergedStory" = jsonb_set("mergedStory", \'{threadId}\', \'null\') '
+             'WHERE "survivorStoryId" = :survivor AND "mergedStory"->>\'threadId\' = :thread'), {"survivor": survivor_id, "thread": str(thread_id)})

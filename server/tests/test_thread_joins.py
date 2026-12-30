@@ -7,17 +7,24 @@ import argparse
 import json
 import math
 import re
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
+from sqlalchemy import text
 
-
+from tessera.clustering.merge import retag_merges, unmerge_story
 from tessera.clustering.thread_fill import run_command as fill
 from tessera.embeddings import EMBEDDING_DIMENSIONS
+from tessera.jobs import run_delivery
 from tessera.settings import Settings
-from tessera.synthesis import MockSynthesisProvider
+from tessera.synthesis import MockSynthesisProvider, SynthesisRequest
+from tessera.synthesis.openai import OpenAICompatibleSynthesisProvider
 from tests.test_auth import h  # noqa: F401  (the app, database and in-memory Clerk fixture)
 from tests.test_clustering import World, admin, call, hours_ago, merge  # noqa: F401
+from tests.test_jobs import r  # noqa: F401
 
 
 class Model:
@@ -104,13 +111,14 @@ def test_a_short_headline_may_use_what_any_accepted_headline_says(w, short):
     "Court stops 15 tariffs", "Court stops three tariffs", "Court stops fifty tariffs", "Court stops ninety-nine tariffs",  # a foreign number, in either spelling
     "Court told US to stop", "WHO told us to stop",  # "us" and "Who" in a headline aren't the country and the organization
     "Court stops tariffs in Trump-Xi row",
+    "Court stops tariffs in May", "Court stops 5 bn tariffs",  # "may" and "5 million" say neither
     "Court stops",  # too few words
     "Court stops it all in a go",  # too many
     "Court stops extraordinarily unconstitutional",  # 44 characters
     "", None, 7, ["Court stops tariffs"],
 ])
 def test_a_short_headline_with_a_foreign_name_or_number_or_a_wrong_length_is_empty(w, short):
-    w.event("Court stops Trump tariffs", 2, "Judge told us to stop it", "Who told the judge?")
+    w.event("Court stops Trump tariffs", 2, "Judge told us to stop it", "Who told the judge?", "It may cost 5 million")
     w.run(Model(shortHeadline=short))
     assert w.label("Court stops Trump tariffs") == (None, False)  # the good title and the Grave answer stay
 
@@ -216,6 +224,31 @@ def test_a_story_whose_call_failed_brings_the_thread_it_started_meanwhile_along(
     assert w.threads() == [["Nvidia's chief is hired", NOVEMBER], [DECEMBER, JANUARY]]
     w.run(Model({DECEMBER: NOVEMBER}))
     assert w.threads() == [["Nvidia's chief is hired", NOVEMBER, DECEMBER, JANUARY]]
+
+
+@pytest.mark.parametrize("lost", ["story_name", "thread_pick"])
+def test_a_lost_answer_does_not_stop_the_passes_after_it(h, r, w, lost):  # noqa: F811
+    """In a worker: the receipt of a pass whose paid answer got lost blocks the next one, unless the call says it may be repeated."""
+    w.event(NOVEMBER, 30)
+    w.event(DECEMBER, 20)
+    names = Model()
+
+    def host(request):
+        prompt = json.loads(request.content)["messages"][-1]["content"]
+        task = "thread_pick" if "Earlier stories:" in prompt else "story_name"
+        if task == lost:
+            raise httpx.ReadTimeout("the host never answered")
+        return httpx.Response(200, json={"choices": [{"message": {"content": names.complete(SynthesisRequest(prompt, task=task))}}]})
+
+    def deliver(task_id, namer):
+        run_delivery(h._engine, r, "tessera:clustering:run:clustering-run", task_id, lambda: w.run(namer))
+
+    with httpx.Client(transport=httpx.MockTransport(host)) as client:
+        deliver("first", OpenAICompatibleSynthesisProvider("fake", "model", "https://host.example/v1", "https://host.example", client=client))
+    assert h.sql("SELECT status FROM job_deliveries") == [("completed",)]
+    if lost == "thread_pick":
+        deliver("second", Model({DECEMBER: NOVEMBER}))
+        assert w.threads() == [[NOVEMBER, DECEMBER]]
 
 
 def test_an_incomplete_provider_block_fails_no_pass(w):
@@ -343,6 +376,35 @@ def test_a_removed_story_does_not_come_back_through_one_that_is_still_to_be_aske
     assert w.threads() == []
 
 
+class Meanwhile(Model):
+    """What an Admin does while the model is answering the first pick."""
+
+    def __init__(self, links, act) -> None:
+        super().__init__(links)
+        self.act = act
+
+    def complete(self, request) -> str:
+        if request.task == "thread_pick" and self.act:
+            act, self.act = self.act, None
+            assert act().is_success
+        return super().complete(request)
+
+
+@pytest.mark.parametrize(("act", "threads"), [
+    (lambda admin, w: call(admin, "DELETE", f"/stories/{w.id(NOVEMBER)}/thread"), [["A comet passes", "The comet returns"]]),
+    (lambda admin, w: merge(admin, w.id("A comet passes"), w.id(NOVEMBER)), [["A comet passes", "The comet returns"]]),
+    (lambda admin, w: merge(admin, w.id("A comet passes"), w.id(DECEMBER)), [["A comet passes", "The comet returns"], ["October", NOVEMBER]]),
+    (lambda admin, w: merge(admin, w.id(DECEMBER), w.id("The comet returns")), [["A comet passes", DECEMBER], ["October", NOVEMBER]]),
+], ids=["removes the picked Story", "merges the picked Story away", "merges the asking Story away", "merges a Thread into the asking Story"])
+def test_what_an_admin_does_while_the_model_answers_stands(admin, w, act, threads):
+    for title, hours in (("A comet passes", 50), ("The comet returns", 45), ("October", 40), (NOVEMBER, 30)):
+        w.event(title, hours)
+    w.run(Model({"The comet returns": "A comet passes", NOVEMBER: "October"}))
+    w.event(DECEMBER, 20)
+    w.run(Meanwhile({DECEMBER: NOVEMBER}, lambda: act(admin, w)))
+    assert [sorted(t) for t in w.threads()] == [sorted(t) for t in threads]
+
+
 def test_only_an_admin_can_remove_a_story_from_a_thread(admin, w):
     ids = thread_with(w, (1, 9, 1), (2, 9, 1))
     assert [call(admin, "DELETE", f"/stories/{ids[0]}/thread", sub=sub).status_code for sub in (None, "user_s", "user_i")] == [401, 403, 403]
@@ -350,18 +412,20 @@ def test_only_an_admin_can_remove_a_story_from_a_thread(admin, w):
 
 
 def test_removing_what_is_in_no_thread_is_404(admin, w):
-    story = w.story("Without", DAY_ONE)
-    for path in (f"/stories/{story}/thread", "/stories/not-an-id/thread", "/stories/00000000-0000-4000-8000-000000000000/thread"):
+    story, alone = w.story("Without", DAY_ONE), w.story("Alone", DAY_ONE)
+    w.sql('UPDATE stories SET "threadId" = gen_random_uuid() WHERE id = :i', i=alone)  # what a merge or a removal leaves behind
+    for path in (f"/stories/{alone}/thread", f"/stories/{story}/thread", "/stories/not-an-id/thread", "/stories/00000000-0000-4000-8000-000000000000/thread"):
         assert call(admin, "DELETE", path).status_code == 404
+    assert w.sql('SELECT count(*) FROM stories WHERE "threadRemovedAt" IS NOT NULL') == [(0,)]
 
 
 # --- merge and unmerge -----------------------------------------------------------------------------------------------------
 
-THREADS = 'SELECT title, "firstSeenAt", "lastSeenAt", "createdAt", "threadId", "threadAskedAt", "shortHeadline", grave FROM stories ORDER BY title'
+THREADS = 'SELECT title, "firstSeenAt", "lastSeenAt", "createdAt", "threadId", "threadAskedAt", "threadRemovedAt", "shortHeadline", grave FROM stories ORDER BY title'
 
 
-def unmerge(admin, w):
-    record = w.sql('SELECT id FROM story_merge_records ORDER BY "createdAt" DESC LIMIT 1')[0][0]
+def unmerge(admin, w, oldest=False):
+    record = w.sql('SELECT id FROM story_merge_records ORDER BY "createdAt"')[0 if oldest else -1][0]
     assert call(admin, "POST", f"/clustering/merges/{record}/unmerge").status_code == 200
 
 
@@ -405,6 +469,53 @@ def test_a_story_left_alone_by_a_merge_can_take_another_thread_and_gets_its_own_
     for _ in range(2):
         unmerge(admin, w)
     assert w.sql(THREADS) == before
+
+
+@pytest.mark.parametrize(("survivor", "merged", "between"), [
+    ("C is alone", ("B1 begins", "B2 goes on"), [["A1 begins", "A2 goes on"], ["B1 begins", "C is alone"]]),  # both brought the same Thread
+    ("C is alone", ("B2 goes on", "A2 goes on"), [["A1 begins", "C is alone"], ["B1 begins", "B2 goes on"]]),  # now A2's, as if B2 had never been in it
+    ("A1 begins", ("A2 goes on", "B2 goes on"), [["A1 begins", "B1 begins"]]),  # left alone by the first, it took the second one's
+])
+def test_merges_into_one_story_can_be_taken_back_in_either_order(admin, affairs, survivor, merged, between):
+    w = affairs
+    before = w.sql(THREADS)
+    for oldest in (False, True):
+        for title in merged:
+            merge(admin, w.id(survivor), w.id(title))
+        unmerge(admin, w, oldest)
+        if oldest:
+            assert [sorted(t) for t in w.threads()] == between
+        unmerge(admin, w)
+        assert w.sql(THREADS) == before
+
+
+def test_a_merge_does_not_put_a_removed_story_back_and_an_unmerge_keeps_the_removal(admin, affairs):
+    w = affairs
+    w.sql("UPDATE stories SET \"threadId\" = (SELECT \"threadId\" FROM stories WHERE title = 'A1 begins') WHERE title = 'C is alone'")
+    call(admin, "DELETE", f"/stories/{w.id('A2 goes on')}/thread")
+    before, threads = w.sql(THREADS), w.threads()
+    assert threads == [["A1 begins", "C is alone"], ["B1 begins", "B2 goes on"]]
+    for survivor, merged in (("A2 goes on", "C is alone"), ("D is alone", "A2 goes on")):
+        merge(admin, w.id(survivor), w.id(merged))
+        assert not any(survivor in thread for thread in w.threads())
+        unmerge(admin, w)
+        assert w.sql(THREADS) == before
+
+
+def test_an_unmerge_and_a_pass_that_joins_two_threads_do_not_deadlock(admin, affairs):
+    """Such a pass holds the Stories and then changes the records of their merges."""
+    w = affairs
+    merge(admin, w.id("C is alone"), w.id("B2 goes on"))
+    record = w.sql("SELECT id FROM story_merge_records")[0][0]
+    with admin._engine.begin() as held, ThreadPoolExecutor(1) as pool:
+        held.execute(text("SELECT id FROM stories ORDER BY id FOR UPDATE"))
+        answer = pool.submit(unmerge_story, admin._engine, None, record)
+        while not w.sql("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"):
+            assert not answer.done()
+        held.execute(text("SET LOCAL lock_timeout = '2s'"))
+        retag_merges(held, w.sql("SELECT \"threadId\" FROM stories WHERE title = 'B1 begins'")[0][0], uuid.uuid4())
+        held.commit()
+        assert answer.result(5)["status"] == "unmerged"
 
 
 def test_an_unmerge_follows_what_happened_to_the_thread_since(admin, affairs):

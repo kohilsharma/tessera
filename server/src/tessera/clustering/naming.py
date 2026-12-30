@@ -1,4 +1,4 @@
-"""Port of `backend/src/clustering/naming.ts` (#51): the one non-deterministic step in clustering, and the one allowed to fail quietly.
+"""Port of `backend/src/clustering/naming.ts` (#51): a step that isn't deterministic and is allowed to fail quietly, like the Thread pick (`threads.py`).
 
 Re-running a pass reproduces membership but not titles: a model names each *new* Story once. Naming never runs for a Story that
 already exists, so nothing an operator is looking at is renamed underneath them. A cluster with a medoid title is a worse-labelled
@@ -50,7 +50,7 @@ _TOKEN = re.compile(r"[^\W_]+(?:[.'][^\W_]+|(?<=\d),(?=\d)[^\W_]+)*")
 _NUMBER_WORDS = {word: str(n) for n, word in enumerate((
     "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen").split(), 1)}
 _NUMBER_WORDS |= {word: str(n * 10) for n, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
-_AMOUNTS = {"dozen", "dozens", "hundred", "hundreds", "thousand", "thousands", "million", "millions", "billion", "billions", "trillion", "trillions"}
+_AMOUNTS = {"dozen", "dozens", "hundred", "hundreds", "thousand", "thousands", "million", "millions", "billion", "billions", "trillion", "trillions", "k", "m", "mn", "bn", "tn", "trn"}
 
 
 @dataclass(frozen=True)
@@ -82,8 +82,8 @@ def prompt_for(headlines: list[str]) -> str:
         'Answer with {"title": string, "category": string, "shortHeadline": string, "grave": boolean}.',
         f"title: a neutral headline naming the event itself, at most {ASKED_TITLE_LENGTH} characters, no publisher name and no opinion.",
         f"category: exactly one of {', '.join(STORY_CATEGORIES)}.",
-        f"shortHeadline: the event in {SHORT_HEADLINE_WORDS[0]} to {SHORT_HEADLINE_WORDS[-1]} words, at most {SHORT_HEADLINE_MAX_LENGTH} characters. Its first word, "
-        "every name and every number must stand in the headlines above, spelled the same way.",
+        f"shortHeadline: the event in {SHORT_HEADLINE_WORDS[0]} to {SHORT_HEADLINE_WORDS[-1]} words, at most {SHORT_HEADLINE_MAX_LENGTH} characters, with capitals only "
+        "for the first word and for names. Its first word, every name and every number must stand in the headlines above, spelled the same way.",
         "grave: true if the event is about deaths, attacks, war or a disaster, otherwise false.",
     ])
 
@@ -115,17 +115,19 @@ def _tokens(text: str) -> list[str]:
 
 
 def _is_supported(short: str, headlines: list[str]) -> bool:
-    """Whether each capitalised word and number of `short` stands in one of the headlines, in any case. But `US` and `WHO` have to stand there
-    in capitals: neither "told us" nor "Who won?" names them. From four letters on a capital is enough, as British papers write Nato."""
+    """Whether each capitalised word and number of `short` stands in one of the headlines, and with a capital there too: "may" doesn't say May.
+    The first word has its capital from standing first, so it and a number stand in any case. `US` and `WHO` have to stand in capitals: neither
+    "told us" nor "Who won?" names them. From four letters on one capital is enough, as British papers write Nato."""
     theirs = {token for headline in headlines for token in _tokens(headline)}
     spelled, capitalised = {t.casefold() for t in theirs}, {t.casefold() for t in theirs if t != t.lower()}
 
-    def stands(token: str) -> bool:
-        if len(token) == 1 or not token.isupper():
-            return token.casefold() in spelled
-        return token in theirs or (len(token) > 3 and token.casefold() in capitalised)
+    def stands(n: int, token: str) -> bool:
+        if len(token) > 1 and token.isupper():
+            return token in theirs or (len(token) > 3 and token.casefold() in capitalised)
+        any_case = n == 0 or len(token) == 1 or token == token.lower() or any(c.isdigit() for c in token)
+        return token.casefold() in (spelled if any_case else capitalised)
 
-    return all(stands(t) for t in _tokens(short) if t != t.lower() or any(c.isdigit() for c in t) or t in _AMOUNTS)
+    return all(stands(n, t) for n, t in enumerate(_tokens(short)) if t != t.lower() or any(c.isdigit() for c in t) or t in _AMOUNTS)
 
 
 def parse_label(answer: str, headlines: list[str]) -> StoryLabel:
@@ -141,6 +143,7 @@ def parse_label(answer: str, headlines: list[str]) -> StoryLabel:
 def ask_for_name(namer: SynthesisProvider, headlines: list[str]) -> str:
     return namer.complete(SynthesisRequest(
         task="story_name", system=SYSTEM, prompt=prompt_for(headlines), json=True, max_tokens=200, timeout_ms=STORY_NAMING_TIMEOUT_MS,
+        repeatable=True,  # no pass asks a second time: the Story keeps its medoid title
     ))
 
 

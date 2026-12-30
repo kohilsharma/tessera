@@ -21,6 +21,8 @@ class SynthesisRequest:
     task: Task | None = None
     # Total budget for the call including retries, in milliseconds.
     timeout_ms: float | None = None
+    # A lost answer is no reason to stop the job's next run until somebody reconciles it (`lib.openai_compatible.post_json_with_retry`).
+    repeatable: bool = False
 
 
 class SynthesisProvider(Protocol):
