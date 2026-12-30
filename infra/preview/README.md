@@ -118,12 +118,12 @@ newer release still runs. Those releases stop at a database revision they don't 
 (`Can't locate revision identified by '0006'`), and then the API never starts:
 
 ```bash
-sudo /opt/tessera/bin/tc exec postgres sh -c \
-  'psql -U tessera -d "$POSTGRES_DB" -c "UPDATE alembic_version SET version_num = '"'0005'"'"'
+sudo /opt/tessera/bin/tc run --rm --no-deps -T migrate alembic stamp 0005
 ```
 
 It changes no data, and the next release migrates forward again. Every release after
-v0.1.9 leaves a newer database as it is, so going back to one of those needs nothing.
+v0.1.9 leaves a newer database as it is, and its smoke check accepts that, so going back
+to one of those needs nothing.
 
 ## Instance configuration
 

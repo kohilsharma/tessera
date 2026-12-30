@@ -111,7 +111,7 @@ def test_restore_verify_tool_is_where_adoption_expects_it():
     assert subprocess.run([str(tool), "help"], capture_output=True).returncode == 0
 
 
-def test_a_release_leaves_a_database_that_a_newer_one_migrated_as_it_is(migrated_database):
+def test_a_release_leaves_a_database_that_a_newer_one_migrated_as_it_is(migrated_database, capsys):
     """A rollback runs the older release's `alembic upgrade head` on the newer schema (ADR-0044); failing there would keep its API from starting."""
     engine = create_engine(migrated_database)
     with engine.begin() as conn:
@@ -120,14 +120,16 @@ def test_a_release_leaves_a_database_that_a_newer_one_migrated_as_it_is(migrated
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "9999"
     engine.dispose()
+    capsys.readouterr()
+    command.current(alembic_config(migrated_database))  # what infra/preview/smoke.sh asks, and the sentence it accepts
+    assert capsys.readouterr().out == "the database is at 9999, newer than this release's 0006: left as it is\n"
 
 
 def test_threads_can_be_migrated_again_after_a_rollback_stamped_the_database_back(migrated_database):
     """v0.1.9 can't do the above, so going back to it means stamping 0005 first (infra/preview/README.md). Going forward again must work."""
     engine = create_engine(migrated_database)
-    with engine.begin() as conn:
-        conn.execute(text("UPDATE alembic_version SET version_num = '0005'"))
-    command.upgrade(alembic_config(migrated_database), "head")
-    with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
+    for step, revision in ((command.stamp, "0005"), (command.upgrade, "0006")):
+        step(alembic_config(migrated_database), revision)
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == revision
     engine.dispose()
